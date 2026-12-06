@@ -82,6 +82,26 @@ try {
   console.log("last:", JSON.stringify(sections[sections.length - 1]));
   console.log("loudest rms dB over 12 s:", loudest);
   assert.ok(loudest > -50, "no audio reached the analyser");
+  const muted = await evaluate(`(() => {
+    const e = window.bushSynth.engine(), kit = e.director.params.kit, id = Object.keys(kit.hits)[0];
+    e.mix.drums[id] = { gain: 1, mute: true };
+    e.refresh();
+    const gains = Object.values(e.mixed(e.director.params).kit.hits[id]).flat().filter((x) => x && typeof x.g === "number").map((x) => x.g);
+    e.mix.drums[id].mute = false;
+    e.refresh();
+    return { id, entries: gains.length, allSilent: gains.length > 0 && gains.every((g) => g === 0) };
+  })()`);
+  console.log("drum mute:", JSON.stringify(muted));
+  assert.ok(muted.allSilent, "muting a drum track did not silence its hits");
+  const takeBytes = await evaluate(`(async () => {
+    const e = window.bushSynth.engine();
+    e.startRecording();
+    await new Promise((r) => setTimeout(r, 2500));
+    const blob = await e.stopRecording();
+    return blob ? blob.size : 0;
+  })()`);
+  console.log("recorded take bytes:", takeBytes);
+  assert.ok(takeBytes > 1000, "recording produced no audio");
   await evaluate("document.getElementById('play').click(), true");
   await sleep(1500);
   const stopped = await evaluate("window.bushSynth.engine().playing");

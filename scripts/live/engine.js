@@ -6,6 +6,16 @@ import * as plan from "./gen/plan.js";
 
 const DATA = "scripts/lib/data/";
 
+export const BUS_KNOBS = {
+  cm: { min: 0, max: 1, label: "cm" },
+  cthr: { min: -60, max: 0, label: "cthr (dB)" },
+  dub_hi: { min: 800, max: 12000, label: "dub hi (Hz)" },
+  dub_lo: { min: 40, max: 2000, label: "dub lo (Hz)" },
+  lead_db: { min: -24, max: 0, label: "lead (dB)" },
+  lead_hi: { min: 1000, max: 12000, label: "lead hi (Hz)" },
+  lead_lo: { min: 200, max: 4000, label: "lead lo (Hz)" },
+};
+
 export async function loadSong(base = "") {
   const get = (name) => fetch(base + name).then((r) => {
     if (!r.ok) throw new Error(name + " " + r.status);
@@ -17,10 +27,50 @@ export async function loadSong(base = "") {
   return { guide, kits, snares, bands };
 }
 
-export const freshMix = () => ({ kit: 1, bass: 1, parts: {}, mute: { kit: false, bass: false, parts: {} }, solo: new Set() });
+export const freshMix = () => ({
+  master: { gain: 1, mute: false },
+  kit: 1,
+  bass: 1,
+  mute: { kit: false, bass: false },
+  parts: {},
+  muteParts: {},
+  solo: new Set(),
+  drums: {},
+  drumSolo: new Set(),
+  drumKeys: {},
+  partKeys: {},
+  bus: {},
+  dub: {},
+  air: null,
+});
 
-const sig = (p) => JSON.stringify([p.bass, p.parts]);
 const round = (x) => Math.round(x * 1e4) / 1e4;
+const sig = (p) => JSON.stringify([p.bass, p.parts]);
+
+const scaleP = (p, keys) => {
+  const o = { ...p };
+  for (const k in keys) if (typeof o[k] === "number") o[k] = o[k] * keys[k];
+  return o;
+};
+
+const mapTrack = (track, factor, keys) => {
+  const out = {};
+  for (const tok in track) {
+    const v = track[tok];
+    if (tok === "fx" || !Array.isArray(v)) {
+      out[tok] = v;
+      continue;
+    }
+    out[tok] = v.map((e) => {
+      if (!e || typeof e !== "object") return e;
+      const o = { ...e };
+      if (typeof e.g === "number") o.g = round(e.g * factor);
+      if (e.p) o.p = scaleP(e.p, keys);
+      return o;
+    });
+  }
+  return out;
+};
 
 export class Engine {
   constructor({ ctx, rack, song, mix = freshMix() }) {
@@ -42,17 +92,29 @@ export class Engine {
     this.sent = null;
     this.sentPlaying = null;
     this.G = null;
+    this.live = null;
     this.mix = mix;
+    this.master = ctx.createGain();
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 2048;
-    this.master = ctx.createGain();
+    this.volume = ctx.createGain();
     this.master.connect(this.analyser);
-    this.analyser.connect(ctx.destination);
+    this.analyser.connect(this.volume);
+    this.volume.connect(ctx.destination);
+    this.recDest = ctx.createMediaStreamDestination();
+    this.volume.connect(this.recDest);
+    this.recorder = null;
     this.timer = null;
+    this.applyVolume();
   }
 
   get elapsed() {
     return this.ctx.currentTime - this.t0;
+  }
+
+  applyVolume() {
+    const m = this.mix.master;
+    this.volume.gain.value = m.mute ? 0 : m.gain;
   }
 
   start() {
@@ -69,21 +131,47 @@ export class Engine {
 
   refresh() {
     this.sent = null;
+    this.applyVolume();
   }
 
   partOn(id) {
-    const { solo, mute } = this.mix;
-    return solo.size ? solo.has(id) : !mute.parts[id];
+    const m = this.mix;
+    return m.solo.size ? m.solo.has(id) : !m.muteParts[id];
+  }
+
+  mixKit(k) {
+    const m = this.mix;
+    const anySolo = m.drumSolo.size > 0;
+    const hits = {};
+    for (const id in k.hits ?? {}) {
+      const d = m.drums[id] ?? {};
+      const on = anySolo ? m.drumSolo.has(id) : !d.mute;
+      hits[id] = mapTrack(k.hits[id], (d.gain ?? 1) * (on ? 1 : 0), m.drumKeys[id] ?? {});
+    }
+    const out = {
+      ...k,
+      hits,
+      gain: round((k.gain ?? 1) * m.kit * (m.mute.kit ? 0 : 1)),
+      bus: { ...(k.bus ?? {}), ...m.bus },
+    };
+    if (m.air != null) out.air = m.air;
+    if (m.dub.fb != null || m.dub.time != null) {
+      out.dub = { ...(k.dub ?? {}) };
+      if (m.dub.fb != null) out.dub.fb = m.dub.fb;
+      if (m.dub.time != null) out.dub.time = m.dub.time;
+    }
+    return out;
   }
 
   mixed(p) {
     const m = this.mix;
-    const kit = p.kit ? { ...p.kit, gain: round((p.kit.gain ?? 1) * m.kit * (m.mute.kit ? 0 : 1)) } : p.kit;
+    const kit = p.kit ? this.mixKit(p.kit) : p.kit;
     const bass = p.bass ? { ...p.bass, gain: round((p.bass.gain ?? 0) * m.bass * (m.mute.bass ? 0 : 1)) } : p.bass;
-    const parts = (p.parts ?? []).map((q) => ({
-      ...q,
-      gain: round((q.gain ?? 0) * (m.parts[q.id] ?? 1) * (this.partOn(q.id) ? 1 : 0)),
-    }));
+    const parts = (p.parts ?? []).map((q) => {
+      const o = { ...q, gain: round((q.gain ?? 0) * (m.parts[q.id] ?? 1) * (this.partOn(q.id) ? 1 : 0)) };
+      for (const k in m.partKeys[q.id] ?? {}) o[k] = m.partKeys[q.id][k];
+      return o;
+    });
     return { kit, bass, parts };
   }
 
@@ -116,6 +204,42 @@ export class Engine {
     }
   }
 
+  meter() {
+    const td = new Float32Array(this.analyser.fftSize);
+    this.analyser.getFloatTimeDomainData(td);
+    let peak = 0, acc = 0;
+    for (const x of td) {
+      const a = Math.abs(x);
+      if (a > peak) peak = a;
+      acc += x * x;
+    }
+    const db = (v) => (v > 0 ? round(20 * Math.log10(v)) : -120);
+    return { peakDb: db(peak), rmsDb: db(Math.sqrt(acc / td.length)) };
+  }
+
+  startRecording() {
+    if (this.recorder) return false;
+    const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+    const chunks = [];
+    this.recorder = new MediaRecorder(this.recDest.stream, { mimeType: type });
+    this.recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    this.recordedDone = new Promise((resolve) => {
+      this.recorder.onstop = () => {
+        resolve(new Blob(chunks, { type }));
+        this.recorder = null;
+      };
+    });
+    this.recorder.start(1000);
+    return true;
+  }
+
+  async stopRecording() {
+    if (!this.recorder) return null;
+    const done = this.recordedDone;
+    this.recorder.stop();
+    return done;
+  }
+
   status() {
     const G = this.G;
     return {
@@ -123,9 +247,10 @@ export class Engine {
       elapsed: this.elapsed,
       cur: G?.cur ?? null,
       next: G?.next ?? null,
-      mood: G?.cur?.mood ?? null,
       live: this.live ?? null,
       rack: this.api ? this.api.readout() : null,
+      meter: this.meter(),
+      recording: !!this.recorder,
     };
   }
 

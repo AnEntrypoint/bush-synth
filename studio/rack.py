@@ -387,7 +387,7 @@ class Rack extends AudioWorkletProcessor {
     else if (d.type === "drop") { v.detach(); delete this.v[d.id]; }
     else v.msg(d);
   }
-  busSet() { const B = this.bus, P = this.busP; if (!B || !P || !B.ui) return; for (const k of ["kg", "fb", "dt", "air"]) if (P[k] != null && B.ui[k] != null) B.F[B.ui[k] >> 2] = +P[k]; }
+  busSet() { const B = this.bus, P = this.busP; if (!B || !P || !B.ui) return; for (const k in P) if (typeof P[k] === "number" && B.ui[k] != null) B.F[B.ui[k] >> 2] = P[k]; }
   process(i, out) {
     if (this.dead) return false;   // returning false lets the browser collect this processor and its one instance
     const t0 = Date.now();
@@ -564,7 +564,7 @@ export function setup({ ctx, out, roomNow, params, paused }) {
   const fade = ctx.createGain(); fade.gain.value = 0; fade.connect(out);
 ''' + phase + r'''  let node = null, gone = false, have = {}, last = null, retries = {}, retryAt = null;
   const skew = () => roomNow() / 1000 - ctx.currentTime;
-  const dubSet = (p) => { const d = p?.dub || {}; node?.port.postMessage({ type: "bus", air: Math.max(-1, Math.min(1, +(p?.air ?? 0))), fb: Math.min(0.95, d.fb ?? 0.45), dt: Math.min(1.9, (d.time ?? 3) * 15 / (+p?.bpm || 128)) }); };
+  const dubSet = (p) => { const d = p?.dub || {}; node?.port.postMessage({ ...(p?.bus ?? {}), type: "bus", air: Math.max(-1, Math.min(1, +(p?.air ?? 0))), fb: Math.min(0.95, d.fb ?? 0.45), dt: Math.min(1.9, (d.time ?? 3) * 15 / (+p?.bpm || 128)) }); };
   const sendKit = (k, pz) => { if (!node || !k) return; node.port.postMessage({ unit: "kit", type: "params", skew: skew(), params: pz ? null : k, hits: k.hits || {} }); dubSet(k); node.port.postMessage({ type: "bus", kg: +(k.gain ?? 1) }); };
   const voiceParams = (p, pz) => { const q = { ...p, playing: p.playing !== false && !pz }; delete q.id; delete q.gain; return q; };
   const sync = (parts, pz) => {

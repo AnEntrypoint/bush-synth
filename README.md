@@ -38,6 +38,17 @@ Press Play to start the set. Stop silences the rack; the set keeps its own time,
 - kaggle/ the DawDreamer kernel that runs the studio build on Kaggle
 - tests/ the checks below
 
+
+## Controls
+
+- transport: Play/Stop (space), elapsed time, bpm, the current and next section, energy
+- master: volume, mute (m), record to a WebM take with download, peak and RMS meters
+- steer the set: mood, mood blend, arc stretch, arc bars, and the kit, bass and parts levels in the generator. Changes apply at the next section boundary.
+- bus and dub: every bus knob of the Faust bus (cm, cthr, dub hi and lo, lead dB and hi and lo), plus air, dub feedback and dub time
+- drums: per track level, mute, solo, and a parameter list. Each parameter is a multiplier on that track's own values, so 1 is the set's value.
+- bass and parts: level, mute, solo, and each numeric voice parameter as an absolute value
+- presets: save the whole control state as JSON, load it back, or reset everything. Loading and resetting reload the page, and the playing set stops with it.
+
 ## Checks
 
 - `npm test` runs two checks. tests/director.test.mjs replays 841 ticks (7 minutes of set time) and compares the director's output hash by hash with the upstream bush-doof code it was ported from (fixture: tests/fixtures/director.golden.json). tests/render.test.mjs renders six seconds of the rack offline.

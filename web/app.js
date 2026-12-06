@@ -1,108 +1,180 @@
-import { loadSong, Engine, freshMix } from "../scripts/live/engine.js";
+import { loadSong, Engine, freshMix, BUS_KNOBS } from "../scripts/live/engine.js";
 
 const $ = (id) => document.getElementById(id);
 const fmt = (s) => {
   const t = Math.max(0, Math.floor(s));
   return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
 };
-const rows = (el, pairs) => el.replaceChildren(...pairs.flatMap(([k, v]) => {
-  const dt = document.createElement("dt");
-  dt.textContent = k;
-  const dd = document.createElement("dd");
-  dd.textContent = v ?? "—";
-  return [dt, dd];
-}));
 const kb = (n) => (n / 1024).toFixed(0) + " KB";
+const r2 = (x) => Math.round(x * 100) / 100;
+const BUS_DEFAULT = { cm: 0.16, cthr: -30, dub_hi: 2900, dub_lo: 280, lead_db: -3, lead_hi: 4000, lead_lo: 800 };
+const PART_SKIP = new Set(["id", "gain", "rest_s", "bpm", "swing", "origin", "pattern", "playing", "mods", "voice", "fallback"]);
+const NON_TRACK = new Set(["fx"]);
+const PRESET_KEY = "bush-synth-preset-pending";
 
-const ui = { song: null, rack: null, engine: null, ctx: null, mix: freshMix(), partRows: new Map() };
-const playBtn = $("play");
+const ui = { song: null, rack: null, engine: null, ctx: null, mix: freshMix(), drumRows: new Map(), partRows: new Map(), defaults: new Map() };
 
-function setupSteering(guide) {
-  const now = (guide.now ??= {});
-  const mood = $("mood");
-  mood.append(new Option("auto", "auto"), ...Object.keys(now.moods ?? {}).map((k) => new Option(k, k)));
-  mood.value = now.mood && now.moods?.[now.mood] ? now.mood : "auto";
-  mood.onchange = () => {
-    if (mood.value === "auto") delete now.mood;
-    else now.mood = mood.value;
-  };
-  for (const [key, fallback] of [["mood_blend", 0.5], ["arc_stretch", 0.35]]) {
-    const input = $(key), out = $(key + "_v");
-    input.value = now[key] ?? fallback;
-    out.textContent = (+input.value).toFixed(2);
-    input.oninput = () => {
-      now[key] = +input.value;
-      out.textContent = (+input.value).toFixed(2);
-    };
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "text") n.textContent = v;
+    else if (k === "cls") n.className = v;
+    else if (k.startsWith("on")) n[k] = v;
+    else n.setAttribute(k, v);
   }
+  n.append(...kids);
+  return n;
 }
 
-function setupStrip(name) {
-  const strip = document.querySelector(`[data-strip="${name}"]`);
-  const slider = strip.querySelector("input"), out = strip.querySelector("output"), mute = strip.querySelector(".mute");
-  slider.oninput = () => {
-    ui.mix[name] = +slider.value;
-    out.textContent = (+slider.value).toFixed(2);
-    ui.engine?.refresh();
+function slider({ label, min, max, step = 0.01, value, onInput, onReset }) {
+  const input = el("input", { type: "range", min, max, step, value, "aria-label": label });
+  const out = el("output", { text: (+value).toFixed(2) });
+  const set = (v) => { input.value = v; out.textContent = (+v).toFixed(2); };
+  input.oninput = () => { out.textContent = (+input.value).toFixed(2); onInput(+input.value); };
+  const row = el("label", { cls: "ctl" }, el("span", { text: label }), input, out);
+  return { row, input, out, set };
+}
+
+function toggle(label, pressed, onClick) {
+  const b = el("button", { cls: "toggle mute", "aria-pressed": String(!!pressed), text: label });
+  b.onclick = () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(on));
+    onClick(on);
   };
-  mute.onclick = () => {
-    ui.mix.mute[name] = !ui.mix.mute[name];
-    mute.setAttribute("aria-pressed", String(ui.mix.mute[name]));
+  return b;
+}
+
+function setupSteer(guide) {
+  const now = (guide.now ??= {});
+  now.mix ??= { kit: 1, bass: 1, parts: 1 };
+  const box = $("steer-controls");
+  const mood = el("select", { "aria-label": "mood" }, new Option("auto", "auto"), ...Object.keys(now.moods ?? {}).map((k) => new Option(k, k)));
+  mood.value = now.mood && now.moods?.[now.mood] ? now.mood : "auto";
+  mood.onchange = () => { if (mood.value === "auto") delete now.mood; else now.mood = mood.value; };
+  box.append(el("label", { cls: "ctl" }, el("span", { text: "mood" }), mood, el("output", { text: "" })));
+  const arc = el("input", { type: "number", min: 16, max: 512, step: 8, value: now.arc_bars ?? 216, "aria-label": "arc bars" });
+  arc.value = String(now.arc_bars ?? 216);
+  arc.onchange = () => { now.arc_bars = +arc.value; };
+  box.append(el("label", { cls: "ctl" }, el("span", { text: "arc bars" }), arc, el("output", { text: "bars" })));
+  const specs = [
+    ["mood blend", 0, 1, now.mood_blend ?? 0.5, (v) => (now.mood_blend = v)],
+    ["arc stretch", 0, 1, now.arc_stretch ?? 0.35, (v) => (now.arc_stretch = v)],
+    ["kit level", 0, 3, now.mix.kit ?? 1, (v) => (now.mix.kit = v)],
+    ["bass level", 0, 3, now.mix.bass ?? 1, (v) => (now.mix.bass = v)],
+    ["parts level", 0, 3, now.mix.parts ?? 1, (v) => (now.mix.parts = v)],
+  ];
+  for (const [label, min, max, value, apply] of specs) box.append(slider({ label, min, max, value, onInput: apply }).row);
+}
+
+function setupMaster() {
+  const m = ui.mix.master;
+  const box = $("master-controls");
+  box.append(slider({ label: "volume", min: 0, max: 1.5, value: m.gain, onInput: (v) => { m.gain = v; ui.engine?.refresh(); } }).row);
+  const mute = toggle("mute", m.mute, (on) => { m.mute = on; ui.engine?.refresh(); });
+  box.append(el("div", { cls: "row" }, mute));
+  ui.masterMute = mute;
+}
+
+function setupBus() {
+  const box = $("bus-controls");
+  const mix = ui.mix;
+  const knobs = Object.keys(BUS_KNOBS);
+  for (const k of knobs) {
+    const spec = BUS_KNOBS[k];
+    const s = slider({
+      label: spec.label, min: spec.min, max: spec.max, step: (spec.max - spec.min) / 400, value: BUS_DEFAULT[k],
+      onInput: (v) => { mix.bus[k] = v; ui.engine?.refresh(); },
+    });
+    ui.defaults.set("bus:" + k, s);
+    box.append(s.row);
+  }
+  const air = slider({ label: "air", min: -1, max: 1, value: 0, onInput: (v) => { mix.air = v; ui.engine?.refresh(); } });
+  const fb = slider({ label: "dub feedback", min: 0, max: 0.95, value: 0.45, onInput: (v) => { mix.dub.fb = v; ui.engine?.refresh(); } });
+  const dt = slider({ label: "dub time", min: 0.5, max: 6, value: 3, onInput: (v) => { mix.dub.time = v; ui.engine?.refresh(); } });
+  ui.busAir = air; ui.busFb = fb; ui.busDt = dt;
+  box.append(air.row, fb.row, dt.row);
+  $("bus-reset").onclick = () => {
+    mix.bus = {};
+    mix.air = null;
+    mix.dub = {};
+    for (const k of knobs) ui.defaults.get("bus:" + k).set(BUS_DEFAULT[k]);
+    air.set(0);
+    fb.set(0.45);
+    dt.set(3);
     ui.engine?.refresh();
   };
 }
 
-function partRow(id) {
-  const row = document.createElement("div");
-  row.className = "strip";
-  const name = document.createElement("span");
-  name.className = "name";
-  name.textContent = id;
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.min = "0";
-  slider.max = "2";
-  slider.step = "0.01";
-  slider.value = String(ui.mix.parts[id] ?? 1);
-  slider.setAttribute("aria-label", id + " level");
-  const out = document.createElement("output");
-  out.textContent = (+slider.value).toFixed(2);
-  const btns = document.createElement("span");
-  btns.className = "btns";
-  const mute = document.createElement("button");
-  mute.className = "mute";
-  mute.textContent = "mute";
-  mute.setAttribute("aria-pressed", String(!!ui.mix.mute.parts[id]));
-  const solo = document.createElement("button");
-  solo.className = "mute";
-  solo.textContent = "solo";
-  solo.setAttribute("aria-pressed", String(ui.mix.solo.has(id)));
-  slider.oninput = () => {
-    ui.mix.parts[id] = +slider.value;
-    out.textContent = (+slider.value).toFixed(2);
+function ensureTrack(id) {
+  if (ui.drumRows.has(id)) return;
+  const d = (ui.mix.drums[id] ??= { gain: 1, mute: false });
+  const keys = (ui.mix.drumKeys[id] ??= {});
+  const sample = ui.engine?.director.params.kit?.hits?.[id] ?? {};
+  const first = Object.values(sample).flat().find((e) => e && e.p)?.p ?? {};
+  const gainS = slider({ label: "level", min: 0, max: 2, value: d.gain, onInput: (v) => { d.gain = v; ui.engine?.refresh(); } });
+  const muteB = toggle("mute", d.mute, (on) => { d.mute = on; ui.engine?.refresh(); });
+  const soloB = toggle("solo", ui.mix.drumSolo.has(id), (on) => {
+    on ? ui.mix.drumSolo.add(id) : ui.mix.drumSolo.delete(id);
     ui.engine?.refresh();
-  };
-  mute.onclick = () => {
-    ui.mix.mute.parts[id] = !ui.mix.mute.parts[id];
-    mute.setAttribute("aria-pressed", String(ui.mix.mute.parts[id]));
-    ui.engine?.refresh();
-  };
-  solo.onclick = () => {
-    ui.mix.solo.has(id) ? ui.mix.solo.delete(id) : ui.mix.solo.add(id);
-    solo.setAttribute("aria-pressed", String(ui.mix.solo.has(id)));
-    ui.engine?.refresh();
-  };
-  btns.append(mute, solo);
-  row.append(name, slider, out, btns);
-  return row;
+  });
+  const details = el("div", { cls: "keys" });
+  for (const k of Object.keys(first)) {
+    if (typeof first[k] !== "number") continue;
+    const s = slider({ label: k, min: 0, max: 3, value: keys[k] ?? 1, onInput: (v) => { keys[k] = v; ui.engine?.refresh(); } });
+    details.append(s.row);
+  }
+  const head = el("summary", {},
+    el("span", { text: id }), gainS.row.cloneNode(false), el("span", {}), muteB, soloB);
+  head.replaceChildren(el("span", { text: id }), gainS.input, muteB, soloB, el("span", { cls: "muted small", text: "params" }));
+  const row = el("details", { cls: "track" }, head, details);
+  ui.drumRows.set(id, { row, gainS });
+  $("drums").append(row);
 }
 
-function syncParts(ids) {
-  for (const id of ids) {
-    if (ui.partRows.has(id)) continue;
-    const row = partRow(id);
-    ui.partRows.set(id, row);
-    $("parts").append(row);
+function ensurePart(p) {
+  if (ui.partRows.has(p.id)) return;
+  const m = ui.mix;
+  const row = el("details", { cls: "track" });
+  const level = slider({ label: "level", min: 0, max: 2, value: m.parts[p.id] ?? 1, onInput: (v) => { m.parts[p.id] = v; ui.engine?.refresh(); } });
+  const muteB = toggle("mute", !!m.muteParts[p.id], (on) => { m.muteParts[p.id] = on; ui.engine?.refresh(); });
+  const soloB = toggle("solo", m.solo.has(p.id), (on) => {
+    on ? m.solo.add(p.id) : m.solo.delete(p.id);
+    ui.engine?.refresh();
+  });
+  const keys = (m.partKeys[p.id] ??= {});
+  const details = el("div", { cls: "keys" });
+  for (const k of Object.keys(p)) {
+    if (PART_SKIP.has(k) || typeof p[k] !== "number") continue;
+    const start = p[k];
+    const lo = start < 0 ? 2 * start : 0;
+    const hi = start > 0 ? 2 * start : Math.max(1, start);
+    const s = slider({ label: k, min: r2(lo), max: r2(hi), step: Math.max((hi - lo) / 400, 0.0001), value: keys[k] ?? start,
+      onInput: (v) => { keys[k] = v; ui.engine?.refresh(); } });
+    details.append(s.row);
+  }
+  row.append(
+    el("summary", {}, el("span", { text: p.id }), level.input, muteB, soloB, el("span", { cls: "muted small", text: "params" })),
+    details,
+  );
+  ui.partRows.set(p.id, row);
+  $("parts").append(row);
+}
+
+function syncFromEngine() {
+  const p = ui.engine?.director.params;
+  if (!p) return;
+  if (p.kit?.hits) for (const id of Object.keys(p.kit.hits)) ensureTrack(id);
+  if (p.parts?.length) {
+    if ($("parts").querySelector("p")) $("parts").replaceChildren();
+    for (const q of p.parts) ensurePart(q);
+  }
+  if (p.bass && !$("bass").childElementCount) {
+    const b = ui.mix;
+    $("bass").append(slider({ label: "bass level", min: 0, max: 2, value: b.bass, onInput: (v) => { b.bass = v; ui.engine?.refresh(); } }).row,
+      toggle("mute bass", b.mute.bass, (on) => { b.mute.bass = on; ui.engine?.refresh(); }),
+      slider({ label: "kit level", min: 0, max: 2, value: b.kit, onInput: (v) => { b.kit = v; ui.engine?.refresh(); } }).row,
+      toggle("mute kit", b.mute.kit, (on) => { b.mute.kit = on; ui.engine?.refresh(); }));
   }
 }
 
@@ -122,7 +194,7 @@ async function verifyWasm() {
   }
 }
 
-function togglePlay() {
+function play() {
   if (!ui.engine) {
     ui.ctx = new AudioContext();
     ui.engine = new Engine({ ctx: ui.ctx, rack: ui.rack, song: ui.song, mix: ui.mix });
@@ -133,8 +205,63 @@ function togglePlay() {
     ui.engine.start();
   }
   const on = ui.engine.playing;
-  playBtn.textContent = on ? "Stop" : "Play";
-  playBtn.setAttribute("aria-pressed", String(on));
+  $("play").textContent = on ? "Stop" : "Play";
+  $("play").setAttribute("aria-pressed", String(on));
+}
+
+async function toggleRecord() {
+  const btn = $("rec");
+  if (!ui.engine) return;
+  if (!ui.engine.recorder) {
+    ui.engine.startRecording();
+    btn.setAttribute("aria-pressed", "true");
+    btn.textContent = "stop recording";
+    return;
+  }
+  const blob = await ui.engine.stopRecording();
+  btn.setAttribute("aria-pressed", "false");
+  btn.textContent = "record";
+  if (blob) {
+    const link = $("rec-link");
+    if (link.href.startsWith("blob:")) URL.revokeObjectURL(link.href);
+    link.href = URL.createObjectURL(blob);
+    link.download = "bush-synth-" + new Date().toISOString().replace(/[:.]/g, "-") + ".webm";
+    link.textContent = "download take (" + kb(blob.size) + ")";
+    link.hidden = false;
+  }
+}
+
+function presetState() {
+  const m = ui.mix;
+  return {
+    version: 1,
+    master: m.master, kit: m.kit, bass: m.bass, mute: m.mute,
+    parts: m.parts, muteParts: m.muteParts, solo: [...m.solo],
+    drums: m.drums, drumSolo: [...m.drumSolo], drumKeys: m.drumKeys,
+    partKeys: m.partKeys, bus: m.bus, dub: m.dub, air: m.air,
+    steer: { mood: ui.song.guide.now.mood ?? null, mood_blend: ui.song.guide.now.mood_blend, arc_stretch: ui.song.guide.now.arc_stretch, arc_bars: ui.song.guide.now.arc_bars, mix: ui.song.guide.now.mix },
+  };
+}
+
+function applyPreset(p, guide) {
+  const m = ui.mix;
+  Object.assign(m, { kit: p.kit ?? 1, bass: p.bass ?? 1, parts: p.parts ?? {}, muteParts: p.muteParts ?? {}, drums: p.drums ?? {}, drumKeys: p.drumKeys ?? {}, partKeys: p.partKeys ?? {}, bus: p.bus ?? {}, dub: p.dub ?? {}, air: p.air ?? null });
+  Object.assign(m.master, p.master ?? {});
+  m.mute = { kit: !!p.mute?.kit, bass: !!p.mute?.bass };
+  m.solo = new Set(p.solo ?? []);
+  m.drumSolo = new Set(p.drumSolo ?? []);
+  const now = guide.now;
+  if (p.steer) {
+    if (p.steer.mood) now.mood = p.steer.mood; else delete now.mood;
+    if (p.steer.mood_blend != null) now.mood_blend = p.steer.mood_blend;
+    if (p.steer.arc_stretch != null) now.arc_stretch = p.steer.arc_stretch;
+    if (p.steer.arc_bars != null) now.arc_bars = p.steer.arc_bars;
+  }
+}
+
+function resetAll() {
+  sessionStorage.setItem(PRESET_KEY, JSON.stringify({ version: 1 }));
+  location.reload();
 }
 
 function render() {
@@ -147,22 +274,15 @@ function render() {
   $("bpm").textContent = cur ? cur.bpm : "—";
   $("next").textContent = next ? next.name + " · " + next.idx : "—";
   $("energy-bar").style.width = cur ? (cur.energy * 100).toFixed(0) + "%" : "0";
+  $("peak").textContent = "peak " + st.meter.peakDb + " dB";
+  $("rms").textContent = "rms " + st.meter.rmsDb + " dB";
   const chip = $("state");
-  const label = !st.playing ? "stopped" : rack?.state ?? "loading";
-  chip.textContent = label;
+  chip.textContent = !st.playing ? "stopped" : rack?.state ?? "loading";
   chip.className = "chip " + (st.playing && rack?.state === "running" ? "on" : st.playing ? "" : "idle");
-  rows($("live"), [
-    ["surface", live?.kit], ["song", live?.song], ["section", live?.section], ["next", live?.next],
-    ["drums", live?.drums], ["bass", live?.bass ? "playing" : "rest"],
-    ["parts", live?.parts?.join(" ")],
-  ]);
-  rows($("rack"), [
-    ["state", rack?.state], ["audio", rack?.audio], ["sample rate", rack?.sr],
-    ["out level", rack?.out], ["kit", rack?.kit?.state], ["restarts", rack?.restarts],
-    ["restart why", rack?.restartWhy], ["error", rack?.err],
-    ["wasm", rack?.wasm ? rack.wasm.instances + " instances · " + kb(rack.wasm.mem ?? 0) : null],
-  ]);
-  syncParts((ui.engine.director.params.parts ?? []).map((p) => p.id));
+  const rows = (node, pairs) => node.replaceChildren(...pairs.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v ?? "—" })]));
+  rows($("live"), [["surface", live?.kit], ["song", live?.song], ["section", live?.section], ["next", live?.next], ["drums", live?.drums], ["bass", live?.bass ? "playing" : "rest"], ["parts", live?.parts?.join(" ")]]);
+  rows($("rack"), [["state", rack?.state], ["audio", rack?.audio], ["sample rate", rack?.sr], ["out level", rack?.out], ["kit", rack?.kit?.state], ["restarts", rack?.restarts], ["restart why", rack?.restartWhy], ["error", rack?.err]]);
+  syncFromEngine();
 }
 
 function drawScope() {
@@ -195,20 +315,68 @@ function drawScope() {
   }
 }
 
+function serialize() {
+  return JSON.stringify(presetState(), null, 2);
+}
+
+function setupPresets() {
+  $("preset-save").onclick = () => {
+    const blob = new Blob([serialize()], { type: "application/json" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: "bush-synth-preset.json" });
+    a.click();
+    $("preset-status").textContent = "saved bush-synth-preset.json";
+  };
+  $("preset-load").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      JSON.parse(text);
+      sessionStorage.setItem(PRESET_KEY, text);
+      location.reload();
+    } catch (err) {
+      $("preset-status").textContent = "could not load: " + err.message;
+    }
+  };
+  $("reset-all").onclick = resetAll;
+}
+
+function setupKeys() {
+  addEventListener("keydown", (e) => {
+    if (e.target.matches("input, select, textarea")) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!$("play").disabled) play();
+    } else if (e.key === "m" || e.key === "M") {
+      ui.mix.master.mute = !ui.mix.master.mute;
+      ui.masterMute.setAttribute("aria-pressed", String(ui.mix.master.mute));
+      ui.engine?.refresh();
+    }
+  });
+}
+
 async function boot() {
   const [song, rack] = await Promise.all([loadSong("../"), import("../scripts/live/rack-next.program.js")]);
   ui.song = song;
   ui.rack = rack;
-  setupSteering(song.guide);
-  setupStrip("kit");
-  setupStrip("bass");
-  playBtn.onclick = togglePlay;
-  playBtn.disabled = false;
+  const pending = sessionStorage.getItem(PRESET_KEY);
+  if (pending) {
+    sessionStorage.removeItem(PRESET_KEY);
+    applyPreset(JSON.parse(pending), song.guide);
+  }
+  setupSteer(song.guide);
+  setupMaster();
+  setupBus();
+  setupPresets();
+  setupKeys();
+  $("play").onclick = play;
+  $("play").disabled = false;
+  $("rec").onclick = toggleRecord;
   await verifyWasm();
   setInterval(render, 250);
   requestAnimationFrame(drawScope);
   window.bushSynth = { engine: () => ui.engine, mix: ui.mix };
-  if (location.hash === "#play") togglePlay();
+  if (location.hash === "#play") play();
 }
 
 boot().catch((e) => {

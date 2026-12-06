@@ -32,8 +32,13 @@ No comments in code or data files. Say it in names and structure. What code cann
 - npm test: director equivalence and an offline render.
 - npm run test:browser: the real page in headless Chromium.
 
+## Bus knobs
+- rack.py's busSet writes every numeric key the page sends to the Faust bus whose name matches a bus UI control; dubSet spreads kit.bus into the message. The page sends cm, cthr, dub_hi, dub_lo, lead_db, lead_hi, lead_lo, air, fb and dt. Changing the bus knob list needs a rack rebuild.
+
 ## Regenerating the rack
-- studio/rack.py rebuilds scripts/live/rack-next.program.js and wasm.py rebuilds scripts/preview.program.js; both import DawDreamer. Locally there is no DawDreamer, so both run on Kaggle (kaggle/run.py), which copies the outputs back.
+- studio/rack.py rebuilds scripts/live/rack-next.program.js and wasm.py rebuilds scripts/preview.program.js; both import DawDreamer 0.9.0.
+- Local rebuild (verified 12-06, ~150 s): download dawdreamer-0.9.0-cp311-cp311-manylinux_2_34_x86_64.whl from PyPI, rename it to its standard name, extract it into a directory, then run `PYTHONPATH=<dir> python3 studio/rack.py`. The Python used must be 3.11 for that wheel; the Kaggle wheel is cp313.
+- Kaggle (kaggle/run.py) does the same on a kernel. It needs a valid `kaggle auth login`; the CLI's OAuth session had expired when this was last tried.
 - The old studio/live.py and studio/synth_host.py are not needed: rack.py only reads the generated-block marker in kit.program.js and carries the voice transform inline.
 - The world's director (band.js) and spawner: bush-doof.
 

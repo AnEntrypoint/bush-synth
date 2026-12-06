@@ -12,11 +12,12 @@
   <div class="chips">
     <span id="wasm" class="chip">wasm: checking</span>
     <span id="state" class="chip idle">stopped</span>
+    <span class="chip idle">space play · m mute</span>
   </div>
 </header>
 <main>
   <section class="transport panel">
-    <button id="play" class="play" aria-pressed="false">Play</button>
+    <button id="play" class="play" aria-pressed="false" disabled>Play</button>
     <div class="now">
       <div class="label">now</div>
       <div id="section" class="big">—</div>
@@ -41,35 +42,47 @@
     <canvas id="spectrum" width="640" height="160" aria-label="spectrum"></canvas>
   </section>
 
-  <section class="steer panel">
-    <h2>steer</h2>
-    <label>mood
-      <select id="mood"></select>
-    </label>
-    <label>mood blend <output id="mood_blend_v"></output>
-      <input id="mood_blend" type="range" min="0" max="1" step="0.01">
-    </label>
-    <label>arc stretch <output id="arc_stretch_v"></output>
-      <input id="arc_stretch" type="range" min="0" max="1" step="0.01">
-    </label>
-    <p class="muted small">Steering changes apply at the next section boundary, the set never restarts.</p>
+  <section class="panel master">
+    <h2>master</h2>
+    <div id="master-controls"></div>
+    <div class="row">
+      <button id="rec" class="toggle" aria-pressed="false">record</button>
+      <a id="rec-link" class="muted small" hidden>download take</a>
+    </div>
+    <div class="row muted small mono"><span id="peak">peak —</span><span id="rms">rms —</span></div>
   </section>
 
-  <section class="mixer panel">
-    <h2>mixer</h2>
-    <div class="strip" data-strip="kit">
-      <span class="name">kit</span>
-      <input type="range" min="0" max="2" step="0.01" value="1" aria-label="kit level">
-      <output>1.00</output>
-      <button class="mute" aria-pressed="false">mute</button>
+  <section class="panel steer">
+    <h2>steer the set</h2>
+    <div id="steer-controls"></div>
+    <p class="muted small">Steering applies at the next section boundary; the set never restarts.</p>
+  </section>
+
+  <section class="panel bus">
+    <h2>bus and dub</h2>
+    <div id="bus-controls"></div>
+    <div class="row"><button id="bus-reset" class="toggle">reset bus</button></div>
+  </section>
+
+  <section class="panel drums">
+    <h2>drums</h2>
+    <div id="drums"><p class="muted small">drums appear once the set plays</p></div>
+  </section>
+
+  <section class="panel parts">
+    <h2>bass and parts</h2>
+    <div id="bass"></div>
+    <div id="parts"><p class="muted small">parts appear once the set plays</p></div>
+  </section>
+
+  <section class="panel presets">
+    <h2>presets</h2>
+    <div class="row">
+      <button id="preset-save" class="toggle">save preset</button>
+      <label class="toggle file">load preset<input id="preset-load" type="file" accept="application/json" hidden></label>
+      <button id="reset-all" class="toggle">reset everything</button>
     </div>
-    <div class="strip" data-strip="bass">
-      <span class="name">bass</span>
-      <input type="range" min="0" max="2" step="0.01" value="1" aria-label="bass level">
-      <output>1.00</output>
-      <button class="mute" aria-pressed="false">mute</button>
-    </div>
-    <div id="parts"></div>
+    <p id="preset-status" class="muted small"></p>
   </section>
 
   <section class="live panel">
