@@ -18,6 +18,7 @@
 <main>
   <section class="transport panel">
     <button id="play" class="play" aria-pressed="false" disabled>Play</button>
+    <button id="skip" class="toggle" disabled>skip to next section</button>
     <div class="now">
       <div class="label">now</div>
       <div id="section" class="big">—</div>
@@ -35,6 +36,11 @@
       <div class="energy"><div id="energy-bar"></div></div>
       <div class="label">energy</div>
     </div>
+  </section>
+
+  <section class="panel arrange">
+    <h2>arrangement</h2>
+    <div id="arrange"><p class="muted small">the next sections appear once the set plays</p></div>
   </section>
 
   <section class="scope panel">

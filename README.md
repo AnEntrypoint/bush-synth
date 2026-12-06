@@ -41,6 +41,8 @@ Press Play to start the set. Stop silences the rack; the set keeps its own time,
 
 ## Controls
 
+- arrangement: the current section and the next eight, with their bars, energy and mood. Jump to any of them; skip to next section from the transport.
+- step grids: under each drum track and each part, 16 toggles mute single steps. Playheads show where each track is in its bar. All on restores a track.
 - transport: Play/Stop (space), elapsed time, bpm, the current and next section, energy
 - master: volume, mute (m), record to a WebM take with download, peak and RMS meters
 - steer the set: mood, mood blend, arc stretch, arc bars, and the kit, bass and parts levels in the generator. Changes apply at the next section boundary.

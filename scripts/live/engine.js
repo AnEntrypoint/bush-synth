@@ -5,6 +5,7 @@ import * as psy from "./gen/psy.js";
 import * as plan from "./gen/plan.js";
 
 const DATA = "scripts/lib/data/";
+export const STEPS = 16;
 
 export const BUS_KNOBS = {
   cm: { min: 0, max: 1, label: "cm" },
@@ -42,15 +43,31 @@ export const freshMix = () => ({
   bus: {},
   dub: {},
   air: null,
+  stepMask: {},
+  partMask: {},
 });
 
 const round = (x) => Math.round(x * 1e4) / 1e4;
+const round2 = (x) => Math.round(x * 100) / 100;
 const sig = (p) => JSON.stringify([p.bass, p.parts]);
 
 const scaleP = (p, keys) => {
   const o = { ...p };
   for (const k in keys) if (typeof o[k] === "number") o[k] = o[k] * keys[k];
   return o;
+};
+
+const maskBars = (bars, mask) => {
+  if (!Array.isArray(bars) || !Array.isArray(mask) || mask.every((on) => on !== false)) return bars;
+  return bars.map((bar) => {
+    if (typeof bar !== "string") return bar;
+    return bar.split(/\s+/).map((t, i) => (mask[i % STEPS] === false ? "." : t)).join(" ");
+  });
+};
+
+export const maskPattern = (pattern, mask) => {
+  if (typeof pattern !== "string" || !Array.isArray(mask) || mask.every((on) => on !== false)) return pattern;
+  return pattern.split(/\s+/).map((t, i) => (mask[i % STEPS] === false ? "." : t)).join(" ");
 };
 
 const mapTrack = (track, factor, keys) => {
@@ -85,6 +102,7 @@ export class Engine {
       snares: song.snares,
     });
     this.t0 = ctx.currentTime;
+    this.offset = 0;
     this.playing = false;
     this.api = null;
     this.kitVersion = 0;
@@ -94,6 +112,7 @@ export class Engine {
     this.G = null;
     this.live = null;
     this.mix = mix;
+    this.upcomingCache = { key: null, list: [] };
     this.master = ctx.createGain();
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 2048;
@@ -110,6 +129,10 @@ export class Engine {
 
   get elapsed() {
     return this.ctx.currentTime - this.t0;
+  }
+
+  get clockNow() {
+    return this.elapsed + this.offset;
   }
 
   applyVolume() {
@@ -134,6 +157,30 @@ export class Engine {
     this.applyVolume();
   }
 
+  jumpTo(startSec) {
+    this.offset = startSec - this.elapsed;
+    this.refresh();
+    this.tick();
+  }
+
+  upcoming(n = 8) {
+    const G = this.G;
+    if (!G) return [];
+    const key = G.n + "|" + G.cur.idx;
+    if (this.upcomingCache.key === key && this.upcomingCache.list.length >= n + 1) return this.upcomingCache.list.slice(0, n + 1);
+    const list = [G.cur, G.next];
+    let idx = G.next.idx + 1, bar0 = G.next.bar0 + G.next.bars, start = G.next.start + (G.next.bars * 240) / G.next.bpm;
+    while (list.length < n + 1) {
+      const p = plan.plan(G.guide, idx, bar0);
+      list.push({ idx, name: p.name, bars: p.bars, bar0, energy: round2(p.energy), bpm: p.bpm, mood: p.mood ?? null, start: round(start) });
+      start += (p.bars * 240) / p.bpm;
+      bar0 += p.bars;
+      idx += 1;
+    }
+    this.upcomingCache = { key, list };
+    return list.slice(0, n + 1);
+  }
+
   partOn(id) {
     const m = this.mix;
     return m.solo.size ? m.solo.has(id) : !m.muteParts[id];
@@ -148,9 +195,17 @@ export class Engine {
       const on = anySolo ? m.drumSolo.has(id) : !d.mute;
       hits[id] = mapTrack(k.hits[id], (d.gain ?? 1) * (on ? 1 : 0), m.drumKeys[id] ?? {});
     }
+    const window = (w) => {
+      if (!w?.tracks) return w;
+      const tracks = {};
+      for (const id in w.tracks) tracks[id] = maskBars(w.tracks[id], m.stepMask[id]);
+      return { ...w, tracks };
+    };
     const out = {
       ...k,
       hits,
+      A: window(k.A),
+      B: window(k.B),
       gain: round((k.gain ?? 1) * m.kit * (m.mute.kit ? 0 : 1)),
       bus: { ...(k.bus ?? {}), ...m.bus },
     };
@@ -169,6 +224,7 @@ export class Engine {
     const bass = p.bass ? { ...p.bass, gain: round((p.bass.gain ?? 0) * m.bass * (m.mute.bass ? 0 : 1)) } : p.bass;
     const parts = (p.parts ?? []).map((q) => {
       const o = { ...q, gain: round((q.gain ?? 0) * (m.parts[q.id] ?? 1) * (this.partOn(q.id) ? 1 : 0)) };
+      if (m.partMask[q.id]) o.pattern = maskPattern(q.pattern, m.partMask[q.id]);
       for (const k in m.partKeys[q.id] ?? {}) o[k] = m.partKeys[q.id][k];
       return o;
     });
@@ -176,7 +232,7 @@ export class Engine {
   }
 
   tick() {
-    const el = this.elapsed;
+    const el = this.clockNow;
     const { G } = this.clock.tick(el, this.guide);
     this.G = G;
     const r = this.director.step({ G, m: { at: 0 }, now: el * 1000 });
@@ -189,14 +245,14 @@ export class Engine {
     }
     if (!this.api) {
       this.api = this.rack.setup({
-        ctx: this.ctx, out: this.master, roomNow: () => this.elapsed * 1000,
+        ctx: this.ctx, out: this.master, roomNow: () => this.clockNow * 1000,
         params: this.mixed(p), paused: !this.playing,
       });
       this.sent = this.kitVersion + sig(p);
       this.sentPlaying = this.playing;
       return;
     }
-    const key = this.kitVersion + sig(p);
+    const key = this.kitVersion + sig(p) + JSON.stringify(this.mix.partMask) + JSON.stringify(this.mix.stepMask);
     if (key !== this.sent || this.playing !== this.sentPlaying) {
       this.api.update(this.mixed(p), !this.playing);
       this.sent = key;
@@ -245,12 +301,15 @@ export class Engine {
     return {
       playing: this.playing,
       elapsed: this.elapsed,
+      clock: this.clockNow,
+      offset: this.offset,
       cur: G?.cur ?? null,
       next: G?.next ?? null,
       live: this.live ?? null,
       rack: this.api ? this.api.readout() : null,
       meter: this.meter(),
       recording: !!this.recorder,
+      origin: this.director.params.kit?.A?.origin ?? null,
     };
   }
 

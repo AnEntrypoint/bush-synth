@@ -32,6 +32,10 @@ No comments in code or data files. Say it in names and structure. What code cann
 - npm test: director equivalence and an offline render.
 - npm run test:browser: the real page in headless Chromium.
 
+## Clock and jumps
+- The page's clock is elapsed time plus an offset. A jump sets the offset so the clock lands on an upcoming section's start, and the rack's room clock reads the same clock, so phases stay with the director's origins.
+- Step masks replace masked steps with '.' in the kit windows and in part patterns, before the rack sees them. They are per track, 16 steps per bar.
+
 ## Bus knobs
 - rack.py's busSet writes every numeric key the page sends to the Faust bus whose name matches a bus UI control; dubSet spreads kit.bus into the message. The page sends cm, cthr, dub_hi, dub_lo, lead_db, lead_hi, lead_lo, air, fb and dt. Changing the bus knob list needs a rack rebuild.
 

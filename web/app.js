@@ -12,7 +12,7 @@ const PART_SKIP = new Set(["id", "gain", "rest_s", "bpm", "swing", "origin", "pa
 const NON_TRACK = new Set(["fx"]);
 const PRESET_KEY = "bush-synth-preset-pending";
 
-const ui = { song: null, rack: null, engine: null, ctx: null, mix: freshMix(), drumRows: new Map(), partRows: new Map(), defaults: new Map() };
+const ui = { song: null, rack: null, engine: null, ctx: null, mix: freshMix(), drumRows: new Map(), partRows: new Map(), defaults: new Map(), grids: new Map(), arrangeKey: null };
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -119,6 +119,7 @@ function ensureTrack(id) {
     ui.engine?.refresh();
   });
   const details = el("div", { cls: "keys" });
+  details.append(stepGrid("stepMask", id, ui.mix.stepMask[id]));
   for (const k of Object.keys(first)) {
     if (typeof first[k] !== "number") continue;
     const s = slider({ label: k, min: 0, max: 3, value: keys[k] ?? 1, onInput: (v) => { keys[k] = v; ui.engine?.refresh(); } });
@@ -144,6 +145,7 @@ function ensurePart(p) {
   });
   const keys = (m.partKeys[p.id] ??= {});
   const details = el("div", { cls: "keys" });
+  details.append(stepGrid("partMask", p.id, m.partMask[p.id]));
   for (const k of Object.keys(p)) {
     if (PART_SKIP.has(k) || typeof p[k] !== "number") continue;
     const start = p[k];
@@ -176,6 +178,73 @@ function syncFromEngine() {
       slider({ label: "kit level", min: 0, max: 2, value: b.kit, onInput: (v) => { b.kit = v; ui.engine?.refresh(); } }).row,
       toggle("mute kit", b.mute.kit, (on) => { b.mute.kit = on; ui.engine?.refresh(); }));
   }
+}
+
+
+function stepGrid(kind, id, mask) {
+  const wrap = el("div", { cls: "steps" });
+  const buttons = [];
+  for (let i = 0; i < 16; i++) {
+    const on = mask?.[i] !== false;
+    const b = el("button", { cls: "step", "aria-pressed": String(on), "aria-label": id + " step " + (i + 1), text: String(i + 1) });
+    b.onclick = () => {
+      const m = (ui.mix[kind] ??= {});
+      const arr = (m[id] ??= Array(16).fill(true));
+      arr[i] = !(arr[i] !== false);
+      b.setAttribute("aria-pressed", String(arr[i]));
+      ui.engine?.refresh();
+    };
+    buttons.push(b);
+    wrap.append(b);
+  }
+  const all = el("button", { cls: "toggle", text: "all on" });
+  all.onclick = () => {
+    delete ui.mix[kind][id];
+    buttons.forEach((b) => b.setAttribute("aria-pressed", "true"));
+    ui.engine?.refresh();
+  };
+  ui.grids.set(kind + ":" + id, buttons);
+  return el("div", {}, wrap, el("div", { cls: "row" }, all));
+}
+
+function updatePlayheads(st) {
+  for (const [key, buttons] of ui.grids) {
+    const [kind, id] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+    let origin = null, bpm = null;
+    if (kind === "stepMask") {
+      origin = st.origin;
+      bpm = st.cur?.bpm;
+    } else {
+      const p = ui.engine?.director.params.parts?.find((q) => q.id === id);
+      origin = p?.origin;
+      bpm = p?.bpm;
+    }
+    const step = origin != null && bpm ? Math.floor((st.clock * 1000 - origin) / (60000 / bpm / 4)) : -1;
+    const at = ((step % 16) + 16) % 16;
+    buttons.forEach((b, i) => b.classList.toggle("playhead", step >= 0 && i === at));
+  }
+}
+
+function arrangeRender(st) {
+  if (!ui.engine) return;
+  const key = ui.engine.G?.n + "|" + ui.engine.G?.cur?.idx;
+  if (key === ui.arrangeKey) return;
+  ui.arrangeKey = key;
+  const list = ui.engine.upcoming(8);
+  $("arrange").replaceChildren(...list.map((s, k) => {
+    const row = el("div", { cls: "arr" + (k === 0 ? " now" : "") },
+      el("span", { cls: "mono small", text: k === 0 ? "now" : "+" + k }),
+      el("span", { text: s.name + " · " + s.idx }),
+      el("span", { cls: "muted small", text: s.bars + " bars · " + (s.mood ?? "auto") }),
+      el("span", { cls: "energy small" }, el("span", { cls: "energy-fill", style: "width:" + Math.round(s.energy * 100) + "%" })),
+    );
+    if (k > 0) {
+      const jump = el("button", { cls: "toggle", text: "jump" });
+      jump.onclick = () => ui.engine.jumpTo(s.start);
+      row.append(jump);
+    }
+    return row;
+  }));
 }
 
 async function verifyWasm() {
@@ -238,14 +307,14 @@ function presetState() {
     master: m.master, kit: m.kit, bass: m.bass, mute: m.mute,
     parts: m.parts, muteParts: m.muteParts, solo: [...m.solo],
     drums: m.drums, drumSolo: [...m.drumSolo], drumKeys: m.drumKeys,
-    partKeys: m.partKeys, bus: m.bus, dub: m.dub, air: m.air,
+    partKeys: m.partKeys, bus: m.bus, dub: m.dub, air: m.air, stepMask: m.stepMask, partMask: m.partMask,
     steer: { mood: ui.song.guide.now.mood ?? null, mood_blend: ui.song.guide.now.mood_blend, arc_stretch: ui.song.guide.now.arc_stretch, arc_bars: ui.song.guide.now.arc_bars, mix: ui.song.guide.now.mix },
   };
 }
 
 function applyPreset(p, guide) {
   const m = ui.mix;
-  Object.assign(m, { kit: p.kit ?? 1, bass: p.bass ?? 1, parts: p.parts ?? {}, muteParts: p.muteParts ?? {}, drums: p.drums ?? {}, drumKeys: p.drumKeys ?? {}, partKeys: p.partKeys ?? {}, bus: p.bus ?? {}, dub: p.dub ?? {}, air: p.air ?? null });
+  Object.assign(m, { kit: p.kit ?? 1, bass: p.bass ?? 1, parts: p.parts ?? {}, muteParts: p.muteParts ?? {}, drums: p.drums ?? {}, drumKeys: p.drumKeys ?? {}, partKeys: p.partKeys ?? {}, bus: p.bus ?? {}, dub: p.dub ?? {}, air: p.air ?? null, stepMask: p.stepMask ?? {}, partMask: p.partMask ?? {} });
   Object.assign(m.master, p.master ?? {});
   m.mute = { kit: !!p.mute?.kit, bass: !!p.mute?.bass };
   m.solo = new Set(p.solo ?? []);
@@ -283,6 +352,8 @@ function render() {
   rows($("live"), [["surface", live?.kit], ["song", live?.song], ["section", live?.section], ["next", live?.next], ["drums", live?.drums], ["bass", live?.bass ? "playing" : "rest"], ["parts", live?.parts?.join(" ")]]);
   rows($("rack"), [["state", rack?.state], ["audio", rack?.audio], ["sample rate", rack?.sr], ["out level", rack?.out], ["kit", rack?.kit?.state], ["restarts", rack?.restarts], ["restart why", rack?.restartWhy], ["error", rack?.err]]);
   syncFromEngine();
+  arrangeRender(st);
+  updatePlayheads(st);
 }
 
 function drawScope() {
@@ -370,7 +441,9 @@ async function boot() {
   setupPresets();
   setupKeys();
   $("play").onclick = play;
+  $("skip").onclick = () => ui.engine?.jumpTo(ui.engine.G.next.start);
   $("play").disabled = false;
+  $("skip").disabled = false;
   $("rec").onclick = toggleRecord;
   await verifyWasm();
   setInterval(render, 250);

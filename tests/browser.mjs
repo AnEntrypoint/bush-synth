@@ -102,6 +102,35 @@ try {
   })()`);
   console.log("recorded take bytes:", takeBytes);
   assert.ok(takeBytes > 1000, "recording produced no audio");
+  const jumped = await evaluate(`(async () => {
+    const e = window.bushSynth.engine();
+    const list = e.upcoming(3);
+    const target = list[2];
+    e.jumpTo(target.start + 0.05);
+    const t0 = Date.now();
+    while (Date.now() - t0 < 20000) {
+      const cur = e.G && e.G.cur;
+      if (cur && cur.idx >= target.idx) return { want: target.idx, got: cur.idx, name: cur.name };
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return { want: target.idx, got: e.G && e.G.cur && e.G.cur.idx };
+  })()`);
+  console.log("jump:", JSON.stringify(jumped));
+  assert.ok(jumped.got >= jumped.want, "skipping to an upcoming section did not move the clock there");
+  const stepped = await evaluate(`(() => {
+    const e = window.bushSynth.engine(), kit = e.director.params.kit, id = Object.keys(kit.A.tracks)[0];
+    const bars = kit.A.tracks[id];
+    const before = bars[0].split(" ")[0];
+    e.mix.stepMask[id] = Array(16).fill(true);
+    e.mix.stepMask[id][0] = false;
+    e.refresh();
+    const after = e.mixed(e.director.params).kit.A.tracks[id][0].split(" ")[0];
+    delete e.mix.stepMask[id];
+    e.refresh();
+    return { id, before, after };
+  })()`);
+  console.log("step mask:", JSON.stringify(stepped));
+  assert.equal(stepped.after, ".", "masking step 1 did not silence it");
   await evaluate("document.getElementById('play').click(), true");
   await sleep(1500);
   const stopped = await evaluate("window.bushSynth.engine().playing");
