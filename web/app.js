@@ -7,7 +7,7 @@ const fmt = (s) => {
 };
 const kb = (n) => (n / 1024).toFixed(0) + " KB";
 const r2 = (x) => Math.round(x * 100) / 100;
-const BUS_DEFAULT = { cm: 0.16, cthr: -30, dub_hi: 2900, dub_lo: 280, lead_db: -3, lead_hi: 4000, lead_lo: 800 };
+const BUS_DEFAULT = { cm: 0.16, cthr: -30, dub_hi: 2900, dub_lo: 280, lead_db: -3, lead_hi: 4000, lead_lo: 800, warp: 0 };
 const PART_SKIP = new Set(["id", "gain", "rest_s", "bpm", "swing", "origin", "pattern", "playing", "mods", "voice", "fallback"]);
 const NON_TRACK = new Set(["fx"]);
 const PRESET_KEY = "bush-synth-preset-pending";

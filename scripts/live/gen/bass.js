@@ -260,7 +260,7 @@ export const harmonics = (g, sec, line) => {
     const cells = BX.cells ?? [["B", "C", "B", "A"]], lanes = { C: src.map(() => "."), A: src.map(() => ".") }, main = [...src], beatLen = Math.max(1, Math.round(steps / 4));
     const base = cells[Math.floor(seeded(g.seed ?? 0, "beatbox", sec.cycle ?? 0, sec.name)() * cells.length)], turn = BX.turn_every ?? 4;
     let n = 0, pq = -1, cell = base;
-    for (let i = 0; i < src.length; i++) { const q = Math.floor(i / (steps * ph)); if (q !== pq) { pq = q; cell = q % turn === turn - 1 ? base.map((_, j) => base[(j + 1) % base.length]) : base; if (q === 0 && (BX.reveal ?? 1)) cell = cell.map((w) => (w === "A" ? "B" : w)); n = 0; }
+    for (let i = 0; i < src.length; i++) { const q = Math.floor(i / (steps * ph)); if (q !== pq) { pq = q; cell = q % turn === turn - 1 ? base.map((_, j) => base[(j + 1) % base.length]) : base; if (q === 0 && (BX.reveal ?? 1)) cell = cell.map((w) => (w === "A" ? "B" : w)); else { const nq = Math.max(1, Math.ceil(src.length / (steps * ph))), u = Math.min(1, q / Math.max(1, nq - 1)) * (BX.gather ?? 0.6) * (0.5 + en), fill = seeded(g.seed ?? 0, "bbfill", sec.cycle ?? 0, sec.name); cell = cell.map((w, j) => (w === "B" && fill() < u ? (j % 2 ? "A" : "C") : w)); } n = 0; }
       if (!HTOK.test(src[i])) continue; if ((BX.beat_root ?? 1) && i % beatLen === 0) continue; const who = cell[n++ % cell.length]; if (who === "B" || (i % steps === 0 && BX.keep_one)) continue;
       lanes[who][i] = src[i].replace(/[!~]/g, ""); main[i] = "."; let j = i + 1; while (j < src.length && src[j] === "-") { lanes[who][j] = "-"; main[j] = "."; j++; } }
     line.pattern = main.join(" ");

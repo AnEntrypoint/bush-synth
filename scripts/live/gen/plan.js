@@ -309,14 +309,16 @@ export function applyAxes(g) {
 
 export function arcOf(g, cycle) {
   const m = Array.isArray(g.arc_minutes) ? g.arc_minutes : null, nb = Array.isArray(g.arc_bars) ? g.arc_bars : null, raw = g.arc ?? BASE.arc;
-  if (!nb && (!m || !(m[1] > 0))) return g.track_info?.style === "zenonesque" ? raw.map((a) => (a.name === "break" ? { ...a, bars: g.dub_break_bars ?? 32 } : a)) : raw;
+  if (!nb && (!m || !(m[1] > 0))) { const TL = g.track_bars ?? [210, 290];
+    return fitTotal(raw.map((a) => (a.name === "break" && g.track_info?.style === "zenonesque" ? { ...a, bars: g.dub_break_bars ?? 32 } : { ...a })), Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, {}); }
   const L = nb ?? m, lo = Math.max(1, Math.min(L[0], L[1])), hi = Math.max(lo, L[1]), u = lo + (hi - lo) * rng(g.seed, "length", cycle)();
   const want = nb ? u : (u * (g.bpm || 132)) / 4, have = raw.reduce((t, a) => t + a.bars, 0), f = want / Math.max(1, have);
   const dub = g.track_info?.style === "zenonesque" ? (g.dub_break_bars ?? 32) : 0;
   const span = g.arc_stretch ?? 0, rs = rng(g.seed, "stretch", cycle), jit = raw.map((a) => { const j = span > 0 ? Math.exp((rs() * 2 - 1) * span) : 1; return a.name === "break" ? 1 : j; });
   const kf = raw.reduce((t, a) => t + a.bars, 0) / Math.max(1, raw.reduce((t, a, i) => t + a.bars * jit[i], 0)), floor = span > 0 ? { groove: 16, peak: 16 } : {};
   const out = raw.map((a, i) => ({ ...a, bars: a.name === "break" && dub ? dub : Math.max(floor[a.name] ?? 8, Math.round((a.bars * f * jit[i] * kf) / 8) * 8) }));
-  return nb ? fitTotal(out, Math.ceil(lo / 8) * 8, Math.floor(hi / 8) * 8, floor) : out;
+  const TL = g.track_bars ?? [210, 290];
+  return nb ? fitTotal(out, Math.ceil(Math.max(lo, TL[0]) / 8) * 8, Math.floor(Math.min(Math.max(hi, TL[0]), TL[1]) / 8) * 8, floor) : fitTotal(out, Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, floor);
 }
 const fitTotal = (arc, lo, hi, floor) => {
   const sum = () => arc.reduce((t, a) => t + a.bars, 0), body = arc.filter((a) => a.name !== "break");

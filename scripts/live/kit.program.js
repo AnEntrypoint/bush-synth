@@ -123,6 +123,10 @@ class Kit extends AudioWorkletProcessor {
     V.live -= count;
     if (V.live <= 0 && C) { if (C.n >= C.L.length) { this.baked.set(C.key, C); this.bakedBytes += C.L.length * 8; } V.cap = null; }
   }
+  snareRide() { const la = this.la || {}, S = this.v.snare, ks = la.kick, ss = la.snare; if (!S || !ks || !ss) return;
+    const R = this.sr8 ??= { k: 0, s: 0, db: 0 }; R.k = Math.max(ks.hold, R.k * 0.95); if (!(ss.hold > 1e-9) || !(R.k > 1e-9)) return;
+    R.s = Math.max(ss.hold, R.s * 0.891); if (ss.hold < R.s * 0.1) return; const m = 10 * Math.log10(R.s / R.k); R.held = Math.round(m * 10) / 10;
+    R.db = Math.max(-12, Math.min(0, R.db + Math.max(-0.75, Math.min(0.75, ((this.snareDb ?? -16) - m) * 0.25)))); S.rd = Math.pow(10, R.db / 20); }
   gate(V, on) { const o = V.ui.gate; if (o != null) V.F[o >> 2] = on; }
   process(_in, outputs) {
     const L = outputs[0][0], R = outputs[0][1] || outputs[0][0], B = L.length;
@@ -174,9 +178,9 @@ class Kit extends AudioWorkletProcessor {
     }
     for (const ch of O) if (ch) for (let i = 0; i < B; i++) { const x = ch[i]; if (!(x < 4 && x > -4)) ch[i] = 0; }
     for (let i = 0; i < B; i++) { const a = Math.abs(L[i]); this.acc += L[i] * L[i]; if (a > this.pk) this.pk = a; }
-    { const la = this.la ??= {}, oc = this.oc ??= {}; for (const id in this.v) { const V = this.v[id]; if (!V) continue; const s = V.ms || 0; { const e = s / (B * 2), o = oc[id] ??= { n: 0, pe: 0, rf: 0 }; if (o.rf > 0) o.rf--; else if (e > 1e-7 && e > 4 * o.pe) { o.n++; o.rf = 12; } o.pe = Math.max(e, o.pe * 0.9); } if (!/^(kick|hat|ohat)$/.test(id)) { V.ms = 0; continue; } V.ms = 0; const h = la[id] ??= { s: 0, w: 0, hold: 0 }; h.s += s; if (++h.w >= 8) { if (h.s / (h.w * B * 2) > h.hold) h.hold = h.s / (h.w * B * 2); h.s = 0; h.w = 0; } } }
+    { const la = this.la ??= {}, oc = this.oc ??= {}; for (const id in this.v) { const V = this.v[id]; if (!V) continue; const s = V.ms || 0; { const e = s / (B * 2), o = oc[id] ??= { n: 0, pe: 0, rf: 0 }; if (o.rf > 0) o.rf--; else if (e > 1e-7 && e > 4 * o.pe) { o.n++; o.rf = 12; } o.pe = Math.max(e, o.pe * 0.9); } if (!/^(kick|hat|ohat|snare)$/.test(id)) { V.ms = 0; continue; } V.ms = 0; const h = la[id] ??= { s: 0, w: 0, hold: 0 }; h.s += s; if (++h.w >= 8) { if (h.s / (h.w * B * 2) > h.hold) h.hold = h.s / (h.w * B * 2); h.s = 0; h.w = 0; } } }
     this.n += B; this.blocks++;
-    if (this.blocks % 128 === 0) { const lanes = {}; for (const id in this.la ?? {}) { lanes[id] = Math.sqrt(this.la[id].hold); this.la[id].hold = 0; } this.port.postMessage({ type: "level", rms: Math.sqrt(this.acc / this.n), peak: this.pk, hits: Object.values(this.oc ?? {}).reduce((a, o) => a + o.n, 0), voices: Object.keys(this.v).length, lanes, on: Object.fromEntries(Object.entries(this.oc ?? {}).map(([k, o]) => [k, o.n])) }); this.acc = 0; this.n = 0; this.pk = 0; }
+    if (this.blocks % 128 === 0) { this.snareRide(); const lanes = {}; for (const id in this.la ?? {}) { lanes[id] = Math.sqrt(this.la[id].hold); this.la[id].hold = 0; } this.port.postMessage({ type: "level", rms: Math.sqrt(this.acc / this.n), peak: this.pk, hits: Object.values(this.oc ?? {}).reduce((a, o) => a + o.n, 0), voices: Object.keys(this.v).length, lanes, snare: this.sr8 ? { held: this.sr8.held, ride: Math.round(this.sr8.db * 10) / 10 } : undefined, on: Object.fromEntries(Object.entries(this.oc ?? {}).map(([k, o]) => [k, o.n])) }); this.acc = 0; this.n = 0; this.pk = 0; }
     return this.live;
   }
 }

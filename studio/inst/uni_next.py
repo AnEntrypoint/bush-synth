@@ -217,7 +217,7 @@ voice(k, fq, graw) = (oL*amp, oR*amp) with {{
   o1R = ug*(o1 + U*0.62*(sA*gr(-pn(1.0)) + sB*gr(pn(0.5)) + sC*gr(-pn(0.5)) + sD*gr(pn(1.0))));
   o2 = enable(wave(c_osc2_wave, f*dr2*pow(2.0, (c_osc2_semi + c_osc2_cents/100.0)/12.0), 0.5, c_osc2_ratio, c_osc2_index), O2ON);
   OM = max(0.0, min(1.0, c_osc2_mix + {M('osc2_mix')})); on2 = c_osc2_wave > 0.5; mix1 = 1 - OM*on2; mix2 = OM*on2;
-  sb = c_sub*select2(c_sub_wave > 0.5, wsine(f*0.5, 0.0), wpulse(f*0.5, 0.0, 0.5));
+  sb = c_sub*enable(select2(c_sub_wave > 0.5, wsine(f*0.5, 0.0), wpulse(f*0.5, 0.0, 0.5)), c_sub > 0.0005);
   ex = sb + c_noise*nz + CH*0.004*nz{oscx};
   {shp}
   {fx2}
@@ -273,7 +273,8 @@ tw(x, o) = de.fdelay(2048, ma.SR*(0.006 + TP*(0.0022*sin(2*ma.PI*ph(0.6, o)) + 0
   : fi.lowpass(1, 15000.0 - 9000.0*TP) : \\(y).(sat(y, TP*0.6));
 st_tape(l, r) = select2(TP > 0.0005, l, enable(tw(l, 0.0), TP > 0.0005)), select2(TP > 0.0005, r, enable(tw(r, 0.07), TP > 0.0005));
 tone(x) = select2(c_post_lpf < 17999.0, x, enable(fi.lowpass(2, max(100.0, c_post_lpf), x), c_post_lpf < 17999.0));
-eq = tone : fi.low_shelf(c_low_shelf, 140.0) : fi.highpass(2, max(10.0, c_hpf));
+shelf(x) = select2(abs(c_low_shelf) > 0.0005, x, enable(fi.low_shelf(c_low_shelf, 140.0, x), abs(c_low_shelf) > 0.0005));   // savi 12-06 (mrmustard: optimise the math): a flat shelf runs no biquad
+eq = tone : shelf : fi.highpass(2, max(10.0, c_hpf));
 st_eq = eq, eq;
 SM = c_smear;
 dsp(x) = x : fi.highpass(2, max(60.0, c_smear_hz)) <: _, (fi.tf1(-0.62, 1.0, -0.62) : fi.tf1(-0.81, 1.0, -0.81) : fi.tf1(-0.9, 1.0, -0.9) : fi.tf1(-0.95, 1.0, -0.95)) : -;
@@ -294,7 +295,7 @@ st_pan(l, r) = l*sqrt(max(0.0, 1-pn)), r*sqrt(max(0.0, 1+pn)) with {{
   pn = max(-1.0, min(1.0, MT(7) + enable(lfosh(c_lfo1_shape, c_lfo1_rate, 9001), c_lfo1_depth*c_lfo1_pan != 0)*c_lfo1_depth*c_lfo1_pan + enable(lfosh(c_lfo2_shape, c_lfo2_rate, 9003), c_lfo2_depth*c_lfo2_pan != 0)*c_lfo2_depth*c_lfo2_pan)); }};
 st_width(l, r) = (l+r)*0.5 + (l-r)*0.5*c_width, (l+r)*0.5 - (l-r)*0.5*c_width;
 st_level(l, r) = l*(c_level + MT(6)), r*(c_level + MT(6));
-lev(l, r) = l*gm, r*gm with {{ p = (l*l + r*r)*0.5 : si.smooth(ba.tau2pole(4.0)); gr = select2(c_lv > 0, 1.0, max(0.25, min(4.0, c_lv / sqrt(max(p, 1e-9))))); gm = select2(c_lv > 0, 1.0, gr : ba.sAndH(p > 1e-7) : si.smooth(ba.tau2pole(3.0))); }};
+lev(l, r) = l*gm, r*gm with {{ p = enable((l*l + r*r)*0.5 : si.smooth(ba.tau2pole(4.0)), c_lv > 0); gr = select2(c_lv > 0, 1.0, max(0.25, min(4.0, c_lv / sqrt(max(p, 1e-9))))); gm = select2(c_lv > 0, 1.0, gr : ba.sAndH(p > 1e-7) : si.smooth(ba.tau2pole(3.0))); }};
 {postx}
 post = st_chorus : {'st_ufx : st_mpan : ' if tier >= 1 else ''}st_dirt : st_phaser : st_tape : st_smear : st_eq : st_hiss : st_delay : st_pan : st_width : st_level : fi.dcblocker, fi.dcblocker;
 }};

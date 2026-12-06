@@ -1,4 +1,5 @@
 import { hashOf, NAMES } from "./gen/seed.js";
+import { roleMix } from "./gen/mix.js";
 
 let BAND = null, GEN = null, KITS = null, SNARES = null;
 const CAP1 = new Set(["tone", "nw", "sn"]);
@@ -19,8 +20,8 @@ const HAND = ["congahi", "congalo", "bongo", "wood", "wood_g", "wood_a", "wood_b
 const ZAP = { on: 1, peak_db: -19, rich_db: -13.5, sine_db: -25 };
 const AIR = { mid: 0.55, span: 3.3 }, LEVEL = { kit_db: 4, bass_db: 5 };
 const lift = (en, db) => Math.pow(10, (Math.max(0, Math.min(1, en ?? AIR.mid)) - AIR.mid) * db / 20);
-const SECTION_HAT_DB = { 3925: -8.3, 4027: -4.9 };
 const STYLE_HAT_DB = { "bush-prog": { groove: 3.4, peak: 4.3 }, goa: { lock: -3.2, peak: 1.2 }, halftime: { groove: 4.9, lock: 3.8, peak: -1.8 }, "swamp-dub": { groove: -2, lock: -3.4, peak: -3.1 }, "tech-funk": { groove: 1.4, lock: -1.2 }, zenonesque: { groove: 1, lock: -3.6, peak: 2.6 } };
+const WARP = { styles: ["bush-prog", "swamp-dub", "zenonesque", "tech-funk"], base: 0.15, energy: 0.35, brk: 0.3 };
 const STYLE_SNARE_DB = { "bush-prog": 2.8, goa: 1.1, zenonesque: 0.7, "swamp-dub": -6.5, halftime: -20.8, "tech-funk": 2.7 };
 const UNI_LIFT = { bass: 5.2, midbass: 0.4, midbass_ans: 0.5, bubble: 1.3 }, SUB = { voice: "bass_song13", mono_trim: 0.63, gain: 0.537, cutoff: 400, body_hpf: 95, floor_hz: 41, top_hz: 55, cut_lo: 320, cut_hi: 560, weight_db: 3, rests_in: ["break"] };
 const TOP = { sections: ["groove", "peak"], d_min: 0.06, db: 6, hp_max: 5000 };
@@ -45,7 +46,7 @@ const bbAns = (p) => p.id === "midbass_ans" && p.bars === "beatbox", costOf = (p
 const fit = (ps) => { let out = (ps ?? []).filter((p) => !deadSwell(p)), sum = out.reduce((a, p) => a + costOf(p), 0); for (const id of LOAD.drop) { if (sum <= LOAD.budget) break; if (out.some((p) => p.id === id)) { out = out.filter((p) => p.id !== id); sum -= costOf(out.find((p) => p.id === id) ?? { id }); } } return out; };
 const LITE_ANS_COST = 1.4;
 const LITE_ACID = "acid_song12", LITE_ACID_LIFT = 1.33;
-const LITE_ANS = { voice: "midbass_song13", lift: 2.4 }, heavyParts = (ps) => (ps ?? []).filter((p) => !deadSwell(p) && /[^\s.\-_]/.test(p.pattern ?? "")).reduce((a, p) => a + (LOAD.cost[p.id] ?? 1.5), 0) > LOAD.budget;
+const LITE_ANS = { voice: "midbass_song13", lift: 2.4 }, partCost = (ps) => (ps ?? []).filter((p) => !deadSwell(p) && /[^\s.\-_]/.test(p.pattern ?? "")).reduce((a, p) => a + (LOAD.cost[p.id] ?? 1.5), 0), heavyParts = (ps) => partCost(ps) > LOAD.budget;
 const liteAcid = (p, A) => p.id === "acid" && ["groove", "peak"].includes(A.x.name ?? A.out.name) && !p.patch?.osc1_wave;
 const RESTING = { early: ["bubble"], min_s: 1.5, max_s: 4, floor: 0.001, margin_s: 0.25 };
 const restOf = (p) => { if (!RESTING.early.includes(p.id)) return RESTING.max_s; const q = { ...p, ...(p.patch ?? {}) }, wet = +q.delay_wet || 0, fb = Math.min(0.95, +q.delay_fb || 0), dt = +q.delay_time || 0; const tail = wet > 0 && fb > 0 && dt > 0 ? dt * Math.log(RESTING.floor) / Math.log(fb) : 0; return Math.round(Math.min(RESTING.max_s, Math.max(RESTING.min_s, (+q.r || 0) + tail + RESTING.margin_s)) * 100) / 100; };
@@ -53,6 +54,10 @@ const LITE_BASS = { voice: "bass_song13", lift: 0.51, sections: ["break"], max_o
 const liteBass = (A, b) => { if (!b?.pattern || !LITE_BASS.sections.includes(A.x.name ?? A.out.name)) return false; const q = b.patch ?? {}; if ((+q.delay_wet || 0) > 0 || (+q.reverb_wet || 0) > 0) return false;
   const t = b.pattern.split(/\s+/).filter(Boolean), on = t.filter((x) => x !== "." && x !== "-").length; return t.length > 0 && on / (t.length / 16) <= LITE_BASS.max_onsets_bar && (A.out.parts ?? []).some((p) => p.pattern && p.id !== "sub"); };
 const slotOf = (id, v) => SLOT[id] ?? v;
+const CLEAN = { ids: ["bass", "midbass", "midbass_ans"], reso: 0.15, character: 0.2, envmod: 1, a: 0.004, s: 0.4 };
+const clean = (o) => CLEAN.ids.includes(o.id) ? Object.assign(o, { tape: 0, drive: 0, post_drive: 0, reso: Math.min(+o.reso || 0, CLEAN.reso), character: Math.min(o.character ?? 0.5, CLEAN.character), envmod: Math.min(o.envmod ?? 0, CLEAN.envmod), a: Math.min(o.a ?? 0.003, CLEAN.a), s: Math.min(o.s ?? 0.3, CLEAN.s) }) : o;
+const QUIET = { db: -36, keys: ["delay_wet", "reverb_wet", "phaser", "uchorus", "uphaser", "greyhole"] }, quiet = (o) => { const f = Math.pow(10, QUIET.db / 20); for (const k of QUIET.keys) if (+o[k] > 0 && +o[k] < f) o[k] = 0; return o; };
+const PHRASE = 8, phraseS = (A) => PHRASE * 240 / A.x.bpm, stepOf = (A, el) => Math.max(0, Math.floor((el - A.x.start) / phraseS(A)));
 
 export class Director {
   constructor({ bands, gen, kits, snares }) {
@@ -77,6 +82,7 @@ export class Director {
     const win = (b) => ({ origin: b.origin, bars: b.x.bars, tracks: b.out.tracks ?? {}, ...(b.out.rings ? { rings: b.out.rings } : {}) });
     const kit = { song, bpm: A.x.bpm, swing: A.out.swing ?? g.swing, A: win(A), B: win(B), bed: +A.out.bed || 0, gain: r2(g.mix.kit * lift(G.cur.energy, LEVEL.kit_db)) };
     if (A.out.dub) kit.dub = A.out.dub;
+    { const st = A.g.track_info?.style; if (kit.dub && WARP.styles.includes(st)) { const en = Math.max(0, Math.min(1, G.cur.energy ?? 0.55)); kit.dub = { ...kit.dub, warp: r2(Math.min(1, WARP.base + WARP.energy * en + ((A.x.name ?? A.out.name) === "break" ? WARP.brk : 0))) }; } }
     kit.air = r2(Math.max(-1, Math.min(1, ((G.cur.energy ?? 0.55) - AIR.mid) * AIR.span + (+A.out.kit_air_bias || 0))));
     kit.hits = {}; for (const id of new Set([...Object.keys(kit.A.tracks), ...Object.keys(kit.B.tracks)])) if (S.hits?.[id]) kit.hits[id] = patchHits(S.hits[id], A.out.patch?.[id]);
     { const name = kitFor(A.g.axes?.material ?? 0.5, (hashOf(A.g.seed ?? 0, A.cyc, "kit") % 1000) / 1000), K = KITS[name]; kit.surface = name;
@@ -94,7 +100,7 @@ export class Director {
     { const HR = KITS[kit.surface]?.hat_ratio; const kg = mg(kit.hits.kick), hg = mg(kit.hits.hat); if (HR != null && kg > 0 && hg > 0) { const f = dbg(HR) * kg / hg; mapHits(kit.hits, ["hat", "ohat"], gainBy(f)); } }
     { const LH = KITS[kit.surface]?.lock_hat; let acc = 1; const LA = LH?.acc_in?.[G.cur.name] ?? LH?.acc; if (LA) { let X = 0, n = 0; for (const id of ["hat", "ohat"]) for (const r of kit.A?.tracks?.[id] ?? []) for (const t of r.split(/\s+/)) if (t === "X") { X++; n++; } else if (t === "x" || t === "o") n++; acc = dbg(LA * (n ? X / n : 0)); } if (LH && (LH.sections ?? ["lock"]).includes(G.cur.name)) mapHits(kit.hits, ["hat", "ohat"], (e) => ({ ...e, g: e.g * (LH.g_in?.[G.cur.name] ?? LH.g) * acc, v: Math.max(e.v ?? 0, LH.v), ghost: 0 })); }
     { const SR = KITS[kit.surface]?.snare_ratio; const kg = mg(kit.hits.kick), sg = mg(kit.hits.snare); if (SR != null && kg > 0 && sg > 0) { mapHits(kit.hits, ["snare"], gainBy(dbg(SR) * kg / sg)); } }
-    { const HT = (STYLE_HAT_DB[A.g.track_info?.style]?.[G.cur.name] ?? 0) + (SECTION_HAT_DB[G.cur.idx] ?? 0); if (HT) { const f = dbg(HT); mapHits(kit.hits, ["hat", "ohat"], gainBy(f)); } }
+    { const HT = (STYLE_HAT_DB[A.g.track_info?.style]?.[G.cur.name] ?? 0); if (HT) { const f = dbg(HT); mapHits(kit.hits, ["hat", "ohat"], gainBy(f)); } }
     if (TOP.sections.includes(G.cur.name)) mapHits(kit.hits, ["hat", "ohat", "shaker", "ride"], (e) => ({ ...e, g: e.g * dbg(TOP.db ?? 0), p: e.p && typeof e.p.d === "number" ? { ...e.p, d: Math.max(e.p.d, TOP.d_min ?? 0), ...(typeof e.p.hp === "number" && TOP.hp_max ? { hp: Math.min(e.p.hp, TOP.hp_max) } : {}) } : e.p }));
     { const ST = STYLE_SNARE_DB[A.g.track_info?.style] ?? 0; if (ST) mapHits(kit.hits, ["snare"], gainBy(dbg(ST))); }
     if (SNT !== 1) mapHits(kit.hits, ["snare"], (e) => e.m === "snare" ? gainBy(SNT)(e) : e);
@@ -104,7 +110,8 @@ export class Director {
     const b = A.out.bass, bass = { ...(b?.patch ?? {}), id: "bass", voice: slotOf("bass", b?.voice ?? "bass_song12"), hpf: SUB.body_hpf, fallback: b?.fallback ?? "bass_song12", gain: r2(g.mix.bass * lift(G.cur.energy, LEVEL.bass_db) * (b?.gain ?? 0.33) * (TR.bass ?? 1) * UNI_LIFT.bass),
       bpm: A.x.bpm, swing: kit.hits.hat?.fx?.sw ?? kit.swing ?? 0, origin: Math.round(A.origin + (b?.nu ?? g.pocket_ms) + (A.out.feel?.kick?.nu ?? 0)), pattern: b?.pattern ?? REST, playing: !!b?.pattern };
     if (liteBass(A, b)) Object.assign(bass, { voice: LITE_BASS.voice, gain: r2(bass.gain * LITE_BASS.lift), sub_ref: bass.gain, lite: true }, SUB.rests_in.includes(G.cur.name) ? { pattern: octUp(bass.pattern) } : {});
-    else if (b?.pattern && !(+b.patch?.delay_wet > 0) && !(+b.patch?.reverb_wet > 0) && LITE_BASS.heavy.sections.includes(A.x.name ?? A.out.name) && (A.out.parts ?? []).filter((p) => /[^\s.\-_]/.test(p.pattern ?? "")).reduce((a, p) => a + (LOAD.cost[p.id] ?? 1.5), 0) > LITE_BASS.heavy.over) Object.assign(bass, { voice: LITE_BASS.voice, gain: r2(bass.gain * LITE_BASS.heavy.lift), sub_ref: bass.gain, lite: true });
+    else if (b?.pattern && !(+b.patch?.delay_wet > 0) && !(+b.patch?.reverb_wet > 0) && LITE_BASS.heavy.sections.includes(A.x.name ?? A.out.name) && partCost(A.out.parts) > LITE_BASS.heavy.over) Object.assign(bass, { voice: LITE_BASS.voice, gain: r2(bass.gain * LITE_BASS.heavy.lift), sub_ref: bass.gain, lite: true });
+    clean(bass); me.bstep = -1; me.bbase = { ...bass };
     this.params = { ...this.params, kit, bass };
     live = { kit: kit.surface, song: "endless", section: G.cur.name, next: G.next.name, idx: G.cur.idx, bpm: A.x.bpm, energy: G.cur.energy, drums: Object.keys(kit.A.tracks).length, bass: bass.playing, parts: fit(A.out.parts).map((p) => p.id) };
   }
@@ -113,13 +120,22 @@ export class Director {
     const prog = Math.max(0, Math.min(1, (el - A.x.start) / (A.x.bars * 240 / A.x.bpm)));
     const liteAns = heavyParts(A.out.parts);
     const parts = fit(A.out.parts).map((p) => { const la = (liteAns && p.id === "midbass_ans") || bbAns(p); const sw = {}; for (const k in p.sweeps ?? {}) sw[k] = Math.round(GEN.sweepAt(p.sweeps[k], prog * A.x.bars, A.x.bars) * 1000) / 1000;
-      return { id: p.id, gain: liteAcid(p, A) ? r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * LITE_ACID_LIFT) : p.id === "zapfx" && ZAP.on ? r2(Math.pow(10, (ZAP.peak_db - ((p.patch?.osc1_wave ?? p.osc1_wave) === 0 ? ZAP.sine_db : ZAP.rich_db)) / 20)) : r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * (UNI_LIFT[p.id] ?? 1) * (la ? LITE_ANS.lift : 1)), rest_s: restOf(p), voice: la ? LITE_ANS.voice : liteAcid(p, A) ? LITE_ACID : p.bars === "beatbox" ? p.voice : slotOf(p.id, p.voice ?? p.id + "_song12"), fallback: p.fallback ?? p.id + "_song12", bpm: A.x.bpm, swing: this.params.kit?.hits?.hat?.fx?.sw ?? A.out.swing ?? A.g.swing ?? 0, origin: Math.round(A.origin + (+A.g.pocket_ms || 0)), pattern: p.pattern ?? REST, playing: !!p.pattern, mods: p.mods ?? [], ...(p.patch ?? {}), ...sw }; });
+      return { id: p.id, gain: liteAcid(p, A) ? r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * LITE_ACID_LIFT) : p.id === "zapfx" && ZAP.on ? r2(Math.pow(10, (ZAP.peak_db - ((p.patch?.osc1_wave ?? p.osc1_wave) === 0 ? ZAP.sine_db : ZAP.rich_db)) / 20)) : r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * (UNI_LIFT[p.id] ?? 1) * (la ? LITE_ANS.lift : 1)), rest_s: restOf(p), voice: la ? LITE_ANS.voice : liteAcid(p, A) ? LITE_ACID : p.bars === "beatbox" ? p.voice : slotOf(p.id, p.voice ?? p.id + "_song12"), fallback: p.fallback ?? p.id + "_song12", bpm: A.x.bpm, swing: this.params.kit?.hits?.hat?.fx?.sw ?? A.out.swing ?? A.g.swing ?? 0, origin: Math.round(A.origin + (+A.g.pocket_ms || 0)), pattern: p.pattern ?? REST, playing: !!p.pattern, mods: p.mods ?? [], ...(p.grid ? { grid: p.grid } : {}), ...(p.patch ?? {}), ...sw }; }).map(clean);
+    const st = A.out.bass?.pal_steps, bb = me.bbase;
+    if (st?.length && bb?.playing && bb.voice === SLOT.bass && !bb.lite) { const k = stepOf(A, el) % st.length; if (k !== me.bstep) { me.bstep = k; const q = st[k]; this.params.bass = clean({ ...bb, ...q.t, id: "bass", hpf: bb.hpf, gain: r2(bb.gain * dbg(q.db)), timbre: q.name }); } }
     const bp = this.params.bass;
     if (bp?.playing && (bp.voice === SLOT.bass || bp.lite) && !SUB.rests_in.includes(G.cur.name)) { const en = Math.max(0, Math.min(1, G.cur.energy ?? 0.55)); parts.push({ id: "sub", gain: r2((bp.sub_ref ?? bp.gain) * SUB.gain * SUB.mono_trim * dbg((en - 0.5) * SUB.weight_db)), voice: SUB.voice, fallback: SUB.voice, bpm: bp.bpm, swing: bp.swing ?? 0, origin: bp.origin, pattern: subLine(bp.pattern, en), playing: true, mods: [], cutoff: Math.round(SUB.cut_lo + (SUB.cut_hi - SUB.cut_lo) * en) }); }
+    for (const q of parts) { const src = (A.out.parts ?? []).find((x) => x.id === q.id), st = src?.pal_steps; if (!st?.length) continue; const k = stepOf(A, el) % st.length, P = st[k]; clean(Object.assign(q, P.t, { gain: r2(q.gain * dbg(P.db)), timbre: P.name })); }
+    { const own = new Set([bp?.playing ? bp.voice : null]), cheap = (v) => [v, String(v).replace("_song13", "_song12"), String(v).replace("_song12", "_song13")], ord = [...parts].sort((x, y) => (y.id === "sub") - (x.id === "sub"));
+      for (const q of ord) { if (!q.playing) continue; const alt = [...cheap(q.voice), ...cheap(q.fallback), ...(/^midbass/.test(q.id) ? [...cheap("midbass_song12"), ...cheap("bass_song12")] : []), SLOT[q.id]].find((v) => v && v !== "undefined" && !own.has(v)); if (alt && alt !== q.voice) q.voice = alt; own.add(q.voice); } }
+    roleMix(parts, { energy: G.cur.energy, bass: !!bp?.playing }); parts.forEach(quiet); if (bp) quiet(bp); if (bp?.playing && /^uni/.test(bp.voice) && parts.some((q) => q.playing && /^uni/.test(q.voice)) && +bp.smear > 0) this.params.bass = { ...bp, smear: 0 };
+    if (bp?.playing && /^uni/.test(bp.voice)) for (const q of parts) if (q.playing && /^uni/.test(q.voice) && +q.reverb_wet > 0) { q.delay_wet = r2(Math.max(+q.delay_wet || 0, 0.5 * q.reverb_wet)); q.reverb_wet = 0; }
     this.params = { ...this.params, parts };
   }
   const left = G.next.start - el;
   const moving = (A?.out?.parts ?? []).some((p) => Object.values(p.sweeps ?? {}).some((e) => e.length > 2));
-  return { sleep: Math.min(moving ? 0.4 : 2, Math.max(0.25, left + 0.05)), live, params: this.params };
+  const ph = A?.out?.bass?.pal_steps?.length ? phraseS(A) - ((el - A.x.start) % phraseS(A) + phraseS(A)) % phraseS(A) + 0.03 : 99;
+  return { sleep: Math.min(moving ? 0.4 : 2, Math.max(0.03, ph), Math.max(0.25, left + 0.05)), live, params: this.params };
   }
 }
+

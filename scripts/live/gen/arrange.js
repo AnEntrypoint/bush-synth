@@ -54,6 +54,7 @@ export function arrange(g, sec, R, out) {
 }
 
 export function capPass(g, sec, out, K) {
+  { const L = g.melody?.lead_id; if (K && L && (g.melody?.lead_in ?? []).includes(sec.name) && !(K.keep ?? []).includes(L)) K = { ...K, keep: [...(K.keep ?? []).slice(0, 3), L, ...(K.keep ?? []).slice(3)] }; }
   if (!K?.on) return null;
   const n = g.steps || 16, bars = sec.bars | 0, tracks = out.tracks ?? {}, jobs = g.melody?.jobs ?? {};
   {

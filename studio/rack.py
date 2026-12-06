@@ -28,7 +28,7 @@ for _x, _y in (('    const O = [L, R, outputs[1][0], outputs[1][1], outputs[2][0
 for _x, _y in (('const bk = (h.__k ??= V.id + "|" + JSON.stringify(h.p)) + "|" + Math.round(vh * 6), hit',
                 'const hpK = /kick/.test(V.m || h.m || "") ? 0 : +fx.hp || 0, bk = (h.__k ??= V.id + "|" + JSON.stringify(h.p)) + "|" + Math.round(vh * 6) + "|" + hpK + "|" + V.dr + "|" + (V.mtk || ""), hit'),
                ('const F = V.F, a = V.oL + from, b = V.oR + from, g = V.g, dr = V.dr, gd = 1 + dr * 6, tn = Math.tanh(gd);',
-                'const F = V.F, a = V.oL + from, b = V.oR + from, g = V.g, U = V.ui;\n    if (U && U.xdr != null && V.kk !== V.strikes) { V.kk = V.strikes; F[U.xdr >> 2] = V.dr || 0; F[U.xvk >> 2] = V.vk ?? (V.ghost ? 0.35 : 1); F[U.xhp >> 2] = V.hpF || 0; if (U.xmf != null) { const M = V.mt || {}; F[U.xmf >> 2] = M.f || 1000; F[U.xmq >> 2] = M.q || 2; F[U.xmg >> 2] = (M.g || 0) * (V.ghost ? 0.5 : 1); F[U.xar >> 2] = M.air || 0; F[U.xaf >> 2] = (M.af || 4000) * (V.ghost ? 0.7 : 1); } }   // the Faust chain\'s knobs, once per hit'),
+                'const F = V.F, a = V.oL + from, b = V.oR + from, g = V.g * (V.rd ?? 1), U = V.ui;\n    if (U && U.xdr != null && V.kk !== V.strikes) { V.kk = V.strikes; F[U.xdr >> 2] = V.dr || 0; F[U.xvk >> 2] = V.vk ?? (V.ghost ? 0.35 : 1); F[U.xhp >> 2] = V.hpF || 0; if (U.xmf != null) { const M = V.mt || {}; F[U.xmf >> 2] = M.f || 1000; F[U.xmq >> 2] = M.q || 2; F[U.xmg >> 2] = (M.g || 0) * (V.ghost ? 0.5 : 1); F[U.xar >> 2] = M.air || 0; F[U.xaf >> 2] = (M.af || 4000) * (V.ghost ? 0.7 : 1); } }   // the Faust chain\'s knobs, once per hit'),
                ('      if (dr > 0.001) { l = Math.tanh(gd * l) / tn; r = Math.tanh(gd * r) / tn; }\n', ''),
                ('      if (k < 1) { V.lpz[0] += (l - V.lpz[0]) * k; V.lpz[1] += (r - V.lpz[1]) * k; l = V.lpz[0]; r = V.lpz[1]; }\n', ''),
                ('    const k = V.vk ?? (V.ghost ? 0.35 : 1);\n', '')):
@@ -122,11 +122,13 @@ for x in subs:
     if x[1] == 'kit': x[4] = 2
 _KV = KCHAIN + '\nklpv(v) = *(kvk * qdark(v)) : + ~ *(1 - kvk * qdark(v));\nkchainv(v) = par(c, 2, kdrv : kbody : kair : klpv(v) : khpf);\n'
 _KV += 'qz = float(qcnt % 2) * 1e-30;   // keeps the one clock counting when every drum sleeps\n'
-_KV += '\nqpan(pn) = *(cos((pn + 1) * ma.PI / 4)), *(sin((pn + 1) * ma.PI / 4));\nqrs(v) = select2((v < 0.6) & (qga > 0), qroom, max(qroom, qga)) with { qroom = nentry("q_room", 0, 0, 1, 0.0001); qga = nentry("q_ga", 0, 0, 1, 0.0001); };   // savi 11-27: the drum own room send: a ghost (soft hit) breathes in by q_ga, full hits by q_room\nqsend(v) = _, _ <: _, _, *(qrs(v)), *(qrs(v));\nqf(QV, g, v, age, pn) = QV(g, v) : kchainv(v) : par(c, 2, *(qamp(v, age))) : qpan(pn) : qsend(v);\n'
+_KV += '\nqpan(pn) = *(cos((pn + 1) * ma.PI / 4)), *(sin((pn + 1) * ma.PI / 4));   // savi 11-27: each hit pan, rolled in the lane, constant power\nqrs(v) = select2((v < 0.6) & (qga > 0), qroom, max(qroom, qga)) with { qroom = nentry("q_room", 0, 0, 1, 0.0001); qga = nentry("q_ga", 0, 0, 1, 0.0001); };   // savi 11-27: the drum own room send: a ghost (soft hit) breathes in by q_ga, full hits by q_room\nqsend(v) = _, _ <: _, _, *(qrs(v)), *(qrs(v));\nqf(QV, g, v, age, pn) = QV(g, v) : kchainv(v) : par(c, 2, *(qamp(v, age))) : qpan(pn) : qsend(v);\nqfm(QV, g, v, age, pn) = QV(g, v) : (_, !) : kdrv : kbody : kair : klpv(v) : khpf : *(qamp(v, age)) <: qpan(pn) : qsend(v);   // savi 12-06: a drum whose synth ends <: _,_ is mono, so its chain runs once\n'
+import re as _re0
+_re_mono = _re0.compile(r'process\s*=[^;]*<:\s*_\s*,\s*_\s*;')
 _Ks = sorted({x[5] for x in subs if x[1] == 'voice'} | {1, 2})
 _src = ('import("stdfaust.lib");\n' + _seq.lane_code() + '\n' + '\n'.join(_seq.mel_code(k) for k in _Ks) + '\n' + _KV
         + '\n'.join(f's{i} = environment {{\n' + (_seq.wrap(x[3]) if x[1] == 'kit' else x[3]) + '\n};' for i, x in enumerate(subs))
-        + '\nprocess = ' + ', '.join(f'hgroup("s{i}", (' + (f'qlane : (!, _, _, _, _) : ' + 'qf' + f'(s{i}.qv) : ' if x[1] == 'kit' else (('(_, _, ' if x[5] == 1 else '(_, (_' + ''.join(', _' for _ in range(2 * x[5] - 2)) + ' :> _), ') + ''.join('_, ' for _ in range(x[4] - 2 * x[5])) + f') : (qmel{x[5]}, ' + ''.join('_, ' for _ in range(x[4] - 2 * x[5])) + f') : s{i}.process : ').replace(', )', ')')) + ('par(c, 4, enable(_, nentry("on", 1, 0, 1, 1))))' if x[1] == 'kit' else 'par(c, 2, enable(_, nentry("on", 1, 0, 1, 1))))') + (' : (+(qz), _, _, _)' if x[1] == 'kit' else '') + ')' for i, x in enumerate(subs)) + ';\n')
+        + '\nprocess = ' + ', '.join(f'hgroup("s{i}", (' + (f'qlane : (!, _, _, _, _) : ' + ('qfm' if _re_mono.search(x[3]) else 'qf') + f'(s{i}.qv) : ' if x[1] == 'kit' else (('(_, _, ' if x[5] == 1 else '(_, (_' + ''.join(', _' for _ in range(2 * x[5] - 2)) + ' :> _), ') + ''.join('_, ' for _ in range(x[4] - 2 * x[5])) + f') : (qmel{x[5]}, ' + ''.join('_, ' for _ in range(x[4] - 2 * x[5])) + f') : s{i}.process : ').replace(', )', ')')) + ('par(c, 4, enable(_, nentry("on", 1, 0, 1, 1))))' if x[1] == 'kit' else 'par(c, 2, enable(_, nentry("on", 1, 0, 1, 1))))') + (' : (+(qz), _, _, _)' if x[1] == 'kit' else '') + ')' for i, x in enumerate(subs)) + ';\n')
 _h = _hl.sha1((_src + (os.environ.get('RACK_FLAGS') or '')).encode()).hexdigest()[:12]
 _cache = os.environ.get('RACK_NEXT_CACHE') or os.path.join(ROOT, 'studio', '.rackwasm-next.json')
 try: _c = json.load(open(_cache))
@@ -503,7 +505,7 @@ _QF = r"""
     const qc = S ? (S.qc || 0) : (H.qc || 0), gen = S ? (S.qgen || 0) : (H.qgen || 0);
     if (!kit || !kit.p) { F.fill(-1, b, b + B); F.fill(0, b + B, b + 2 * B); if (U.on != null) F[U.on >> 2] = 0; return; }   // no room clock yet: wait, never guess the origin
     if (this.qg !== gen) { this.qg = gen; this.qw = {}; this.qq = []; this.qi = 0; }
-    const T0 = currentTime + ((kit && kit.skew) || 0), L = Math.max(1, Math.round(sr * 15 / (this.bpm || 128)));
+    const T0 = currentTime + ((kit && kit.skew) || 0), L = Math.max(1, Math.round(sr * 60 / ((this.bpm || 128) * (+(this.p || {}).grid || 4))));   // savi 12-06 (grouch.yml: a triplet run of six against the 4/4): grid = steps per beat, 4 sixteenths, 6 sixteenth-triplets
     const qw = this.qw ??= {}, Q = this.qq ??= []; this.qi ??= 0;
     const p = this.p || {}, key = (+p.origin || 0) + "|" + p.pattern + "|" + this.bpm + "|" + (this.playing ? 1 : 0);
     const orgOf = (n) => { let o = Math.round(qc + ((+p.origin || 0) / 1000 - T0) * sr); const lp = n * L; if (o < qc - lp) o += Math.floor((qc - o) / lp) * lp - lp; return o; };   // a loop that began long ago: the same phase, one loop back, so the clock's numbers stay small
@@ -570,7 +572,7 @@ export function setup({ ctx, out, roomNow, params, paused }) {
   const fade = ctx.createGain(); fade.gain.value = 0; fade.connect(out);
 ''' + phase + r'''  let node = null, gone = false, have = {}, last = null, retries = {}, retryAt = null;
   const skew = () => roomNow() / 1000 - ctx.currentTime;
-  const dubSet = (p) => { const d = p?.dub || {}; node?.port.postMessage({ ...(p?.bus ?? {}), type: "bus", air: Math.max(-1, Math.min(1, +(p?.air ?? 0))), fb: Math.min(0.95, d.fb ?? 0.45), dt: Math.min(1.9, (d.time ?? 3) * 15 / (+p?.bpm || 128)) }); };
+  const dubSet = (p) => { const d = p?.dub || {}; node?.port.postMessage({ ...(p?.bus ?? {}), type: "bus", air: Math.max(-1, Math.min(1, +(p?.air ?? 0))), fb: Math.min(0.95, d.fb ?? 0.45), warp: Math.max(0, Math.min(1, +(d.warp ?? 0))), dt: Math.min(1.9, (d.time ?? 3) * 15 / (+p?.bpm || 128)) }); };
   const sendKit = (k, pz) => { if (!node || !k) return; node.port.postMessage({ unit: "kit", type: "params", skew: skew(), params: pz ? null : k, hits: k.hits || {} }); dubSet(k); node.port.postMessage({ type: "bus", kg: +(k.gain ?? 1) }); };
   const voiceParams = (p, pz) => { const q = { ...p, playing: p.playing !== false && !pz }; delete q.id; delete q.gain; return q; };
   const sync = (parts, pz) => {
@@ -609,7 +611,7 @@ export function setup({ ctx, out, roomNow, params, paused }) {
     node.port.onmessage = ({ data: d }) => {
       if (d.unit === "kit") {
         if (d.type === "ready") { st.kit.state = "running"; sendKit(params.kit, paused); }
-        else if (d.type === "level") { if (d.rms > 1e-4) { handOver(); loudAt = Date.now(); } Object.assign(st.kit, { rms: Math.round(d.rms * 1e4) / 1e4, hits: d.hits, on: d.on, lanes: d.lanes ? Object.fromEntries(Object.entries(d.lanes).map(([k, v]) => [k, Math.round(v * 1e5) / 1e5])) : undefined }); heard = Date.now(); if (d.hits !== lastHits) { lastHits = d.hits; hitsAt = heard; } if (d.rms > 1e-4) loudAt = heard; }
+        else if (d.type === "level") { if (d.rms > 1e-4) { handOver(); loudAt = Date.now(); } Object.assign(st.kit, { rms: Math.round(d.rms * 1e4) / 1e4, hits: d.hits, on: d.on, snare: d.snare, lanes: d.lanes ? Object.fromEntries(Object.entries(d.lanes).map(([k, v]) => [k, Math.round(v * 1e5) / 1e5])) : undefined }); heard = Date.now(); if (d.hits !== lastHits) { lastHits = d.hits; hitsAt = heard; } if (d.rms > 1e-4) loudAt = heard; }
         else if (d.type === "error") { st.kit.err = d.err; console.warn("[rack] kit:", d.err); }
         return;
       }

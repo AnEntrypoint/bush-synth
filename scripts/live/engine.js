@@ -15,6 +15,7 @@ export const BUS_KNOBS = {
   lead_db: { min: -24, max: 0, label: "lead (dB)" },
   lead_hi: { min: 1000, max: 12000, label: "lead hi (Hz)" },
   lead_lo: { min: 200, max: 4000, label: "lead lo (Hz)" },
+  warp: { min: 0, max: 1, label: "warp (delay bend)" },
 };
 
 export async function loadSong(base = "") {
@@ -210,10 +211,11 @@ export class Engine {
       bus: { ...(k.bus ?? {}), ...m.bus },
     };
     if (m.air != null) out.air = m.air;
-    if (m.dub.fb != null || m.dub.time != null) {
+    if (m.dub.fb != null || m.dub.time != null || m.bus.warp != null) {
       out.dub = { ...(k.dub ?? {}) };
       if (m.dub.fb != null) out.dub.fb = m.dub.fb;
       if (m.dub.time != null) out.dub.time = m.dub.time;
+      if (m.bus.warp != null) out.dub.warp = m.bus.warp;
     }
     return out;
   }

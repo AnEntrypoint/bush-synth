@@ -103,7 +103,7 @@ export const melody = (g, sec, R) => {
     if (roll < chance) chosen.push({ id, P, margin: chance - roll });
   }
   { const LP = M.parts?.[M.lead_id];
-    if (LP && (M.lead_in ?? []).includes(sec.name) && e >= LP.energy_low && e <= LP.energy_high && !chosen.some((c) => c.id === M.lead_id)) chosen.push({ id: M.lead_id, P: LP, margin: 2 });
+    if (LP && (M.lead_in ?? []).includes(sec.name) && !chosen.some((c) => c.id === M.lead_id)) chosen.push({ id: M.lead_id, P: LP, margin: 2 });
     for (const c of chosen) if (c.id === M.lead_id && (M.lead_in ?? []).includes(sec.name)) c.margin = 2; }
   chosen.sort((a, b) => b.margin - a.margin || (a.id < b.id ? -1 : 1));
 
@@ -112,16 +112,18 @@ export const melody = (g, sec, R) => {
     const hook = kept.some(({ id }) => J[id]?.job === "hook");
     chosen.length = 0; for (const c of kept) if (!(J[c.id]?.needs && !hook)) chosen.push(c); }
   const picked = chosen.slice(0, whole(lerp(M.parts_low_energy, M.parts_high_energy, e), 0, 64));
-  const TK = M.talk ?? {}, talking = !!TK.on && (TK.sections ?? []).includes(sec.name) && picked.some((x) => x.id === M.lead_id);
+  const viaHook = new Set();
+  const TK = M.talk ?? DEFAULTS.talk ?? {}, talking = !!TK.on && (TK.sections ?? []).includes(sec.name) && (picked.some((x) => x.id === M.lead_id) || (M.lead_in ?? []).includes(sec.name));
   if (talking) for (const id in M.parts ?? {}) { const P = M.parts[id], J = M.jobs?.[id];
-    if (J?.job !== "answer" || !(P?.odds > 0) || !(P.lead > 0) || e < P.energy_low || e > P.energy_high || picked.some((x) => x.id === id)) continue;
-    if (home("talk-join", id)() < lerp(TK.join_low, TK.join_high, clamp(e, 0, 1))) picked.push({ id, P, margin: 0 }); }
+    if (J?.job !== "answer" || !P || !(P.lead > 0) || e < P.energy_low || e > P.energy_high || picked.some((x) => x.id === id)) continue;
+    if (!(P.odds > 0) || home("talk-join", id)() >= lerp(TK.join_low, TK.join_high, clamp(e, 0, 1))) viaHook.add(id); picked.push({ id, P, margin: 0 }); }
+
   const playing = picked.sort((a, b) => b.P.lead - a.P.lead || (a.id < b.id ? -1 : 1));
   const leads = playing.filter((x) => x.P.lead > 0).length, claimed = new Set(), out = [];
   const talkTurn = talking ? whole(TK.turn_bars, 1, phraseBars) : 0, talkGap = talking ? Math.round(lerp(TK.gap_high, TK.gap_low, clamp(e, 0, 1))) : 0, talkBurst = talking ? Math.max(1, Math.round(lerp(TK.burst_low, TK.burst_high, clamp(e, 0, 1)))) : 0;
   const talkBars = (answers) => { const set = new Set();
     if (leads > 1) { for (let b = 0; b < phraseBars; b++) if ((Math.floor(b / talkTurn) % 2 === 1) === answers) set.add(b); }
-    else { const keep = clamp(Math.round(phraseBars * lerp(TK.keep_low, TK.keep_high, clamp(e, 0, 1))), 1, phraseBars - 1); for (let b = 0; b < keep; b++) set.add(b); }
+    else { const keep = clamp(Math.round(phraseBars * lerp(TK.keep_low, TK.keep_high, clamp(e, 0, 1))), 1, phraseBars - 1); for (let b = 0; b < phraseBars; b++) if ((b < keep) !== answers) set.add(b); }
     return set; };
 
   const spoken = new Map();
@@ -210,7 +212,7 @@ export const melody = (g, sec, R) => {
       if (P.lead > 0) { const b = Math.floor(n.t / steps), sp = spoken.get(b); claimed.add(b); spoken.set(b, sp ? [Math.min(sp[0], n.t), Math.max(sp[1], n.t + length)] : [n.t, n.t + length]); }
     });
     const sound = soundOf(M, P, row, sec);
-    out.push({ id, voice: P.voice, fallback: P.fallback, pattern: tokens.join(" "), gain: round3(P.gain * M.level * row.level), patch: sound.patch, sweeps: sound.sweeps });
+    out.push({ id, voice: P.voice, fallback: P.fallback, pattern: tokens.join(" "), gain: round3(P.gain * M.level * row.level), patch: sound.patch, sweeps: sound.sweeps, ...(viaHook.has(id) ? { via_hook: 1 } : {}) });
   }
 
   if (talking) { const L = out.filter((o) => M.parts?.[o.id]?.lead > 0).map((o) => ({ o, t: o.pattern.split(" ") })), gaps = [];
