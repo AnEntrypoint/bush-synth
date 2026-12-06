@@ -1,20 +1,10 @@
-// uni_blocks.lib: the extra sound-design features for the universal live voice (mrmustard 11-24: "build out the
-// most featureful possible synths so that we can maximize our sound design abilities").
-// Every argument is a live signal: wire a hslider/nentry or a mod-matrix sum into it and the sound changes while
-// the voice plays; nothing here is chosen at compile time. Import after stdfaust.lib:
-//   import("stdfaust.lib"); import("uni_blocks.lib");
-// Names all start ub_ so they never collide with synth.py's LIB (ph, wsaw, …).
 
-// ---------------------------------------------------------------- phase and band-limited helpers
 ub_ph(f) = (+(f/ma.SR) : ma.frac) ~ _;
 ub_dt(f) = max(0.000001, min(0.45, abs(f)/ma.SR));
 ub_blep(t, dt) = ba.if(t < dt, 2*(t/dt) - (t/dt)*(t/dt) - 1, ba.if(t > 1-dt, ((t-1)/dt)*((t-1)/dt) + 2*((t-1)/dt) + 1, 0.0));
 ub_saw_t(t, dt) = 2*t - 1 - ub_blep(t, dt);
 ub_pulse_t(t, dt, w) = 0.5*(ub_saw_t(t, dt) - ub_saw_t(ma.frac(t + w), dt));
 
-// ---------------------------------------------------------------- WAVETABLE SCAN
-// pos 0..5 sweeps sine → triangle → saw → square → narrow pulse → formant-sync blip, crossfaded continuously,
-// so an LFO or envelope on pos is a wavetable scan. Band-limited where the shape has edges.
 ub_wtshape(t, dt, pos) = sum(i, 6, w(i) * s(i))
 with {
   w(i) = max(0.0, 1.0 - abs(pos - i));
@@ -27,9 +17,6 @@ with {
 };
 ub_wt(f, pos) = ub_wtshape(ub_ph(f), ub_dt(f), max(0.0, min(5.0, pos)));
 
-// ---------------------------------------------------------------- HARD SYNC
-// a slave oscillator restarted by the master's cycle; ratio 1..8 (sweep it for the classic tearing lead).
-// shape 0 saw, 1 square, between = blend.
 ub_sync(f, ratio, shape) = (1 - shape)*sw + shape*sq
 with {
   m = ub_ph(f);
@@ -39,22 +26,14 @@ with {
   sq = ub_pulse_t(t, dt, 0.5);
 };
 
-// ---------------------------------------------------------------- PHASE DISTORTION (Casio CZ)
-// bends the read speed through one cycle: amt 0 = sine, 1 = bright resonant saw-ish.
 ub_pd(f, amt) = cos(2*ma.PI*warp(ub_ph(f)))
 with { k = 0.5 - 0.49*max(0.0, min(1.0, amt)); warp(t) = ba.if(t < k, 0.5*t/k, 0.5 + 0.5*(t - k)/(1 - k)); };
 
-// ---------------------------------------------------------------- WAVEFOLDER
-// sine fold: amt 0 = clean, 1 = deep west-coast folds. bias shifts the fold for even harmonics.
 ub_fold(amt, bias, x) = sin((x + bias*0.5) * (1 + max(0.0, amt)*7.0) * ma.PI*0.5) : fi.dcblocker;
 
-// ---------------------------------------------------------------- RING / AM / CROSS-MOD
-// ring against an internal sine at f*ratio; mix 0 = dry, 1 = full ring. am = unipolar tremolo-style modulation.
 ub_ring(f, ratio, mix, x) = x * (1 - mix + mix * sin(2*ma.PI*ub_ph(f*ratio)));
 ub_am(f, ratio, depth, x) = x * (1 - depth*0.5*(1 + sin(2*ma.PI*ub_ph(f*ratio))));
 
-// ---------------------------------------------------------------- FREQUENCY SHIFTER (Bode)
-// shifts every partial by hz (not by ratio): ±1..±30 Hz is the psychedelic smear, bigger is metallic.
 ub_ap2(a) = fi.tf2(a*a, 0.0, 0.0-1.0, 0.0, 0.0-a*a);     // y = a²(x + y[n-2]) - x[n-2]
 ub_hilbert(x) = re, im    // Niemitalo's 90° polyphase pair, flat from ~20 Hz to ~0.45·SR
 with {
@@ -64,18 +43,12 @@ with {
 ub_fshift(hz, x) = (ub_hilbert(x) : _, !)*cos(p) + (ub_hilbert(x) : !, _)*sin(p)
 with { p = 2*ma.PI*ub_ph(hz); };
 
-// ---------------------------------------------------------------- COMB / RESONATOR
-// a tuned feedback comb at hz (follow the note for a plucked/metallic body, or fix it for a resonant room);
-// fb −0.98..0.98 (negative = hollow odd harmonics), damp 0..1 lowpasses the loop.
 ub_comb(hz, fb, damp, x) = x : (+ : de.fdelay(4096, d)) ~ (*(max(-0.98, min(0.98, fb))) : fi.lowpass(1, lp))
 with { d = max(1.0, min(4094.0, ma.SR/max(10.0, hz) - 1)); lp = 18000.0 * pow(0.03, max(0.0, min(1.0, damp))); };
 
-// three-mode modal resonator (bell / bar / membrane): partial ratios r2 r3, decay in seconds.
 ub_modal(hz, r2, r3, decay, x) = x <: m(1.0, 1.0), m(r2, 0.6), m(r3, 0.35) :> _
 with { m(r, g) = fi.resonbp(min(18000.0, hz*r), max(2.0, decay*hz*r*0.7), g); };
 
-// ---------------------------------------------------------------- FORMANT BANK (talking filter)
-// vowel 0..4 = a e i o u, continuous; q 0..1; mix 0 dry .. 1 full vowel. Male-ish formants, shift moves them.
 ub_formant(vowel, q, shift, mix, x) = (1 - mix)*x + mix*voiced
 with {
   v = max(0.0, min(4.0, vowel));
@@ -87,24 +60,18 @@ with {
   voiced = x <: fi.resonbp(F1, Q, 1.0), fi.resonbp(F2, Q, 0.7), fi.resonbp(F3, Q, 0.4) :> *(0.55);
 };
 
-// ---------------------------------------------------------------- FILTER EXTRAS
-// state-variable morph: m 0 low → 1 band → 2 high → 3 notch, crossfaded, so the filter TYPE is a live knob.
 ub_svfmorph(cut, q, m, x) = sum(k, 4, max(0.0, 1.0 - abs(mm - k)) * ba.selectn(4, k, lp, bp, hp, nt))
 with {
   mm = max(0.0, min(3.0, m)); c = max(20.0, min(18000.0, cut)); qq = 0.5 + q*14.0;
   lp = x : fi.svf.lp(c, qq); bp = x : fi.svf.bp(c, qq); hp = x : fi.svf.hp(c, qq); nt = x : fi.svf.notch(c, qq);
 };
-// two lowpasses a ratio apart, summed: the Jupiter/“dual peak” vocal resonance.
 ub_dualpeak(cut, spread, q, x) = 0.5*(x : fi.svf.bp(c, qq)) + 0.5*(x : fi.svf.bp(c*spread, qq)) + 0.3*(x : fi.svf.lp(c, 0.7))
 with { c = max(20.0, min(9000.0, cut)); qq = 1.0 + q*16.0; };
 
-// ---------------------------------------------------------------- MODULATION SOURCES
-// a gate-retriggered exponential ADSR (times in s) and an AD with curve; envelope-follower and slew for audio-rate mod.
 ub_adsr(a, d, s, r, gate) = en.adsre(max(0.0005, a), max(0.001, d), s, max(0.001, r), gate);
 ub_ad(a, d, curve, gate) = en.ar(max(0.0005, a), max(0.001, d), gate) : pow(_, max(0.2, curve));
 ub_follow(att, rel, x) = abs(x) : an.amp_follower_ar(att, rel);
 ub_slew(t, x) = x : si.smooth(ba.tau2pole(max(0.0001, t)));
-// lfo with live shape: shape 0 sine, 1 tri, 2 saw up, 3 square, 4 sample-and-hold, 5 smooth random. rate in Hz.
 ub_lfo(rate, shape, seed) = sum(k, 6, max(0.0, 1.0 - abs(sh - k)) * ba.selectn(6, k, sn, tr, sw, sq, snh, smr))
 with {
   sh = max(0.0, min(5.0, shape)); t = ub_ph(rate);
@@ -113,20 +80,15 @@ with {
   snh = noise : ba.sAndH(t < t');
   smr = snh : si.smooth(ba.tau2pole(0.3/max(0.01, rate)));
 };
-// eight-step modulation lane: s0..s7 are live step values, rate in steps per second, glide 0..1 slews between.
 ub_steps(rate, glide, s0, s1, s2, s3, s4, s5, s6, s7) = ba.selectn(8, idx, s0, s1, s2, s3, s4, s5, s6, s7) : ub_slew(glide*0.5/max(0.01, rate) + 0.0002)
 with { idx = int(ub_ph(rate/8.0) * 8.0) : min(7); };
-// chaotic logistic-map wander (rate Hz, r 3.5..4 = more chaos), smoothed: organic, never repeating motion.
 ub_chaos(rate, r) = lat ~ _ : ub_slew(0.4/max(0.01, rate)) : *(2) : -(1)
 with {
   tick = ub_ph(rate) < ub_ph(rate)';
   lat(y) = select2(tick, y, rr*yy*(1 - yy)) with { yy = select2(y <= 0.0 | y >= 1.0, y, 0.37); rr = max(3.4, min(3.999, r)); };
 };
-// a 4-slot modulation matrix row: any four sources into one destination, amounts live (bipolar).
 ub_mod4(s1, a1, s2, a2, s3, a3, s4, a4) = s1*a1 + s2*a2 + s3*a3 + s4*a4;
 
-// ---------------------------------------------------------------- DISTORTION FLAVOURS
-// mode 0 tanh tube, 1 diode asym, 2 hard clip, 3 foldback, 4 bit/rate crush; drive 0..1; continuous blend.
 ub_dist(mode, drive, x) = sum(k, 5, max(0.0, 1.0 - abs(md - k)) * ba.selectn(5, k, tube, diode, hard, fold, crush)) : fi.dcblocker
 with {
   md = max(0.0, min(4.0, mode)); g = 1 + max(0.0, drive)*12.0; y = x*g;
@@ -138,8 +100,6 @@ with {
   crush = (floor(x*q)/q) : ba.downSample(max(800.0, ma.SR*(1 - drive*0.92)));
 };
 
-// ---------------------------------------------------------------- SPACE AND MOTION FX (mono in → stereo out)
-// flanger / chorus / phaser as live amounts; tempo-synced delay takes seconds (compute from bpm outside).
 ub_flanger(rate, depth, fb, x) = x : pf.flanger_mono(512, 1 + (256*depth)*(1 + sin(2*ma.PI*ub_ph(rate))), 1.0, fb, 0);
 ub_chorus(rate, depth, mix, x) = (1 - mix)*x + mix*l, (1 - mix)*x + mix*r
 with {
@@ -147,20 +107,14 @@ with {
   l = x : de.fdelay(4096, md(0.0)*ma.SR); r = x : de.fdelay(4096, md(0.33)*ma.SR);
 };
 ub_phaser(rate, depth, fb, x) = x : pf.phaser2_mono(6, 0, 1000, 400, 1.5, 1600 + 1400*depth, rate, depth, fb, 0);
-// ping-pong delay with filtered, saturating feedback (dub tape style): time s, fb 0..0.9, tone Hz.
 ub_dubdelay(time, fb, tone, x) = l, r
 with {
   d = max(1.0, min(131000.0, time*ma.SR));
   l = x : (+ : de.fdelay(131072, d)) ~ (fi.lowpass(2, max(200.0, tone)) : fi.highpass(1, 120) : ma.tanh : *(max(0.0, min(0.92, fb))));
   r = l : de.fdelay(131072, d*0.5);
 };
-// shimmer-ish spring/plate send: zita reverb with live size (0..1) and damp (0..1).
 ub_space(size, damp, x) = x, x : re.zita_rev1_stereo(20, 200, 6000, 1.5 + size*6.0, 1.0 + size*4.0, 48000) : (*(1 - damp*0.3), *(1 - damp*0.3));
 
-// ================================================================ from faust's powered-by showcase (mrmustard 11-24)
-// ACID LADDER, after Neal Sanche's HCl idea (disting NT): a 303-style lowpass, my own code. Four saturating one-pole
-// stages with the first pole at double cutoff (the 303's half-value capacitor: ~18 dB/oct), resonance that squelches
-// but never self-oscillates, an input drive and a diode bite after. res 0..1, drive 0..1, cream 0..1 adds low body.
 ub_acid(cut, res, drive, cream, x) = x*(1 + drive*3) : (- : ma.tanh : st(2*g) : st(g) : st(g) : st(g)) ~ *(k) : *(1 + k*0.45) : post
 with {
   c = max(20.0, min(16000.0, cut)); g = 1 - exp(-2*ma.PI*c/ma.SR);
@@ -168,12 +122,8 @@ with {
   k = max(0.0, min(1.0, res)) * 3.6;
   post(y) = y + cream*0.6*(y : fi.lowpass(2, 180)) : ub_dist(1, drive*0.5);
 };
-// GREYHOLE: the diffuse modulated reverb the disting demos run, from the faust standard library (re.greyhole).
-// time 0.1..1.5 s, damp 0..1, size 0.5..3, fb 0..1, mod 0..1: the drifting psy-space tail. mono in → stereo.
 ub_greyhole(time, damp, size, fb, mod, x) = x, x : re.greyhole(time, damp, size, 0.7, fb, mod*2.0, 0.1 + mod*1.9);
 
-// PHYSICAL MODELS from the standard pm library (the showcase's waveguide bass, guitars, winds, bowed strings):
-// each takes the note's f and a gate/trigger, so a part can play a real plucked or blown body instead of an osc.
 ub_pluck(f, pos, gate) = pm.guitar(pm.f2l(max(30.0, f)), pos, 1.0, gate) * 3.0;
 ub_epluck(f, pos, mute, gate) = pm.elecGuitar(pm.f2l(max(30.0, f)), pos, mute, 1.0, gate) * 12.0;
 ub_brass(f, lips, pressure) = pm.brassModel(pm.f2l(max(40.0, f)), lips, 0.5, pressure) * 5.0;
