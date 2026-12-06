@@ -1,5 +1,3 @@
-// savi 11-27 (mrmustard: pulse free/locked ends): each track's planned pulse axis, swing and kick steps, read from the generator's own plans
-// node studio/probe/pulse.mjs [--tracks 6]
 import fs from 'fs';
 const m = await import(new URL('../../scripts/live/gen/index.js', import.meta.url));
 const raw = JSON.parse(fs.readFileSync(new URL('../../scripts/lib/data/guide.json', import.meta.url), 'utf8'));

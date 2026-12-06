@@ -1,5 +1,3 @@
-// savi 11-27 (lock-in): what repeats across tracks of one mood? no audio: reads the generator's own plans.
-// node studio/probe/variety.mjs [mood ...] [--tracks 12]
 import fs from 'fs';
 const m = await import(new URL('../../scripts/live/gen/index.js', import.meta.url));
 const raw = JSON.parse(fs.readFileSync(new URL('../../scripts/lib/data/guide.json', import.meta.url), 'utf8'));

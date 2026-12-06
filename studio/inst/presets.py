@@ -1,12 +1,3 @@
-"""studio/inst/presets.py: THE SIGNATURE VOICE LIBRARY (render.py contract).
-song.yml:  inst: presets.<name>   params: { <knob>: value, ... }      e.g.  inst: presets.grouch_squelch  params: { talk: 1.2 }
-           or inst: presets.voice  params: { preset: grouch_squelch, ... }
-Cheat sheet: studio/inst/presets.md (one line each: use + the two knobs that matter). Sweet spots: SWEET below.
-Every voice: drift/humanize ON by default (drift 0..1, humanize_ms), and something moving over bars
-(_walk = a seeded random walk, a fresh target every few bars). Any knob may be swept from song.yml (sweeps:).
-Common knobs: level (output peak, 0.5 = -6 dBFS), drift, humanize_ms, echo (wet), echo_time ('3/16'), echo_fb,
-room (wet), room_t60, hpf. Peak-normalised to `level`; render.py applies gain, pan, duck.
-"""
 import numpy as np
 from scipy.signal import butter, sosfilt, lfilter, fftconvolve
 from .synths import _faust, _osc, _ctl, _mono, _ladder_nf, _chords
@@ -15,7 +6,6 @@ TAU = 2 * np.pi
 COMMON = dict(level=0.5, drift=0.5, humanize_ms=3.0, hpf=25.0, echo=0.0, echo_time='3/16', echo_fb=0.4,
               echo_lp=3500.0, room=0.0, room_t60=2.5)
 
-# ------------------------------------------------------------------ helpers
 def _m(p, name):
     m = dict(COMMON); m.update(DEFAULTS[name]); m.update({k: v for k, v in p.items() if k != 'curves'}); return m
 def _k(p, m, name, n):
@@ -31,7 +21,6 @@ def _sec(v, bpm):
     d = 1.5 if v.endswith('d') else 1.0; a, b = v.rstrip('d').split('/')
     return float(a) / float(b) * 240.0 / bpm * d
 def _walk(n, sr, rng, period):
-    """seeded smooth random walk in -1..1: a fresh target every `period` s, cosine-eased (the motion over bars)"""
     w = max(1e-3, period) * sr; pts = rng.uniform(-1, 1, int(n / w) + 3)
     x = np.arange(n) / w; i = x.astype(np.int64); f = 0.5 - 0.5 * np.cos(np.pi * (x - i))
     return pts[i] * (1 - f) + pts[i + 1] * f
@@ -40,7 +29,6 @@ def _lp(x, f, sr, o=2): return sosfilt(_sos('low', f, sr, o), x, axis=-1)
 def _hp(x, f, sr, o=2): return sosfilt(_sos('high', f, sr, o), x, axis=-1)
 def _bp(x, lo, hi, sr, o=2): return sosfilt(butter(o, [lo, min(hi, sr * 0.45)], 'band', fs=sr, output='sos'), x, axis=-1)
 def _follow(x, sr, att, rel):
-    """envelope follower: two one-poles (release then attack smoothing) over |x|"""
     a = np.exp(-1 / (rel * sr)); y = lfilter([1 - a], [1, -a], np.abs(x))
     b = np.exp(-1 / (att * sr)); return lfilter([1 - b], [1, -b], y)
 def _add(out, shot, t):
@@ -50,19 +38,16 @@ def _pan(x, pan):
     th = (np.clip(pan, -1, 1) + 1) * np.pi / 4; return np.stack([x * np.cos(th), x * np.sin(th)]) * np.sqrt(2)
 def _ht(e, sr, rng, ms): return max(0, int(e['t'] + rng.normal(0, ms / 1000.0 * sr)))
 def _bank(xs, cuts, q, sr, kind='moogLadder'):
-    """K filter lanes (audio, cutoff Hz per sample) through one Faust program, summed: (n,)"""
     K = len(xs); n = len(xs[0]); ins = np.empty((2 * K, n), np.float32)
     for i in range(K): ins[2 * i] = xs[i]; ins[2 * i + 1] = _ladder_nf(np.asarray(cuts[i]))
     code = f"f(x, nf) = x : ve.{kind}(nf, {q:.4f});\nprocess = par(i, {K}, f) :> _ <: _, _;"
     return _faust(code, ins, n, sr)[0].astype(np.float64)
 def _formant_tab(v):
-    """vowel axis 0..4 = u o a e i -> F1..F4 (Hz), log-interpolated"""
     T = np.log(np.array([[300, 870, 2240, 3300], [570, 840, 2410, 3300], [730, 1090, 2440, 3400],
                          [530, 1840, 2480, 3500], [270, 2290, 3010, 3700]], np.float64))
     v = np.clip(v, 0, 4); i = np.minimum(v.astype(np.int64), 3); f = (v - i)[:, None]
     return np.exp(T[i] * (1 - f) + T[i + 1] * f).T
 def _chorus(x, sr, rng, base_ms=11.0, depth_ms=2.5, rate=0.35, mix=0.35):
-    """two drifting fractional delays: width and analogue wobble, (n,) or (2,n) -> (2,n)"""
     n = x.shape[-1]; t = np.arange(n); outs = []
     for c, ph in ((0, 0.0), (1, 0.27)):
         d = (base_ms + depth_ms * (0.7 * np.sin(TAU * (rate * t / sr + ph + rng.random())) + 0.3 * _walk(n, sr, rng, 1.7))) * sr / 1000
@@ -95,13 +80,10 @@ def _finish(x, m, p, n):
     out = np.zeros((2, n), np.float32); L = min(n, st.shape[1]); out[:, :L] = st[:, :L] / pk * float(m['level'])
     return out
 def _voices(events, n, sr, K):
-    """round-robin poly lanes: [(lane, e)]"""
     ev = sorted([e for e in events if e.get('note') is not None], key=lambda e: e['t'])
     return [(i % K, e) for i, e in enumerate(ev)]
 
-# ------------------------------------------------------------------ the voices
 def grouch_squelch(events, n, p):
-    """talky squelch lead: saw + PM operator -> resonant ladder -> two formants whose vowel FOLLOWS the envelope"""
     m = _m(p, 'grouch_squelch'); sr = p['sr']; rng = _rng(p, 1); dr = float(m['drift'])
     pitch, amp, fenv, aenv, onset = _mono(events, n, p, float(m['glide']), 0.6, 0.45, 0.004, 0.03, 0.22, 0.12, 1.0, 0.65)
     hz = _hz(pitch + dr * 0.07 * _walk(n, sr, rng, 0.6))
@@ -118,7 +100,6 @@ def grouch_squelch(events, n, p):
     return _finish(_chorus(y, sr, rng, 9, 1.2, 0.2, 0.25), m, p, n)
 
 def grouch_bubble(events, n, p):
-    """bubbling perc squiggle: water-drop PM blips that chirp up (or down), scattered in pitch and pan, 3/16 echo"""
     m = _m(p, 'grouch_bubble'); sr = p['sr']; rng = _rng(p, 2); dr = float(m['drift'])
     out = np.zeros((2, n)); wk = _walk(n, sr, rng, _bars(p, 4)); bub = _k(p, m, 'bubble', n)
     for e in events:
@@ -134,9 +115,8 @@ def grouch_bubble(events, n, p):
         _add(out, _pan(s * e['vel'] * (0.85 + 0.3 * rng.random()), rng.uniform(-0.75, 0.75)), t)
     return _finish(out, m, p, n)
 
-ROLL = np.array([-0.35, 0.05, 0.45, 0.85])   # per-16th cutoff (octaves): the roll opens across the 3 off-16ths
+ROLL = np.array([-0.35, 0.05, 0.45, 0.85])
 def dh_rolling_bass(events, n, p):
-    """rolling dark bass: short notes, ladder LP, cutoff set PER NOTE by its 16th position + random, sine sub under"""
     m = _m(p, 'dh_rolling_bass'); sr = p['sr']; rng = _rng(p, 3); dr = float(m['drift'])
     dec = float(m['decay'])
     pitch, amp, fenv, aenv, onset = _mono(events, n, p, 0.0, 0.45, dec, 0.002, 0.012, 0.07, 0.1, 1.0, 0.8)
@@ -154,7 +134,6 @@ def dh_rolling_bass(events, n, p):
     return _finish(y, m, p, n)
 
 def dh_morph_pad(events, n, p):
-    """morphing atmosphere: drifting saw stack (ladder) <-> formant-sung pulse <-> breath; the morph walks over 8 bars"""
     m = _m(p, 'dh_morph_pad'); sr = p['sr']; rng = _rng(p, 4); dr = float(m['drift'])
     A = np.zeros(n); B = np.zeros(n); G = np.zeros(n); att, rel = float(m['attack']), float(m['release'])
     for t, dur, vel, acc, notes in _chords(events):
@@ -177,7 +156,6 @@ def dh_morph_pad(events, n, p):
     return _finish(_chorus(y, sr, rng, 14, 4.0, 0.18, 0.5), m, p, n)
 
 def ep_acid(events, n, p):
-    """303-ish acid: diode ladder, accents stack a sweep (the 303 accent cap), slides glide without retrigger"""
     m = _m(p, 'ep_acid'); sr = p['sr']; rng = _rng(p, 5); dr = float(m['drift'])
     dec = float(m['decay'])
     pitch, amp, fenv, aenv, onset = _mono(events, n, p, float(m['glide']), 0.55, 1.6, 0.003, 0.008, dec * 0.6, 0.09, 1.0, 0.55)
@@ -191,7 +169,6 @@ def ep_acid(events, n, p):
     return _finish(y, m, p, n)
 
 def ep_glitch(events, n, p):
-    """glitch stutter: each event fires a PM chirp chopped into 1/32..1/128 repeats that pitch-ramp, crush, reverse, ping-pong"""
     m = _m(p, 'ep_glitch'); sr = p['sr']; rng = _rng(p, 6); step = p['step']
     out = np.zeros((2, n)); wk = _walk(n, sr, rng, _bars(p, 2)); crush = _k(p, m, 'crush', n)
     for e in events:
@@ -213,7 +190,6 @@ def ep_glitch(events, n, p):
     return _finish(out, m, p, n)
 
 def dp_disco_chords(events, n, p):
-    """filtered disco chord loop: drifting saw+pulse voices, LPF swept over 8 bars, phaser, quarter-note pump"""
     m = _m(p, 'dp_disco_chords'); sr = p['sr']; rng = _rng(p, 7); dr = float(m['drift']); K = 6
     xs = [np.zeros(n) for _ in range(K)]; fl = [np.zeros(n) for _ in range(K)]
     for lane, e in _voices(events, n, sr, K):
@@ -235,16 +211,14 @@ def dp_disco_chords(events, n, p):
     pump = 1 - _k(p, m, 'pump', n) * np.exp(-ps / (0.22 * beat)) * np.minimum(1, ps / 0.004 + 0.3)
     return _finish(st * pump, m, p, n)
 
-DIPH = [(1.0, 2.6), (2.0, 4.0), (0.2, 2.1), (3.0, 1.0), (2.2, 0.3), (2.0, 3.0), (0.5, 3.6)]   # o->a, a->i, u->a (wa), e->o, a->u (ow), a->e, o->i (oy)
+DIPH = [(1.0, 2.6), (2.0, 4.0), (0.2, 2.1), (3.0, 1.0), (2.2, 0.3), (2.0, 3.0), (0.5, 3.6)]
 def dp_talkbox(events, n, p):
-    """talkbox that SINGS: tilted glottal pulse + breath, scoop and delayed vibrato with jitter, 4 formants gliding a
-    diphthong per note, a consonant puff at each onset"""
     m = _m(p, 'dp_talkbox'); sr = p['sr']; rng = _rng(p, 8); dr = float(m['drift'])
     pitch, amp, fenv, aenv, onset = _mono(events, n, p, float(m['glide']), 0.85, 3.0, 0.018, 0.06, 0.3, 0.2, 1.0, 0.75)
     vib = float(m['vibrato']) * np.clip((onset - 0.16) / 0.35, 0, 1) * np.sin(TAU * (5.4 + 0.4 * _walk(n, sr, rng, 2.0)) * np.arange(n) / sr)
     hz = _hz(pitch + vib - 0.7 * np.exp(-onset / 0.05) + dr * (0.05 * _walk(n, sr, rng, 0.05) + 0.06 * _walk(n, sr, rng, 0.8)))
     ph = (np.cumsum(hz / sr) + rng.random()) % 1.0
-    glot = lfilter([1 - 0.86], [1, -0.86], _osc(hz, sr, 0.0)) * 3.0          # -6 dB/oct tilt: a throat, not a buzzer
+    glot = lfilter([1 - 0.86], [1, -0.86], _osc(hz, sr, 0.0)) * 3.0
     shim = 1 + 0.06 * dr * _walk(n, sr, rng, 0.03)
     breath = _hp(rng.normal(0, 1, n), 900, sr) * (0.55 + 0.45 * np.cos(TAU * ph)) * float(m['breath'])
     v = np.full(n, float(m['vowel'])) + 0.6 * dr * _walk(n, sr, rng, _bars(p, 4)); puff = np.zeros(n)
@@ -273,8 +247,6 @@ def _fh_hat(sr, vel, rng, tau):
     met = sum(np.sign(np.sin(TAU * f * tt + rng.random() * TAU)) for f in (317, 422, 541, 633, 805, 1077))
     return _hp(0.5 * met + rng.normal(0, 1, L), 7000, sr, 4) * np.exp(-tt / tau) * vel * 1.1
 def fh_drums(events, n, p):
-    """french-house drum bus: one track plays the whole kit by 16th position (0/4/8/12 kick, 4/12 + clap, 2/6/10/14 open hat,
-    the rest closed ghosts), then a pumping glue compressor, tape drive and a filter that closes and opens over 8 bars"""
     m = _m(p, 'fh_drums'); sr = p['sr']; rng = _rng(p, 9); dr = float(m['drift']); out = np.zeros((2, n))
     for e in events:
         s = e['step'] % 16 if e['step'] < 16 else e['step'] % 16; v = e['vel'] * (1 + 0.1 * dr * rng.normal())
@@ -294,7 +266,6 @@ def fh_drums(events, n, p):
     return _finish(0.75 * st + 0.25 * out / (np.max(np.abs(out)) + 1e-9), m, p, n)
 
 def nv_laser(events, n, p):
-    """twisted laser/zap lead: PM voice diving octaves into the note, ring-modded, through a swirling flanger, ping-pong"""
     m = _m(p, 'nv_laser'); sr = p['sr']; rng = _rng(p, 10); dr = float(m['drift']); out = np.zeros(n)
     wk = _walk(n, sr, rng, _bars(p, 4)); tw = _k(p, m, 'twist', n); zap = _k(p, m, 'zap', n)
     for e in sorted([e for e in events if e.get('note') is not None], key=lambda e: e['t']):
@@ -312,7 +283,6 @@ def nv_laser(events, n, p):
     return _finish(st, m, p, n)
 
 def psy_kick(events, n, p):
-    """crisp psy-prog kick: two-stage pitch dive, body done by `length` (140-170 ms), clicky top that breathes over bars"""
     m = _m(p, 'psy_kick'); sr = p['sr']; rng = _rng(p, 11); dr = float(m['drift']); out = np.zeros(n)
     wk = _walk(n, sr, rng, _bars(p, 4)); Ln = _k(p, m, 'length', n)
     for e in events:
@@ -327,7 +297,6 @@ def psy_kick(events, n, p):
     return _finish(out, m, p, n)
 
 def psy_sub(events, n, p):
-    """matching psy sub: short sines on the off-16ths, a 1.5-semi pitch flick at the head, 2nd harmonic drive that walks"""
     m = _m(p, 'psy_sub'); sr = p['sr']; rng = _rng(p, 12); dr = float(m['drift']); out = np.zeros(n)
     wk = _walk(n, sr, rng, _bars(p, 8)); Ln = _k(p, m, 'length', n)
     for e in events:
@@ -344,7 +313,6 @@ def psy_sub(events, n, p):
     return _finish(out, m, p, n)
 
 def drift_stab(events, n, p):
-    """analogue-drift poly stab: 3 saws a voice, each wandering its own cents, sloppy timing, per-note cutoff + global walk"""
     m = _m(p, 'drift_stab'); sr = p['sr']; rng = _rng(p, 13); dr = float(m['drift']); K = 6
     xs = [np.zeros(n) for _ in range(K)]; cl = [np.zeros(n) for _ in range(K)]
     gw = 0.7 * dr * _walk(n, sr, rng, _bars(p, 8)); base = _k(p, m, 'cutoff', n)
@@ -361,7 +329,7 @@ def drift_stab(events, n, p):
     return _finish(_chorus(y, sr, rng, 10, 2.0, 0.3, 0.4), m, p, n)
 
 CONGA = [1, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16]; TABLA = [1, 2.0, 3.01, 4.03, 5.05]
-STROKES = {   # f0 Hz, ratios, mode tau s, slap noise, bend semis (+ = glides up: the bayan palm), pan
+STROKES = {
     'conga': (196, CONGA, 0.22, 0.25, -0.6, -0.3), 'tumba': (147, CONGA, 0.28, 0.2, -0.5, -0.4),
     'slap': (370, CONGA, 0.05, 0.9, -0.3, 0.35), 'bongo': (410, CONGA, 0.12, 0.35, -0.8, 0.4),
     'mute': (200, CONGA, 0.035, 0.5, 0, -0.3), 'na': (330, TABLA, 0.35, 0.3, 0, 0.15),
@@ -369,8 +337,6 @@ STROKES = {   # f0 Hz, ratios, mode tau s, slap noise, bend semis (+ = glides up
 KITS = {'mix': ('conga', 'bongo', 'na'), 'conga': ('conga', 'slap', 'mute'), 'bongo': ('bongo', 'slap', 'bongo'),
         'tabla': ('ge', 'na', 'tin')}
 def hand_perc(events, n, p):
-    """organic hand drums: modal membranes (conga/bongo/tabla), stroke by token (X open/ge, x slap/na, o ghost),
-    hands that wander in time, force and hardness"""
     m = _m(p, 'hand_perc'); sr = p['sr']; rng = _rng(p, 14); dr = float(m['drift']); out = np.zeros((2, n))
     wk = _walk(n, sr, rng, _bars(p, 4)); kit = KITS.get(m['drum'], KITS['mix']); tune = 2 ** (float(m['tune']) / 12)
     for i, e in enumerate(events):
@@ -389,8 +355,6 @@ def hand_perc(events, n, p):
     return _finish(out, m, p, n)
 
 def reverse_swell(events, n, p):
-    """reverse swell: a chord+air burst smeared by a long diffuse tail, reversed so it sucks IN and lands on the
-    note's end (write the note as long as the swell: `c4 - - - ...`)"""
     m = _m(p, 'reverse_swell'); sr = p['sr']; rng = _rng(p, 15); dr = float(m['drift']); out = np.zeros((2, n))
     wk = _walk(n, sr, rng, _bars(p, 8))
     for e in events:
@@ -409,7 +373,6 @@ def reverse_swell(events, n, p):
     return _finish(out, m, p, n)
 
 def downlifter(events, n, p):
-    """downlifter: noise through a ladder that falls from air to mud plus a detuned tone diving `fall` semis, 1/8d echo"""
     m = _m(p, 'downlifter'); sr = p['sr']; rng = _rng(p, 16); dr = float(m['drift'])
     x = np.zeros(n); cut = np.full(n, 200.0); fall = _k(p, m, 'fall', n); nzk = _k(p, m, 'noise', n)
     for e in events:
@@ -424,7 +387,6 @@ def downlifter(events, n, p):
     y = _bank([x], [cut], 2.2, sr)
     return _finish(_chorus(y, sr, rng, 6, 3.0, 0.4, 0.4), m, p, n)
 
-# ------------------------------------------------------------------ the table
 DEFAULTS = {
     'grouch_squelch': dict(cutoff=700, reso=0.7, talk=1.0, vowel=1.6, fm=1.1, glide=0.07, drive=0.5, echo=0.18, room=0.1),
     'grouch_bubble': dict(bubble=1.2, index=1.4, note=74, echo=0.32, echo_fb=0.48, room=0.15, humanize_ms=4),
@@ -443,7 +405,7 @@ DEFAULTS = {
     'reverse_swell': dict(tone=0.5, bright=0.6, note=60, room=0.12),
     'downlifter': dict(fall=24, noise=0.6, note=60, echo=0.2, echo_time='1/8d', room=0.2),
 }
-SWEET = {   # the two knobs that matter, and where they sing
+SWEET = {
     'grouch_squelch': {'talk': (0.6, 1.6), 'reso': (0.55, 0.85)}, 'grouch_bubble': {'bubble': (0.7, 2.0), 'echo': (0.2, 0.45)},
     'dh_rolling_bass': {'cutoff': (220, 600), 'roll': (0.5, 1.4)}, 'dh_morph_pad': {'morph': (0.2, 0.8), 'room': (0.3, 0.6)},
     'ep_acid': {'cutoff': (250, 900), 'envmod': (1.5, 4.0)}, 'ep_glitch': {'rate': (1, 3), 'crush': (0.2, 0.7)},

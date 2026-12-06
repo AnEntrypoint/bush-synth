@@ -1,6 +1,3 @@
-"""studio/inst/bus.py: the rack's mix bus as one Faust DSP, run once per 128-sample block after the parts are summed.
-inputs (10): kit dry L/R, kit room send L/R, kit dub send L/R, melodic dry L/R, melodic verb send L/R. outputs (2).
-knobs written by the rack: kg, fb, dt, air. knobs held at their defaults: lead_lo, lead_hi, lead_db, dub_lo, dub_hi. no saturation, glue, clipper or limiter (creator 11-27)."""
 ROOM_G = 0.7129
 VERB_G = 2.1954
 def code(room_g=None, verb_g=None):

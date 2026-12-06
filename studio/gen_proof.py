@@ -22,7 +22,7 @@ for (let idx = 0; idx < +from + +count; idx++) {
 process.stdout.write(JSON.stringify({ base: m.BASE, rows }));
 """
 
-FEEL_GA = {'hat': 0.22, 'shaker': 0.28, 'rim': 0.3}   # scripts/live/gen/rhythm.js feel defaults
+FEEL_GA = {'hat': 0.22, 'shaker': 0.28, 'rim': 0.3}
 def sweep_at(entry, bar, sec_bars):
     a, z = entry[0], entry[1]; base = a + (z - a) * max(0.0, min(1.0, bar / max(1, sec_bars))); v = base
     for g in entry[2:]:
@@ -30,18 +30,16 @@ def sweep_at(entry, bar, sec_bars):
     return v
 
 def faust_bus(rendered, tracks, sr, render=None):
-    """savi 11-27: score what the room plays: kit stems into the bus's kit-dry pair, every other stem into the melodic-dry
-    pair, at their faders; sends left at zero (dry foreground only), through studio/inst/bus.py's Faust code in DawDreamer."""
     import dawdreamer as dd, numpy as np
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inst')); import bus as BUS
     n = max(v.shape[1] for v in rendered.values()); ins = np.zeros((10, n), np.float32); kinds = {}
     for tr in tracks:
         st = rendered.get(tr['id'])
         if st is None: continue
-        kit = 'kind' not in tr   # the kit's lanes carry no kind; bass, bed and every melodic part do
+        kit = 'kind' not in tr
         kinds[tr['id']] = 'kit' if kit else 'mel'; o = 0 if kit else 6; g = float(tr.get('gain', 0.5))
         ins[o:o + 2, :st.shape[1]] += st * g
-        if kit and render:   # rack-next: a ghost (o/g, under 0.6 velocity) breathes into the room by feel.ga; a throw (D/d) goes whole into the dub
+        if kit and render:
             ga = FEEL_GA.get(tr['id'].split('_')[0], 0)
             for keep, pair, amt in (('og', 2, ga), ('Dd', 4, 1.0)):
                 if not amt: continue
@@ -50,7 +48,7 @@ def faust_bus(rendered, tracks, sr, render=None):
                 try: sub = render(dict(tr, clips=cl))
                 except Exception: continue
                 ins[pair:pair + 2, :sub.shape[1]] += sub * g * amt; kinds[tr['id']] += '+' + ('room' if pair == 2 else 'dub')
-        if not kit:   # rack.py: each voice sends 0.35 x its reverb_wet into the one shared horizon (the bus's 5th pair)
+        if not kit:
             v = 0.35 * float((tr.get('params') or {}).get('reverb_wet') or 0)
             if v: ins[8:10, :st.shape[1]] += st * g * v
     if os.environ.get('PROOF_FAUSTBUS') == 'v': open('/tmp/fb_route.txt', 'w').write(repr([(t['id'], str(t.get('clips'))[:300], t.get('feel'), (t.get('params') or {}).get('feel')) for t in tracks if 'kind' not in t][:4]) + chr(10) + repr(kinds) + chr(10) + repr([(t['id'], sorted(t.keys()), {k: v for k, v in (t.get('params') or {}).items() if k in ('room', 'reverb_wet', 'verb', 'dub', 'delay_wet')}) for t in tracks]))
@@ -198,7 +196,7 @@ def render_one(job):
         except Exception as e: failed.append(f"{tr['id']}: {str(e)[:80]}"); continue
         rendered[tr['id']] = st; raw += st * float(tr.get('gain', 0.5))
     tracks = [t for t in tracks if t['id'] in rendered]
-    if os.environ.get('GEN_PROOF_STEMS'):   # each voice's RMS at its fader, in dB against the kick's
+    if os.environ.get('GEN_PROOF_STEMS'):
         lv = {t['id']: db(np.sqrt(((rendered[t['id']] * float(t.get('gain', 0.5))) ** 2).mean()) + 1e-12) for t in tracks}
         k = lv.get('kick'); res['stems'] = {i: round(v - k, 1) if k is not None else round(v, 1) for i, v in sorted(lv.items(), key=lambda x: -x[1])}
     if failed: res['failed'] = failed
@@ -208,7 +206,7 @@ def render_one(job):
     if job.get('raw_only'):
         x = raw
     else:
-        if os.environ.get('PROOF_FAUSTBUS'): x = faust_bus(rendered, tracks, SR, lambda t: RD.render_track(t, sections, song, n, total, kick_evs)[0])   # the room's own bus (studio/inst/bus.py), no numpy master
+        if os.environ.get('PROOF_FAUSTBUS'): x = faust_bus(rendered, tracks, SR, lambda t: RD.render_track(t, sections, song, n, total, kick_evs)[0])
         else:
             x = RD.mixbus.process(rendered, tracks, song, SR) if RD.mixbus else np.tanh(raw * 0.9)
             if RD.mixbus and RD.tone_on(song, sections): x = RD.tone_mix(rendered, tracks, song, sections)
@@ -218,8 +216,7 @@ def render_one(job):
     sr, W, sc = refmeasure.load(job['wav']); y = np.asarray(W, np.float32) / sc
     row = refmeasure.analyse(y, sr); row.pop('hat_phase_hist', None); row.pop('bass_32nd_profile', None)
     res['row'] = {k: (None if v is None or (isinstance(v, float) and math.isnan(v)) else float(v)) for k, v in row.items()}
-    # the full-mix kick read picks up the off-beat bass under 150 Hz: kick features come from the kick's own stem, tempo from the mix's onset autocorrelation
-    if 'kick' not in rendered:   # no kick in this window: a kick read here would measure the bass
+    if 'kick' not in rendered:
         for k in ('kick_f0', 'kick_knock_hz', 'kick_tail_ms_-20dB', 'kick_click_db'): res['row'].pop(k, None)
     if 'kick' in rendered and not os.environ.get('GEN_PROOF_SOLO'):
         ks = np.asarray(rendered['kick'], np.float32)[:, :total].T; kr = refmeasure.analyse(ks / (np.abs(ks).max() + 1e-9), SR)
@@ -239,7 +236,7 @@ def kick_bpm(k, sr):
     pk, _ = signal.find_peaks(e, height=e.max() * 0.3, distance=int(sr * 0.15))
     if len(pk) < 6: return None
     b = 60 / np.median(np.diff(pk) / sr)
-    while b < 95: b *= 2   # halftime kick: the beat is twice its spacing
+    while b < 95: b *= 2
     return round(float(b), 1)
 
 def tempo_acf(m, sr):
@@ -251,7 +248,7 @@ def tempo_acf(m, sr):
     lags = np.arange(len(ac)); bpm = 60 * fps / np.maximum(lags, 1); ok = (bpm >= 70) & (bpm <= 190)
     if not ok.any(): return None
     L = int(lags[ok][np.argmax(ac[ok])])
-    h = L // 2   # octave check: a half-tempo peak whose half-lag still correlates strongly is the real beat
+    h = L // 2
     if h > 0 and 60 * fps / h <= 190 and ac[h - 1:h + 2].max() > 0.5 * ac[L]: L = h + int(np.argmax(ac[h - 1:h + 2])) - 1
     return round(float(60 * fps / L), 1)
 

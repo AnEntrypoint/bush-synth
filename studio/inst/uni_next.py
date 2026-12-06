@@ -15,14 +15,13 @@ import sys, os, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import synth as S
 
-WAVES = ['off', 'saw', 'square', 'pulse', 'tri', 'sine', 'fm', 'noise', 'ks']          # osc1_wave / osc2_wave index
+WAVES = ['off', 'saw', 'square', 'pulse', 'tri', 'sine', 'fm', 'noise', 'ks']
 WAVE_ALIAS = {'supersaw': 'saw', 'pluck': 'ks', 'none': 'off'}
-FILTERS = ['off', 'lp24', 'lp12', 'hp', 'bp', 'notch', 'diode']                       # filter_mode index
+FILTERS = ['off', 'lp24', 'lp12', 'hp', 'bp', 'notch', 'diode']
 FILTER_ALIAS = {'none': 'off', 'ladder': 'lp24', 'korg35': 'lp12', 'oberheim': 'lp12'}
 LFOS = ['sine', 'tri', 'saw', 'rampdown', 'square', 'sh', 'smooth']
 LFO_ALIAS = {'rampup': 'saw', 'sawdown': 'rampdown', 's&h': 'sh', 'random': 'sh'}
 
-# every live input with its neutral default (what an unset knob plays)
 KNOBS = dict(
     osc1_wave=1, osc2_wave=0, osc2_mix=0.0, osc2_semi=0.0, osc2_cents=0.0, sub=0.0, sub_wave=0, noise=0.0, pw=0.5,
     uni1=0.0, detune=20.0, spread=0.6, osc1_ratio=1.0, osc1_index=0.0, osc2_ratio=2.0, osc2_index=0.0,
@@ -41,12 +40,6 @@ KNOBS = dict(
     mod3_shape=0, mod3_rate=0.25, mod3_depth=0.0, mod3_dst=0, mod4_shape=0, mod4_rate=0.25, mod4_depth=0.0, mod4_dst=0,
 )
 NAMES = sorted(KNOBS)
-# THE FEATURE PACK (mrmustard's savi: studio/inst/uni_blocks.lib + .py). Faust computes every branch, so "off" still
-# costs cpu inside one binary: a part only runs the heavier binary when its patch names a block. tier 0 core,
-# 1 core + blocks (wavetable, sync, phase distortion, folder, ring/am, freq shift, comb, modal, formant bank, morph
-# and dual-peak filters, acid ladder, distortion flavours, xlfos, chaos, step lane, env2/3, 8-slot mod matrix,
-# flanger, chorus, phaser, dub delay, space, greyhole), 2 = tier 1 + the physical-model voices (pluck, e-guitar,
-# brass, flute, bowed). Switching tier is the only time a patch reloads a binary.
 from uni_blocks import UNI_BLOCK_KNOBS, MOD_SOURCES, MOD_TARGETS, MOD_SCALE
 PM_KNOBS = {k for k in UNI_BLOCK_KNOBS if k.startswith('pm_')}
 def knobs(tier):
@@ -63,7 +56,6 @@ def _ix(table, alias, v):
     return float(table.index(v)) if v in table else 0.0
 
 def patch(params, bpm=132.0):
-    """any synth.py params -> {knob: value} for the universal voice, plus 'mono' (which binary plays it)."""
     m, _, _, _ = S.build(dict(params or {}), {}, 0)
     out = {}
     for k in NAMES:
@@ -85,7 +77,7 @@ def patch(params, bpm=132.0):
         if k in KNOBS: continue
         v = m.get(k, (params or {}).get(k))
         if isinstance(v, str) and (k.endswith('_src') or k.endswith('_via')): v = MOD_SOURCES.index(v) if v in MOD_SOURCES else 0
-        if isinstance(v, str) and k.endswith('_rate'): v = float(S._rate(v, bpm))   # '32bars', '1/16': phrase-long or synced mod
+        if isinstance(v, str) and k.endswith('_rate'): v = float(S._rate(v, bpm))
         if isinstance(v, str) and k.endswith('_dst'): v = MOD_TARGETS.index(v) if v in MOD_TARGETS else 0
         if isinstance(v, (int, float)) and not isinstance(v, bool): out[k] = float(v)
     t = tier_of(out)
@@ -98,9 +90,6 @@ def _mod(t, tier):
     return f'MOD({MOD_TARGETS.index(t)})*{float(MOD_SCALE.get(t, 1.0))}'
 
 def faust_code_ctl(K, tier=0):
-    """CONTROL-RATE build (lanmower 11-24, faustdoc optimizing): every knob stays live, but as an hslider the
-    worklet writes with setParamValue once per 128-sample block, not an audio-rate input filled every sample.
-    Measured in node (the page's runtime): acid 21% -> 12% of a core, arp 13.4% -> 10.5% (DawDreamer). Inputs: lanes only."""
     nm, kd = names(tier), knobs(tier)
     lanes = ', '.join(f'f{i}, g{i}' for i in range(K))
     sl = ', '.join(f'hslider("{k}", {float(kd[k]):.6g}, -1e6, 1e6, 0.000001)' for k in nm)
@@ -122,7 +111,6 @@ mb_bank(s1, r1, d1, t1, s2, r2, d2, t2, s3, r3, d3, t3, s4, r4, d4, t4) = core ~
 
 _PSIN = 'psin(t) = -4.0*v*(1.0-abs(v)) with { v = 2.0*ma.frac(t)-1.0; };\nfresonbp(fc, q, g) = fi.tf2(g*c/d, 0.0, -g*c/d, 2.0*(1.0 - c*c)/d, (1.0 - c/q + c*c)/d) with { x = ma.PI*fc/ma.SR; c = 1.0/(x*(1.0 + x*x*(0.33333333 + x*x*0.13333333))); d = 1.0 + c/q + c*c; };\nftanh(x) = y*(27.0+y*y)/(27.0+9.0*y*y) with { y = max(-3.0, min(3.0, x)); };\n'
 def faust_code(K, tier=0):
-    # savi 11-29 (mrmustard: "make the voices it sheds cheaper, uni2_a first"): parabolic sine for the slow mod sines, Pade tanh in the voice's saturators; -37 dB from exact, 21% cheaper
     c = _faust_code(K, tier)
     c = re.sub(r'sin\(2\*ma\.PI\*(ph\([^()]*\))\)', r'psin(\1)', c).replace('ma.tanh(x*(1+k*4.0))', 'ftanh(x*(1+k*4.0))')
     c = c.replace('fi.resonbp(', 'fresonbp(')
@@ -168,8 +156,6 @@ st_ufx(l, r) = l2, r2 with {
   l2 = la + c_uchorus*(cl - mo) + DB*dl + SP*sl + c_greyhole*gl;
   r2 = ra + c_uchorus*(cr - mo) + DB*dr + SP*sr + c_greyhole*gr;
 };
-// the post fx sit after every lane is summed, so only the free-running sources reach them (xlfo1-3, chaos, steps);
-// a note-bound source (env, vel, key, lfo1/2 per lane) reads 0 here
 psrc(i) = ba.selectn(15, int(max(0, min(14, i))), 0.0, 0.0, 0.0, ub_lfo(c_xlfo1_rate, c_xlfo1_shape, 911), ub_lfo(c_xlfo2_rate, c_xlfo2_shape, 923),
   ub_lfo(c_xlfo3_rate, c_xlfo3_shape, 937), ub_chaos(c_chaos_rate, c_chaos_r),
   ub_steps(c_step_rate, c_step_glide, c_step0, c_step1, c_step2, c_step3, c_step4, c_step5, c_step6, c_step7), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
@@ -291,8 +277,6 @@ st_pan(l, r) = l*sqrt(max(0.0, 1-pn)), r*sqrt(max(0.0, 1+pn)) with {{
   pn = max(-1.0, min(1.0, MT(7) + enable(lfosh(c_lfo1_shape, c_lfo1_rate, 9001), c_lfo1_depth*c_lfo1_pan != 0)*c_lfo1_depth*c_lfo1_pan + enable(lfosh(c_lfo2_shape, c_lfo2_rate, 9003), c_lfo2_depth*c_lfo2_pan != 0)*c_lfo2_depth*c_lfo2_pan)); }};
 st_width(l, r) = (l+r)*0.5 + (l-r)*0.5*c_width, (l+r)*0.5 - (l-r)*0.5*c_width;
 st_level(l, r) = l*(c_level + MT(6)), r*(c_level + MT(6));
-// savi 11-27 (mrmustard "fix the relative volumes of everything"): the slow leveller. c_lv = this voice's target RMS (0 = off);
-// a 4 s power follower, held while the voice is silent so a rest never pumps it up, eased over 3 s, clamped to +-12 dB
 lev(l, r) = l*gm, r*gm with {{ p = (l*l + r*r)*0.5 : si.smooth(ba.tau2pole(4.0)); gr = select2(c_lv > 0, 1.0, max(0.25, min(4.0, c_lv / sqrt(max(p, 1e-9))))); gm = select2(c_lv > 0, 1.0, gr : ba.sAndH(p > 1e-7) : si.smooth(ba.tau2pole(3.0))); }};
 {postx}
 post = st_chorus : {'st_ufx : st_mpan : ' if tier >= 1 else ''}st_dirt : st_phaser : st_tape : st_eq : st_hiss : st_delay : st_pan : st_width : st_level : fi.dcblocker, fi.dcblocker;

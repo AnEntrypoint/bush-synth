@@ -1,4 +1,3 @@
-// offline: the real rack.program.js setup() + its worklet, on a virtual clock, fake WebAudio graph
 Object.defineProperty(globalThis, "navigator", { value: { hardwareConcurrency: +(process.env.CORES || 8) }, configurable: true });
 const SR = 48000, B = 128;
 const realImm = setImmediate;

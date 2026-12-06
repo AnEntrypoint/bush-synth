@@ -1,5 +1,3 @@
-# STUB profile so studio/refmatch.py runs before the artist lanes land. Not an artist: rough psy-prog medians.
-# python3 studio/refmatch.py --song song2 --ref _example
 artist: Example (stub)
 tracks: []
 profile:

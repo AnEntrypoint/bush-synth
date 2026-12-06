@@ -54,7 +54,6 @@ const liteBass = (A, b) => { if (!b?.pattern || !LITE_BASS.sections.includes(A.x
   const t = b.pattern.split(/\s+/).filter(Boolean), on = t.filter((x) => x !== "." && x !== "-").length; return t.length > 0 && on / (t.length / 16) <= LITE_BASS.max_onsets_bar && (A.out.parts ?? []).some((p) => p.pattern && p.id !== "sub"); };
 const slotOf = (id, v) => SLOT[id] ?? v;
 
-
 export class Director {
   constructor({ bands, gen, kits, snares }) {
     BAND = bands; GEN = gen; KITS = kits; SNARES = snares;
@@ -114,7 +113,7 @@ export class Director {
     const prog = Math.max(0, Math.min(1, (el - A.x.start) / (A.x.bars * 240 / A.x.bpm)));
     const liteAns = heavyParts(A.out.parts);
     const parts = fit(A.out.parts).map((p) => { const la = (liteAns && p.id === "midbass_ans") || bbAns(p); const sw = {}; for (const k in p.sweeps ?? {}) sw[k] = Math.round(GEN.sweepAt(p.sweeps[k], prog * A.x.bars, A.x.bars) * 1000) / 1000;
-      return { id: p.id, gain: liteAcid(p, A) ? r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * LITE_ACID_LIFT) : p.id === "zapfx" && ZAP.on ? r2(Math.pow(10, (ZAP.peak_db - ((p.patch?.osc1_wave ?? p.osc1_wave) === 0 ? ZAP.sine_db : ZAP.rich_db)) / 20)) : r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * (UNI_LIFT[p.id] ?? 1) * (la ? LITE_ANS.lift : 1)), rest_s: restOf(p), voice: la ? LITE_ANS.voice : liteAcid(p, A) ? LITE_ACID : slotOf(p.id, p.voice ?? p.id + "_song12"), fallback: p.fallback ?? p.id + "_song12", bpm: A.x.bpm, swing: this.params.kit?.hits?.hat?.fx?.sw ?? A.out.swing ?? A.g.swing ?? 0, origin: Math.round(A.origin + (+A.g.pocket_ms || 0)), pattern: p.pattern ?? REST, playing: !!p.pattern, mods: p.mods ?? [], ...(p.patch ?? {}), ...sw }; });
+      return { id: p.id, gain: liteAcid(p, A) ? r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * LITE_ACID_LIFT) : p.id === "zapfx" && ZAP.on ? r2(Math.pow(10, (ZAP.peak_db - ((p.patch?.osc1_wave ?? p.osc1_wave) === 0 ? ZAP.sine_db : ZAP.rich_db)) / 20)) : r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * (UNI_LIFT[p.id] ?? 1) * (la ? LITE_ANS.lift : 1)), rest_s: restOf(p), voice: la ? LITE_ANS.voice : liteAcid(p, A) ? LITE_ACID : p.bars === "beatbox" ? p.voice : slotOf(p.id, p.voice ?? p.id + "_song12"), fallback: p.fallback ?? p.id + "_song12", bpm: A.x.bpm, swing: this.params.kit?.hits?.hat?.fx?.sw ?? A.out.swing ?? A.g.swing ?? 0, origin: Math.round(A.origin + (+A.g.pocket_ms || 0)), pattern: p.pattern ?? REST, playing: !!p.pattern, mods: p.mods ?? [], ...(p.patch ?? {}), ...sw }; });
     const bp = this.params.bass;
     if (bp?.playing && (bp.voice === SLOT.bass || bp.lite) && !SUB.rests_in.includes(G.cur.name)) { const en = Math.max(0, Math.min(1, G.cur.energy ?? 0.55)); parts.push({ id: "sub", gain: r2((bp.sub_ref ?? bp.gain) * SUB.gain * SUB.mono_trim * dbg((en - 0.5) * SUB.weight_db)), voice: SUB.voice, fallback: SUB.voice, bpm: bp.bpm, swing: bp.swing ?? 0, origin: bp.origin, pattern: subLine(bp.pattern, en), playing: true, mods: [], cutoff: Math.round(SUB.cut_lo + (SUB.cut_hi - SUB.cut_lo) * en) }); }
     this.params = { ...this.params, parts };

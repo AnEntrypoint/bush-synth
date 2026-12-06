@@ -1,13 +1,3 @@
-"""THE BROWSER VOICE: compiles studio/inst/synth.py's real Faust voice (the same faust_code() render.py runs)
-to WebAssembly and embeds it in scripts/preview.program.js, where an AudioWorklet plays it in the page.
-
-  python3 studio/wasm.py                         # compile the VOICES list below, write them into preview.program.js
-  python3 studio/wasm.py --verify acid303        # + render 2 bars both ways (DawDreamer vs the wasm in node) and compare
-  python3 studio/wasm.py --verify acid303 --mp3  # + an mp3 of the wasm render to listen to
-
-The wasm's process() inputs are exactly synth.py's: per lane (freq Hz, gate) where gate = vel (+2 on an accent),
-then one audio-rate input per curved param (sorted). The page drives them sample-accurately from a note list.
-"""
 import sys, os, re, json, base64, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, 'inst')); sys.path.insert(0, HERE)
 import numpy as np
@@ -16,20 +6,15 @@ import dawdreamer as dd
 
 ROOT = os.path.dirname(HERE)
 PROGRAM = os.path.join(ROOT, 'scripts', 'preview.program.js')
-# name -> (song.yml-style params, curved params the page can sweep live). Poly voices get `lanes` note lanes.
 VOICES = {
     'acid303':          dict(params={'preset': 'acid303'}, curved=['cutoff', 'reso']),
     'squelch_acid_psy': dict(params={'preset': 'squelch_acid_psy'}, curved=['cutoff', 'reso']),
     'dark_pad':         dict(params={'preset': 'dark_pad'}, curved=['cutoff'], lanes=4),
-    'psy_lead_gliss':   dict(params={'preset': 'psy_lead_gliss'}, curved=['cutoff', 'reso']),   # nervasystem laser lead, live
-    'arp_pluck':        dict(params={'preset': 'arp_pluck'}, curved=['cutoff']),                 # rolling arp, live
-    'psy_rolling_bass': dict(params={'preset': 'psy_rolling_bass'}, curved=['cutoff']),          # every song's bass, live (scripts/live/band.js)
+    'psy_lead_gliss':   dict(params={'preset': 'psy_lead_gliss'}, curved=['cutoff', 'reso']),
+    'arp_pluck':        dict(params={'preset': 'arp_pluck'}, curved=['cutoff']),
+    'psy_rolling_bass': dict(params={'preset': 'psy_rolling_bass'}, curved=['cutoff']),
 }
 
-# lanmower 11-24 "no bass audible yet just clicks": the page used to play the bare psy_rolling_bass preset (FM sine, 110 Hz lp,
-# no sustain) for every song, so only its FM tick reached the ears. Each song's bass now compiles from that song's OWN patch.
-# 11-26 the static songs are gone: the rack's melodic voice bank (bass_song12, acid_song13 ...: names the generator's
-# scripts/live/gen/* plays) lives in studio/voices.json, each { params, curved, lanes }. A new voice is a row there, then rack.py.
 VOICES.update(json.load(open(os.path.join(ROOT, 'studio', 'voices.json'))))
 
 def voice_code(name, bpm=128, seed=1):
@@ -52,7 +37,6 @@ def _rd(u, i):
         c = u[i]; i += 1; n |= (c & 127) << s; s += 7
         if not c & 128: return n, i
 def cap_memory(b, spare=16, need=None):
-    """A page runs many voices at once: each declares max = what it starts with + spare pages (1 MB), not faust's 64 MB, so none fails to start."""
     u = bytes(b); i = 8; out = bytearray(u[:8])
     while i < len(u):
         sid = u[i]; n, j = _rd(u, i + 1); body = u[j:j + n]
@@ -67,14 +51,13 @@ def cap_memory(b, spare=16, need=None):
 def to_wasm(code):
     with dd.faust.FaustContext():
         box = dd.faust.box.boxFromDSP(code)
-        wasm = dd.faust.box.boxToSource(box, 'wasm', 'synth', ['-ftz', '2', '-mcd', '16'])   # -mcd 16: fastest of -mcd 0/16, -dlt 64, -fm in node (savi 11-24)
+        wasm = dd.faust.box.boxToSource(box, 'wasm', 'synth', ['-ftz', '2', '-mcd', '16'])
     if not isinstance(wasm, (bytes, bytearray)) or wasm[:4] != b'\0asm': raise RuntimeError('faust: no wasm module')
-    i = wasm.find(b'{"name"')   # the JSON the module carries at memory offset 0
+    i = wasm.find(b'{"name"')
     meta = json.JSONDecoder().raw_decode(wasm[i:].decode('utf-8', 'replace'))[0] if i >= 0 else None
     return cap_memory(wasm), meta
 
 def test_events(bpm, sr):
-    """2 bars of a rolling psy-acid line in F: 16ths, accents and slides."""
     line = 'f1 f1 f2! f1 . f1 c2~ f1 f1 . ab1 f1 f2! . f1 eb2~ f1 f1 f2! f1 . f1 c2~ f1 gb1 . ab1 f1 c2! . f2 eb2~'.split()
     step = int(sr * 60 / bpm / 4); evs = []
     for i, tok in enumerate(line):
@@ -148,7 +131,6 @@ console.log(`node wasm: ${json.inputs} in ${json.outputs} out, ${(N / SR).toFixe
 '''
 
 def emit():
-    """Writes every VOICES entry (wasm base64 + its lane/input layout) into preview.program.js between the markers."""
     rows = {}
     for name in VOICES:
         m, K, curved, code = voice_code(name)
@@ -169,7 +151,6 @@ if __name__ == '__main__':
     if not a.no_emit and os.path.exists(PROGRAM): emit()
 
 def zones(meta):
-    """knob name -> its memory index for setParamValue, from the module's ui JSON"""
     o = {}
     def walk(n):
         for x in n:

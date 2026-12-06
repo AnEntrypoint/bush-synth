@@ -220,6 +220,18 @@
             },
             "riser": 0
           }
+        },
+        "bass": {
+          "palette": {
+            "size": 5,
+            "sub": 0.4,
+            "bite": 0.55,
+            "body": 0.45,
+            "motion": 0.65,
+            "talk": 0.75,
+            "fm": 0.3,
+            "thick": 0.3
+          }
         }
       },
       "dirty-hippy": {
@@ -396,6 +408,18 @@
               "crash": 1
             },
             "riser": 0
+          }
+        },
+        "bass": {
+          "palette": {
+            "size": 5,
+            "sub": 0.5,
+            "bite": 0.6,
+            "body": 0.35,
+            "motion": 0.45,
+            "talk": 0.45,
+            "fm": 0.55,
+            "thick": 0.15
           }
         }
       },
@@ -596,6 +620,18 @@
               "crash": 1
             },
             "riser": 0
+          }
+        },
+        "bass": {
+          "palette": {
+            "size": 4,
+            "sub": 0.5,
+            "bite": 0.7,
+            "body": 0.3,
+            "motion": 0.3,
+            "talk": 0.15,
+            "fm": 0.35,
+            "thick": 0.55
           }
         }
       },
@@ -802,6 +838,18 @@
             },
             "riser": 0
           }
+        },
+        "bass": {
+          "palette": {
+            "size": 5,
+            "sub": 0.3,
+            "bite": 0.75,
+            "body": 0.25,
+            "motion": 0.75,
+            "talk": 0.3,
+            "fm": 0.75,
+            "thick": 0.3
+          }
         }
       },
       "dawn": {
@@ -985,6 +1033,18 @@
               "crash": 0
             },
             "riser": 0
+          }
+        },
+        "bass": {
+          "palette": {
+            "size": 4,
+            "sub": 0.85,
+            "bite": 0.3,
+            "body": 0.7,
+            "motion": 0.3,
+            "talk": 0.15,
+            "fm": 0.2,
+            "thick": 0.4
           }
         }
       }

@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""studio/audition.py: hear a spread of one synth sound, pick a number, paste its params into song.yml.
-  python3 studio/audition.py --preset acid303 --explore 8            # #0 the preset, #1..8 seeded variations
-  python3 studio/audition.py --preset reese --macro tone              # the knob at 0, .25, .5, .75, 1
-  python3 studio/audition.py --preset deep_pad --morph deep_pad,glass_pad   # 0 .. 1, then a live melt
-  options: --notes '<16-token bar>' (song.yml note grammar) --bpm 132 --bars 2 --amount 0.6 --seed 1 --out file --no-upload
-Each variation plays --bars bars, then a short gap. Prints a numbered table: the YAML `params:` line for each."""
 import argparse, os, subprocess, sys, re, json, wave
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -67,7 +61,7 @@ def main():
     out = []; rows = []
     for i, v in enumerate(vs):
         sweep = v.pop('_sweep', False)
-        if sweep:   # the melt: twice as long, amount 0 -> 1
+        if sweep:
             e2 = events(a.notes or default_notes(name), a.bars * 2, a.bpm, sr); n = 2 * seg + tail
             p = dict(v, sr=sr, bpm=a.bpm, bar=seg / a.bars, step=seg / a.bars / 16, seed=a.seed,
                      curves={'morph': np.linspace(0.001, 1, n, dtype=np.float32)})

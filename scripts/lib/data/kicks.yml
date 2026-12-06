@@ -1,5 +1,3 @@
-# which sections of each song have the kick playing (1) or drop it (0), read off each song's kick track.
-# Derived: regenerate when a song's kick clips change (python snippet in scripts/stage/conductor.js header).
 song: {intro_a: 1, intro_b: 1, intro_c: 1, intro_d: 1, groove_a: 1, groove_b: 1, tension: 1,
   peak_a: 1, drop_a: 1, drop_b: 1, peak_b: 1, release: 1, outro_a: 1, outro_b: 1,
   outro_c: 1, outro_d: 1}

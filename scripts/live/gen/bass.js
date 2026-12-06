@@ -206,15 +206,37 @@ export const bass = (g, sec, R) => {
     "fm-growl": { osc1_wave: 6, osc1_ratio: 1, osc1_index: 0.7, fm_env: 0.7, fm_decay: 0.12, fm_fb: 0, sub: 0.6, envmod: 0.8, formant: 0, vowel_env: 0, d: 0.18, s: 0.4 },
     "talk-bass": { osc1_wave: 1, osc1_index: 0, fm_env: 0, sub: 0.55, formant: 0.15, vowel: 1, vowel_env: 0.5, envmod: 0.8, d: 0.16, s: 0.35 },
   };
+  const PAL = P.palette, PF = { sine: [5, "sub"], tri: [4, "round"], saw: [1, "bite"], pulse: [3, "hollow"], fm: [6, "fm"], reese: [1, "thick"], talk: [1, "talk"] };
+  const paletteOf = () => {
+    const q = (k, d) => clamp(+(PAL[k] ?? d), 0, 1), w = { sine: q("sub", 0.5), tri: (q("sub", 0.5) + 1 - q("bite", 0.5)) / 2, saw: q("bite", 0.5), pulse: q("bite", 0.5) * (1 - q("talk", 0.3)), fm: q("fm", 0.3), reese: q("thick", 0.3), talk: q("talk", 0.3) };
+    const r = seeded(g.seed ?? 0, "bass-palette", g.mood ?? "", sec.cycle ?? 0), n = whole(PAL.size ?? 4, 2, 6), used = new Set(), out = [];
+    for (let i = 0; i < n; i++) {
+      const pool = Object.entries(w).filter(([k, v]) => v > 0.05 && (!used.has(k) || used.size >= Object.keys(w).length)); const tot = pool.reduce((a, [, v]) => a + v, 0); let x = r() * tot, fam = pool[0][0]; for (const [k, v] of pool) if ((x -= v) < 0) { fam = k; break; } used.add(fam);
+      const j = (k, d) => clamp(q(k, d) + (r() - 0.5) * 0.35, 0, 1), bite = j("bite", 0.5), mot = j("motion", 0.4), body = j("body", 0.5), talk = j("talk", 0.3);
+      const t = { osc1_wave: PF[fam][0], osc1_index: 0, fm_env: 0, osc2_mix: 0, formant: 0, vowel_env: 0, lfo1_cutoff: 0, pitch_env: 0, post_drive: 0, delay_wet: 0,
+        sub: Math.round(lerp(0.45, 0.9, fam === "sine" ? 1 : 1 - bite) * 100) / 100, envmod: Math.round(lerp(0.2, 1.5, bite) * 100) / 100, reso: Math.round(lerp(0, 0.22, bite * (1 - body)) * 100) / 100,
+        d: Math.round(lerp(0.08, 0.4, body) * 1000) / 1000, s: Math.round(lerp(0.1, 0.8, body) * 100) / 100, r: Math.round(lerp(0.02, 0.12, body) * 1000) / 1000 };
+      if (fam === "pulse") t.pw = Math.round(lerp(0.18, 0.42, r()) * 100) / 100;
+      if (fam === "fm") Object.assign(t, { osc1_ratio: [1, 2, 0.5][Math.floor(r() * 3)], osc1_index: Math.round(lerp(0.2, 0.8, j("fm", 0.3)) * 100) / 100, fm_env: 1, fm_decay: Math.round(lerp(0.05, 0.16, body) * 1000) / 1000 });
+      if (fam === "reese") Object.assign(t, { osc2_wave: 1, osc2_mix: 0.35, osc2_cents: Math.round(lerp(4, 14, j("thick", 0.3))), uni1: 1, detune: Math.round(lerp(5, 14, j("thick", 0.3))) });
+      if (fam === "talk" || (talk > 0.6 && fam !== "sine" && fam !== "tri")) Object.assign(t, { formant: Math.round(lerp(0.08, 0.25, talk) * 100) / 100, vowel: Math.floor(r() * 5), vowel_env: Math.round(lerp(0.2, 0.7, talk) * 100) / 100 });
+      if (mot > 0.55) Object.assign(t, r() < 0.5 ? { pitch_env: Math.round(lerp(2, 7, mot)), pitch_time: 0.03 } : { lfo1_shape: 1, lfo1_rate: [0.25, 0.5, 1][Math.floor(r() * 3)], lfo1_cutoff: Math.round(lerp(0.08, 0.25, mot) * 100) / 100 });
+      out.push({ name: `${fam}-${["round", "warm", "firm", "bright"][Math.min(3, Math.floor(bite * 4))]}${mot > 0.55 ? "-moving" : ""}${t.formant ? "-talk" : ""}`, fam, t, db: Math.round(((fam === "sine" ? -2 : fam === "fm" ? 1 : fam === "reese" ? -2 : 0) - (bite - 0.5) * 2) * 10) / 10 });
+    }
+    return out;
+  };
+  const SEAT = { intro: 0, lock: 1, groove: 2, break: 3, build: 1, peak: 4, outro: 0 };
+  const PALS = PAL ? paletteOf() : null, PM_ = PALS && (() => { const r = seeded(g.seed ?? 0, "bass-seat", g.mood ?? "", sec.cycle ?? 0), order = PALS.map((_, i) => i); for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [order[i], order[k]] = [order[k], order[i]]; }
+    if (sec.name === "break") { const s = PALS.findIndex((x) => x.fam === "sine" || x.fam === "tri"); if (s >= 0) return PALS[s]; } return PALS[order[(SEAT[sec.name] ?? 0) % order.length]]; })();
   const tnames = Object.keys(TIMBRES), tk = sec?.cycle, deal = (n) => { const r = seeded(g.seed ?? 0, "timbre-deck", Math.floor(n / tnames.length)), d = [...tnames]; for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d[n % tnames.length]; };
-  const timbre = typeof tk === "number" ? deal(tk) : tnames[Math.floor(seeded(g.seed ?? 0, "timbre", style ?? "", g.root_hz ?? 0, g.bpm ?? 0)() * tnames.length)];
-  const patch = { ...P.patch_extra, ...(layer?.patch ?? {}), ...(TIMBRES[timbre] ?? {}) };
-  const TLV = P.timbre_db ?? { "sine-sub": -2.2, "fm-thump": 1.1, "reese": -2, "acid-bass": 3, "wobble": -1.5, "fm-growl": -2, "dub-sub": -1 }, tlv = Math.pow(10, (TLV[timbre] ?? 0) / 20);
+  const timbre = PM_ ? PM_.name : typeof tk === "number" ? deal(tk) : tnames[Math.floor(seeded(g.seed ?? 0, "timbre", style ?? "", g.root_hz ?? 0, g.bpm ?? 0)() * tnames.length)];
+  const patch = { ...P.patch_extra, ...(layer?.patch ?? {}), ...(PM_ ? PM_.t : TIMBRES[timbre] ?? {}) };
+  const TLV = P.timbre_db ?? { "sine-sub": -2.2, "fm-thump": 1.1, "reese": -2, "acid-bass": 3, "wobble": -1.5, "fm-growl": -2, "dub-sub": -1 }, tlv = Math.pow(10, (PM_ ? PM_.db : TLV[timbre] ?? 0) / 20);
   const BB = (P.harm ?? DEFAULTS.harm)?.beatbox; if (BB) { patch.envmod = Math.min(patch.envmod ?? 0, BB.envmod_max ?? 1); patch.reso = Math.min(patch.reso ?? 0, BB.reso_max ?? 0.25); patch.accent = 0; }
   if (P.cutoff_param) patch[P.cutoff_param] = Math.round(lerp(P.cutoff_low, P.cutoff_high, sec.energy));
   if (P.body_d) patch.d = Math.max(patch.d ?? 0, P.body_d);
   if (P.body_s) patch.s = Math.max(patch.s ?? 0, P.body_s);
-  return { riff, timbre, layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: Math.round(P.gain * row.level * tlv * 1000) / 1000, nu: P.nu ?? undefined, patch };
+  return { riff, timbre, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: Math.round(P.gain * row.level * tlv * 1000) / 1000, nu: P.nu ?? undefined, patch };
 };
 
 export const harmonics = (g, sec, line) => {

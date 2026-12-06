@@ -1,6 +1,3 @@
-// studio/offline/cost.mjs: whole-rack worklet cost on one section (params.json), the number to beat before an install.
-// RACKFILE=/path/x.mjs node cost.mjs  (x.mjs = a rack program + "export { PROC, RACK, VOICES, PROC_NAME };")
-// Prints the worklet's process() share of realtime and every part's mean level from the rack's own readout.
 process.env.RACK ??= "next";
 const realST = setTimeout, realCT = clearTimeout; let stage = "load", done = false;
 const wd = realST(() => { console.log(JSON.stringify({ stalled: stage, at: H?.now?.() / 1000 })); for (const l of (H?.logs ?? []).slice(-8)) console.log("log", l.join(" ")); process.exit(3); }, +(process.env.WALL || 120) * 1000); wd.unref?.();

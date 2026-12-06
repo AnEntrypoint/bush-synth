@@ -1,8 +1,3 @@
-# Nervasystem = Mark Dressler, Bristol UK (not Australian, not Zenon): goa/twisted psy since the 1996 Discworld EP.
-# Labels: Phantasm, Process, Suntrip, Anjuna, Matsuri, Elektrik Orgasm, Voodoo Voltage. https://nervasystem.bandcamp.com
-# measured = numpy on 30 s public Deezer previews (8 tracks, audio deleted after analysis); sourced = page/interview;
-# inferred = from previews + genre convention. Preview chunks are classed groove/peak/break by low-band energy,
-# so 'break' rests on 2 chunks (Juddervision, Cyborg Cybin Shakedown). Section maps below are inferred from length + bpm.
 artist: Nervasystem
 tracks:
   - { title: "LILA", year: 2026, bpm: 144, bpm_src: measured, key: unknown, length_s: 487, length_src: sourced, measured: true,
@@ -35,7 +30,6 @@ tracks:
       sections: [ { name: intro, start_s: 0, bars: 32, energy: 0.45 }, { name: groove, start_s: 56, bars: 64, energy: 0.75 },
                   { name: break, start_s: 169, bars: 24, energy: 0.3 }, { name: build, start_s: 212, bars: 16, energy: 0.7 },
                   { name: peak, start_s: 240, bars: 72, energy: 0.9 }, { name: outro, start_s: 367, bars: 38, energy: 0.5 } ] }
-  # also measured, folded into the medians: Beyond the Brain (136 bpm, 550 s), Cyborg Cybin Shakedown (137 bpm, 450 s, 2023)
 profile:
   lufs_integrated: -9.95
   lufs_integrated_src: measured        # 8 previews, range -12.3 (1999/2023 tracks) .. -8.3 (2026)

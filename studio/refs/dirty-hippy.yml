@@ -1,10 +1,3 @@
-# Dirty Hippy (Zenon Records, dark progressive psy). Album "Section 12" (Zenon, 2019-12-12).
-# measured = numpy on Zenon's public SoundCloud album preview (https://soundcloud.com/zenon-records/dirty-hippy-section-12-album-preview),
-#   ~24 min AAC 96k stream, ~1.5-2.5 min of each of 11 tracks, cut by tempo segmentation; audio deleted after the numbers were written.
-# sourced = Bandcamp album page (track lengths, release date), studio/refs.md 3 (S5, S6). inferred = reasoned from previews + genre form.
-# Bands 20-60/60-150/150-500/500-2k/2k-6k/6k-16k Hz, POWER share (not loudness-weighted), so sub dominates; AAC 96k dulls >12 kHz,
-# so air is a floor. Excerpt 8 s windows classed groove/peak/break by low-band share. Profile medians run over all 11 excerpts.
-# BPM = onset autocorrelation on the excerpt, grid checked by a clean 4-on-floor kick profile at that tempo (no store tempo reachable).
 artist: Dirty Hippy
 tracks:
   - title: Section 12

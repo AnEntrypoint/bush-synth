@@ -1,6 +1,3 @@
-# Electrypnose reference profile (studio/refmatch.py reads this). Every number has a <key>_src sibling.
-# measured = numpy/ffmpeg on 30 s Deezer/iTunes public previews (9 tracks, audio deleted after);
-# sourced = Deezer API metadata / interviews (links in electrypnose.md); inferred = derived, not measured.
 artist: Electrypnose
 tracks:
   - title: "An Important One Sorted"
@@ -129,7 +126,6 @@ tracks:
     measured: true
     sections: []   # 124.9 bpm psy-funk / housey side of the catalogue
 profile:
-  # medians over 9 measured previews (groove/peak material; previews rarely catch a break)
   lufs_integrated: -11.6          # range -13.7..-9.0
   lufs_integrated_src: measured
   lufs_peak_section: -10.5        # loudest 10 s block median ~1 dB over the 30 s integrated

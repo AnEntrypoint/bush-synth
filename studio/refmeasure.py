@@ -28,30 +28,26 @@ def analyse(x,sr):
             k=np.searchsorted(pk,h)-1
             if 0<=k<len(pk)-1:
                 b=(h-pk[k])/(pk[k+1]-pk[k]); ph.append(b*4)
-        ph=np.array(ph); 
+        ph=np.array(ph);
         if len(ph):
             frac=ph-np.floor(ph); st=np.floor(ph)%2==1
             off=ph[(ph%1<0.35)|(ph%1>0.65)]
             R['hat_phase_hist']=np.histogram(ph%4,bins=16,range=(0,4))[0].tolist()
             n=np.round(ph); dev=(ph-n)*beat/4*1000
-            R['16th_late_ms_odd_peak']=round(float(np.median(dev[n%2==1])),1) if (n%2==1).any() else None   # the old meter: smoothed-envelope peaks, kept to compare
+            R['16th_late_ms_odd_peak']=round(float(np.median(dev[n%2==1])),1) if (n%2==1).any() else None
             R['16th_late_ms_even_peak']=round(float(np.median(dev[n%2==0])),1) if (n%2==0).any() else None
             R['offbeat_hat_late_ms_peak']=round(float(np.median(dev[n%4==2])),1) if (n%4==2).any() else None
-        # onset meter (2026-11-27, mrmustard #84xxx): each kick and hat is timed at its START, the steepest rise of a 1 ms
-        # envelope just before its peak, so a long hat tail or a slow kick body no longer reads as late
-        # the grid comes from the kick's own STARTS, phase-fitted over the window at the autocorrelated beat, never from
-        # low-band peaks (those catch bass notes between kicks); each hat is timed at its steepest 1 ms rise
-        dec=max(1,sr//2000); fs=sr/dec   # the decimated rate exactly, so a 44.1k file keeps its tempo
+        dec=max(1,sr//2000); fs=sr/dec
         def rise(x):
             e=signal.sosfilt(sos('low',500,sr),np.abs(x))[::dec]; return np.maximum(np.diff(e),0)
         kr=rise(signal.sosfilt(sos('low',120,sr),m)); hr=rise(signal.sosfilt(sos('high',7000,sr),m))
         t=np.arange(len(kr)); best=None
-        for bpm_try in np.arange(100.0,170.0,0.05):   # comb-fit the kick starts at every tempo; a quarter-note grid wins over the bass's offbeats
+        for bpm_try in np.arange(100.0,170.0,0.05):
             P=60*fs/bpm_try; z=(kr*np.exp(2j*np.pi*t/P)).sum(); z2=(kr*np.exp(4j*np.pi*t/P)).sum()
             sc_=abs(z)+0.5*abs(z2)
             if best is None or sc_>best[2]: best=(z,P,sc_)
         z,P,_=best
-        ph0=(np.angle(z)/(2*np.pi))%1*P   # rough beat phase, then every kick and hat is timed at its 20% crossing
+        ph0=(np.angle(z)/(2*np.pi))%1*P
         ek=signal.sosfiltfilt(sos('low',150,sr),np.abs(signal.hilbert(signal.sosfilt(sos('low',120,sr),m))))[::dec]
         eh=signal.sosfiltfilt(sos('low',400,sr),np.abs(signal.hilbert(signal.sosfilt(sos('high',7000,sr),m))))[::dec]
         def start_in(e,a,b):
@@ -65,7 +61,7 @@ def analyse(x,sr):
             tk=ph0+k*P; st_=start_in(ek,tk-0.06*fs,tk+0.03*fs)
             if st_ is not None: ks.append(st_); ki.append(k)
         ks=np.array(ks,float); ki=np.array(ki,float)
-        for _ in range(3):   # fit the grid to the kick starts, dropping the ones a bass note pulled off
+        for _ in range(3):
             A=np.c_[ki,np.ones_like(ki)]; (P,b0),*_=np.linalg.lstsq(A,ks,rcond=None); r=ks-(P*ki+b0); keep=np.abs(r)<max(0.008*fs,2.5*np.std(r))
             ks,ki=ks[keep],ki[keep]
         hk,_=signal.find_peaks(hr,height=hr.max()*0.15,distance=int(P/6))

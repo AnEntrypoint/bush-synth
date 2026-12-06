@@ -50,4 +50,4 @@ Press Play to start the set. Stop silences the rack; the set keeps its own time,
 
 ## Rebuilding the WebAssembly
 
-The Faust voices are built by studio/wasm.py with DawDreamer, which needs Python 3.13 and the dawdreamer package. kaggle/run.py runs that build on a Kaggle kernel (see AGENTS.md for the datasets it reads). The committed rack-next.program.js is the build output; studio/rack.py that regenerates it needs studio/live.py, which is not in this tree.
+The Faust voices are built by studio/wasm.py with DawDreamer, which needs Python 3.13 and the dawdreamer package. kaggle/run.py runs that build on a Kaggle kernel (see AGENTS.md for the datasets it reads). The committed rack-next.program.js is the build output. studio/rack.py regenerates it and needs DawDreamer, so it runs on Kaggle with the same kernel.

@@ -1,4 +1,3 @@
-// studio/offline/specband.mjs IDX BAR0: one section through the rack in memory, band shares + width + crest (no file written)
 import fs from "fs";
 const M = await import("./mkcap.mjs");
 const idx = +process.argv[2], bar0 = +process.argv[3];
@@ -29,7 +28,6 @@ for (let o = 0; o + N <= L.length; o += N / 2) {
   fft(mr, mi); fft(sr, si);
   for (let k = 1; k < N / 2; k++) { const f = k * 48000 / N; for (let e = 0; e < EDGES.length - 1; e++) if (f >= EDGES[e] && f < EDGES[e + 1]) { mid[e] += mr[k] ** 2 + mi[k] ** 2; side[e] += sr[k] ** 2 + si[k] ** 2; } }
 }
-// shares over the six disjoint display bands 20-60,60-150,...; plus 41-55 sub share and 2-16k share
 const tot = mid.reduce((a, b) => a + b, 0) + side.reduce((a, b) => a + b, 0), en = (e) => mid[e] + side[e];
 const sh = (x) => +(x / tot).toFixed(3);
 let pk = 0, ss = 0; for (let i = 0; i < L.length; i++) { const m = (L[i] + R[i]) / 2; pk = Math.max(pk, Math.abs(m)); ss += m * m; }

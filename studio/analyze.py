@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""studio/analyze.py: EARS WITH NUMBERS. One row per section of a mix (or per 8 bars).
-  python3 studio/analyze.py <wav|mp3|ogg|/cdn/url> [--sections scripts/lib/data/stems.yml] [--bpm 128]
-Columns: rms dB, crest dB, bands dB (sub<60 bass<200 lowmid<800 mid<3k high<8k air), width (side/mid),
-onsets/bar, flux vs previous section (0 = same spectrum), tonal (0 noise .. 1 few pure partials),
-motion (how much the spectrum moves inside the section). Flags name what a listener would call naive.
-Targets, psy-prog / funky house: crest 8-12, sub within 6 dB of bass, width .25-.6, flux > .12 at
-every section change, tonal < .55, motion > .18."""
 import sys, os, subprocess, argparse, tempfile, urllib.request
 import numpy as np, yaml
 from scipy import signal
@@ -26,33 +19,25 @@ def load(src):
 
 def db(v): return 20 * np.log10(v + 1e-9)
 
-# ---- THE METER PRIMITIVES: one band / rms / crest for every listening tool (this file's measure(), studio/listen.py's
-# report(), studio/roll.py --measure through measure()). A band is a (lo, hi) pair in Hz, None = open-ended.
 def rms(x, axis=None, eps=0.0):
-    """root mean square (linear); eps rides under the root (listen.py's 10 ms valley frames use 1e-12)"""
     return np.sqrt((np.asarray(x) ** 2).mean(axis) + eps)
 
 def crest(x):
-    """peak over rms of one channel, dB"""
     return db(np.abs(x).max()) - db(float(rms(x)))
 
 def bandpass(x, lo, hi, sr):
-    """4th-order butterworth: band (lo, hi), lowpass (None, hi) or highpass (lo, None)"""
     if lo and hi: sos = signal.butter(4, [lo, hi], 'bandpass', fs=sr, output='sos')
     elif hi: sos = signal.butter(4, hi, 'lowpass', fs=sr, output='sos')
     else: sos = signal.butter(4, lo, 'highpass', fs=sr, output='sos')
     return signal.sosfilt(sos, x)
 
 def bands(edges, x=None, sr=SR, spec=None):
-    """linear energy per (lo, hi) band. spec=(f, power) sums the spectrum's bins in [lo, hi) (measure() below);
-    else x is filtered per band and its squares summed (listen.py)"""
     if spec is not None:
         f, P = spec
         return np.array([P[(f >= lo) & (f < hi)].sum() for lo, hi in edges])
     return np.array([(bandpass(x, lo, hi, sr) ** 2).sum() for lo, hi in edges])
 
 def bright_pct(bands_db):
-    """share of mid + high + air in a measure() band row, percent"""
     e = [10 ** (v / 10) for v in bands_db]
     return 100 * (e[3] + e[4] + e[5]) / (sum(e) or 1)
 
@@ -67,7 +52,7 @@ def measure(x, bpm):
     thr = np.median(d) * 1.5 + d.std() * 0.5; pk, _ = signal.find_peaks(d, height=thr, distance=3)
     bars = len(m) / SR / (240 / bpm)
     hi = spec[(f > 150) & (f < 8000)]; srt = np.sort(hi)[::-1]
-    tonal = float(srt[:12].sum() / (hi.sum() + 1e-12))                      # energy held by the 12 strongest bins
+    tonal = float(srt[:12].sum() / (hi.sum() + 1e-12))
     fr = logP / (np.linalg.norm(logP, axis=0, keepdims=True) + 1e-9)
     k = max(1, fr.shape[1] // 16); blocks = np.stack([fr[:, i * k:(i + 1) * k].mean(1) for i in range(16) if (i + 1) * k <= fr.shape[1]])
     motion = float(np.linalg.norm(np.diff(blocks, axis=0), axis=1).mean() / (np.linalg.norm(blocks, axis=1).mean() + 1e-9)) if len(blocks) > 1 else 0

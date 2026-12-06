@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""studio/sweetspots.py: map the synth's sweet spots per ROLE (rolling bass, acid, stab, pad, lead, pluck,
-talkbox, arp, riser, bell). A seeded search over presets x explore x macros x morphs, 2-bar candidates,
-scored with analyze.measure against the role's target; the best few go into one audition mp3 to judge by ear.
-  python3 studio/sweetspots.py roles                      # list roles
-  python3 studio/sweetspots.py search acid [--n 16] [--top 3] [--seed 1] [--no-upload]
-  python3 studio/sweetspots.py play acid '<params json>' ['<params json>' ...]   # audition exact params
-  python3 studio/sweetspots.py hashes /tmp/before.json   # sha1 of all presets at explore amount 0 (regression proof)
-Always run under: STUDIO_WORKERS=1 flock /tmp/studio-render.lock python3 studio/sweetspots.py ...
-Keepers judged by ear live in studio/sweetspots.md."""
 import sys, os, json, hashlib, re, subprocess, wave, argparse
 import numpy as np
 from scipy import signal
@@ -19,8 +10,6 @@ import analyze as Z
 SR, BPM = 44100, 132
 TALK = dict(osc1='saw', unison=2, formant=1.0, vowel=1.5, vowel_env=-2.5, lfo2_vowel=1.5, lfo2_rate='1bar',
             chorus=0.35, tape=0.3, post_lpf=4800)
-# role: notes (one bar, song.yml grammar), presets the search starts from, morph pairs, fixed params,
-#       band shape it should have (lo = sub+bass vs mid+high balance, dB; >0 = bottom-heavy), tonal ceiling
 ROLES = {
     'rolling_bass': dict(notes='. f1 f1 f1 . f1 f1 f1 . f1 f1 f1 . f1 ab1 f1', presets=['psy_rolling_bass', 'reese', 'fm_bass'],
                          morphs=[('psy_rolling_bass', 'fm_bass'), ('psy_rolling_bass', 'reese')], lo=(6, 30), tc=0.75),
@@ -57,15 +46,14 @@ def measure(au):
     return r
 
 def score(r, role, m):
-    """higher = closer to a usable, alive, non-toy sound for the role."""
     R = ROLES[role]; s = 0.0
-    s -= 6 * max(0, r['tonal'] - R.get('tc', 0.45))  # few pure partials = chip / toy / music box (resonant basses run higher)
-    s += 2 * min(r['motion'], 0.5)                  # timbre that moves
+    s -= 6 * max(0, r['tonal'] - R.get('tc', 0.45))
+    s += 2 * min(r['motion'], 0.5)
     s -= 0.25 * max(0, 6 - r['crest']) + 0.15 * max(0, r['crest'] - 16)
     lo0, lo1 = R['lo']; s -= 0.08 * max(0, lo0 - r['lo'], r['lo'] - lo1)
     s -= 1.0 * ('harsh / thin' in r['flags']) + 0.6 * ('mono' in r['flags'] and role not in ('rolling_bass', 'acid'))
-    if m.get('osc1') in ('square', 'pulse') and float(m.get('character', .5)) < 0.35: s -= 1.5   # bare square = chiptune
-    if m.get('osc1') == 'pluck' and float(m.get('pluck_damp', .5)) < 0.4: s -= 0.8              # bright long string = banjo
+    if m.get('osc1') in ('square', 'pulse') and float(m.get('character', .5)) < 0.35: s -= 1.5
+    if m.get('osc1') == 'pluck' and float(m.get('pluck_damp', .5)) < 0.4: s -= 0.8
     if r['rms'] < -40: s -= 5
     return s
 

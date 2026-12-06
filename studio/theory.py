@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""studio/theory.py: music theory -> the plain token grammar.
-
-resolve_song(song) -> a NEW song dict where every note track's clips are spelled in the plain grammar
-render.py plays (f1 f1! f1~ f3+ab3+c4 - .). Drum tracks and plain bars pass through untouched.
-Cheat sheet: studio/theory.md.  Self-test: python3 studio/theory.py <song.yml> [track]
-"""
 import re, copy, math, random, bisect
 
 class TheoryError(ValueError):
@@ -17,7 +11,6 @@ MAJOR = [0, 2, 4, 5, 7, 9, 11]
 MINOR = [0, 2, 3, 5, 7, 8, 10]
 EXT = {9: 14, 11: 17, 13: 21}
 
-# mode name -> (scale semitones, heptatonic parent used by roman numerals; None = the scale itself)
 MODES = {
     'major': (MAJOR, None), 'ionian': (MAJOR, None),
     'minor': (MINOR, None), 'natural minor': (MINOR, None), 'aeolian': (MINOR, None),
@@ -58,8 +51,8 @@ class Key:
         self.mode = name; self.scale, parent = MODES[name]; self.parent = parent or self.scale
         if len(self.parent) != 7: raise TheoryError(f"key {text!r}: no 7-note parent")
 
-    def degree(self, n, acc=0):           # ^n: the mode's nth note above the tonic (wraps by octave);
-        if acc: return MAJOR[(n - 1) % 7] + 12 * ((n - 1) // 7) + acc   # ^b3 / ^#4: from the MAJOR scale, like bVI
+    def degree(self, n, acc=0):
+        if acc: return MAJOR[(n - 1) % 7] + 12 * ((n - 1) // 7) + acc
         L = len(self.scale); return self.scale[(n - 1) % L] + 12 * ((n - 1) // L)
 
 def nname(m):
@@ -70,7 +63,7 @@ def nname(m):
 PLAIN = re.compile(r'[a-g][#b]?-?\d[!~?]*')
 ROMAN = re.compile(r'([b#♭♯]*)(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(?![a-z])?')
 ROMAN_IDX = {'i': 0, 'ii': 1, 'iii': 2, 'iv': 3, 'v': 4, 'vi': 5, 'vii': 6}
-QUAL = [  # longest first
+QUAL = [
     ('mmaj7', 'mmaj7'), ('mM7', 'mmaj7'), ('minmaj7', 'mmaj7'), ('m7b5', 'hdim'),
     ('maj13', 'maj13'), ('maj11', 'maj11'), ('maj9', 'maj9'), ('maj7', 'maj7'), ('ma7', 'maj7'), ('M7', 'maj7'),
     ('Δ7', 'maj7'), ('Δ', 'maj7'), ('maj', 'majq'), ('min', 'min'),
@@ -84,7 +77,6 @@ QUAL = [  # longest first
 ]
 
 def quality(s, minor=False):
-    """suffix -> (sorted intervals, {chord tone 1/3/5/7/9/11/13: interval})"""
     third, fifth, sev, ext, omit, sus, ext_n = (3 if minor else 4), 7, None, set(), set(), None, 0
     s0, s = s, s.replace('(', '').replace(')', '').replace(',', '')
     while s:
@@ -114,7 +106,7 @@ def quality(s, minor=False):
     alt = {v for v in ext if v in (13, 15, 18, 20)}
     for n in (9, 11, 13):
         if ext_n >= n and not any(abs(a - EXT[n]) == 1 for a in alt):
-            if n == 11 and ext_n == 13 and third == 4: continue   # dominant/major 13 skips the clashing 11
+            if n == 11 and ext_n == 13 and third == 4: continue
             ext.add(EXT[n])
     tones = {1: 0, 5: fifth}
     if sus: tones[3] = sus
@@ -139,7 +131,6 @@ def _bare_roman(tok, key):
     return ((key.tonic + (MAJOR[i] + a if acc else key.parent[i])) % 12, num.islower(), i)
 
 def parse_chord(body, key):
-    """roman (i, bVI, V7/V, iiø7) or symbol (Fm9, Dbmaj7/Ab) -> Chord, or None if not a chord"""
     inv = 0
     m = re.fullmatch(r'(.*?):(\d)', body)
     if m: body, inv = m.group(1), int(m.group(2))
@@ -155,7 +146,7 @@ def parse_chord(body, key):
         if not m or not key: return None
         acc, num = m.groups(); rest = head[m.end():]; di = ROMAN_IDX[num.lower()]; a = sum(ACC[c] for c in acc)
         minor = num.islower()
-        if bass and _bare_roman(bass, key):      # secondary: V/V, vii°7/ii
+        if bass and _bare_roman(bass, key):
             troot, tminor, _ = _bare_roman(bass, key); bass = None
             root = (troot + (MINOR if tminor else MAJOR)[di] + a) % 12
             di = min(range(7), key=lambda j: ((root - key.tonic - key.parent[j]) % 12, j))
@@ -177,7 +168,6 @@ def parse_chord(body, key):
             bpc = ('tone', tone) if tone is not None else ('pc', pc)
     return Chord(root, ivs, tones, di, bpc, inv)
 
-# ---------------------------------------------------------------- voicing
 def _close(ch, octave):
     r = 12 * (octave + 1) + ch.root_pc
     notes = sorted({r + iv % 12 for iv in ch.ivs})
@@ -223,7 +213,6 @@ def voice(ch, octave, voicing, prev=None):
         if b % 12 not in {n % 12 for n in out} or True: out = [b] + out
     return out
 
-# ---------------------------------------------------------------- tokens
 SUFFIX = re.compile(r"(.*?)((?:@-?\d|[!~',])*)$")
 
 def split_suffix(tok):
@@ -261,8 +250,7 @@ def spell(notes, mark, tr):
     return '+'.join(out) + mark
 
 def bar_token(tok, c, voicing=None, octave=None):
-    """one plain-bar token -> plain token (theory tokens resolved; plain ones returned as given)"""
-    if tok in ('.', '-') or tok.rstrip('!~') in ('x', 'X', 'o'): return tok   # fx gesture hits pass through
+    if tok in ('.', '-') or tok.rstrip('!~') in ('x', 'X', 'o'): return tok
     if all(PLAIN.fullmatch(p) for p in tok.split('+')) and PLAIN.fullmatch(tok.split('+')[-1]): return tok
     body, octv, shift, mark = split_suffix(tok)
     o = octv if octv is not None else (octave if octave is not None else c.octave)
@@ -294,7 +282,6 @@ def theory_notes(body, c, octave, voicing):
     v = voice(ch, octave, voicing, c.prev); c.prev = v
     return v
 
-# ---------------------------------------------------------------- generator clips
 def gen_clip(clip, c, song, nbars):
     over = clip.get('over')
     if isinstance(over, list): over = ' '.join(over)
@@ -361,7 +348,7 @@ def chord_tone(ref, ch, octave, c):
     if re.fullmatch(r'\d+', ref):
         n = int(ref)
         if n in ch.tones: return [r + ch.tones[n] + (12 if n >= 9 and ch.tones[n] < 12 else 0)]
-        if n in (2, 3, 4, 5, 6, 7, 9, 11, 13):     # missing tone: the key's note that many steps up
+        if n in (2, 3, 4, 5, 6, 7, 9, 11, 13):
             p = c.key.parent; d = n - 1
             return [r + p[(ch.deg_idx + d) % 7] + 12 * ((ch.deg_idx + d) // 7) - p[ch.deg_idx]]
     raise TheoryError(f"unknown play token (c x 1 3 5 7 9 11 13 8 s1..s7 a, ^n, chords, plain notes)")
@@ -398,7 +385,6 @@ def arp_note(ch, voiced, octave, c, arp, state, pos):
     ref = order[i % len(order)]
     return [v[(int(ref[1:]) - 1) % L]] if re.fullmatch(r'v\d+', ref) else chord_tone(ref, ch, octave, c)
 
-# ---------------------------------------------------------------- song
 def resolve_clip(clip, c, song, nbars):
     if isinstance(clip, dict) and 'over' in clip: return gen_clip(clip, c, song, nbars)
     def bar(s, bi):
@@ -422,7 +408,7 @@ def resolve_song(song):
     nb = {s.get('name'): s.get('bars') for s in (out.get('sections') or []) if isinstance(s, dict)}
     for tr in out.get('tracks') or []:
         if tr.get('kind', 'drum') != 'note' or not isinstance(tr.get('clips'), dict): continue
-        if str(tr.get('inst', '')).startswith('fx.'): continue   # one-gesture fx tracks keep their own hits
+        if str(tr.get('inst', '')).startswith('fx.'): continue
         for sec, clip in list(tr['clips'].items()):
             c = Ctx(out, tr, sec)
             tr['clips'][sec] = resolve_clip(clip, c, out, nb.get(sec))

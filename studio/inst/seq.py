@@ -1,13 +1,3 @@
-"""studio/inst/seq.py: THE FAUST SEQUENCER (mrmustard 11-26 "all the music code, including the driving of notes and beats,
-must sit in faust so there's no sync loss"). One integer sample clock inside the rack's ONE Faust program decides every hit.
-JS only hands it the score: a step table per lane, written through the lane's two score inputs (index, value), never the timing.
-  clock (every lane reads the same, studio/rack.py writes them into each kit part):
-    q_ah/q_al  window A's bar-0 sample on the instance's own counter (hi*65536+lo: exact in float32, hi signed)
-    q_aL its 16th in samples (an int), q_ak its table bank (0 or 1024), q_an its steps; q_b* the same for window B.
-    The clock moves to B on the exact sample B begins.
-  lane: q_nu (samples, + = late), q_sw (samples the odd 16ths wait)
-  table: 2049 cells, two banks of 1024 (64 bars) and a dummy; cell 0 = rest, 0..1 velocity, +2 = dub throw
-  out: trig (1 on the hit's first sample), gate (held 64 samples), vel (the hit's velocity, held), age (samples since the hit)"""
 CLOCK = '''qcnt = (+(1) ~ _) - 1;
 qorg(h, l) = int(h) * 65536 + int(l);
 qA = qorg(nentry("q_ah", 0, -32768, 32767, 1), nentry("q_al", 0, 0, 65535, 1));
@@ -22,9 +12,6 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   p = qcnt - org - nu;
   k = select2(p >= 0, -1 - int((-1 - p) / L), int(p / L));
   ph = p - k * L;
-  // savi 11-27 (mrmustard "no hit is worked out in JS"): every hit's dice are rolled here, a hash of the step and the lane's seed,
-  // so every page hears the same take. q_hv: velocity wander, q_p/q_pw: where the lane sits and how far each hit strays,
-  // q_hm: late humanize (samples, x0..2.5 per hit, the old JS triangle roll)
   seed = int(nentry("q_seed", 0, 0, 100000, 1)); hvA = nentry("q_hv", 0, 0, 0.3, 0.0001);
   pc = nentry("q_p", 0, -1, 1, 0.0001); pw = nentry("q_pw", 0, 0, 1, 0.0001); hmS = nentry("q_hm", 0, 0, 2000, 1);
   kk = max(0, k) % 65536;
@@ -33,9 +20,6 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   due = (p >= 0) & (ph == (k % 2) * sw + jit);
   widx = select2(wi < 0, int(min(2047, wi)), 2048);
   cell = rwtable(2049, 0.0, widx, wv, int(max(0, min(2047, bank + (max(0, k) % n)))));
-  // stage 1 of the score in Faust (mrmustard 11-26): the lane's Euclid ring is worked out here from six dials per window
-  // (hits, loop, turn, keep share x1000, velocity, head velocity), not written as steps. Cell 0 lets the ring play,
-  // -1 (a rested bar, a fill's cut) holds it, a written hit plays as written. Dials, not tables: near free per sample.
   rk0 = select2(qinB, nentry("q_ra0", 0, 0, 4000, 1), nentry("q_rb0", 0, 0, 4000, 1));
   rk1 = select2(qinB, nentry("q_ra1", 0, 0, 4000, 1), nentry("q_rb1", 0, 0, 4000, 1));
   rk2 = select2(qinB, nentry("q_ra2", 0, 0, 4000, 1), nentry("q_rb2", 0, 0, 4000, 1));
@@ -58,7 +42,6 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   vel = held(trig, min(1, max(0.15, v0 * hv * vd)) * (v0 > 0));
   pan = held(trig, max(-1, min(1, pc + (dice(69621) * 2 - 1) * pw)));
 };'''
-# what a hit's velocity does in Faust (brief §5, 4D velocity coupling): a soft hit is quieter, darker and shorter; an accent plays as made
 VEL = '''qamp(v, age) = select2(v >= 0.95, (0.3 + 0.7 * v) * exp(0 - age / (ma.SR * (0.04 + 0.3 * v))), 1);
 qdark(v) = select2(v >= 0.95, 0.12 + 0.88 * pow(max(v, 0.001), 1.4), 1);'''
 import re as _re
@@ -69,12 +52,9 @@ VOICING = {**{k: _DK for k in ('d', 'tail', 'md', 'ct', 'kt', 'slt')},
            'pe': _acc('0.55 + 0.45 * QVH'), 'cms': _acc('0.6 + 0.4 * QVH'), 'bnd': _acc('0.6 + 0.4 * QVH'), 'tone': _acc('0.55 + 0.45 * QVH'),
            **{k: _CK for k in ('click', 'cg', 'kg', 's', 'ping')}, 'ix': _acc('0.6 + 0.4 * QVH')}
 def wrap(code):
-    """a kit synth as a function of its gate signal: qv(QG) is the synth with its gate slider replaced by the sequencer's gate"""
     body = code.replace('import("stdfaust.lib");', '')
     assert 'gate = hslider("gate",0,0,1,1)' in body, 'kit synth has no gate slider'
     body = body.replace('gate = hslider("gate",0,0,1,1)', 'gate = QG')
-    # savi 11-27: the hit's velocity re-voices the synth's own knobs here, in Faust (was strike() in JS): softer = shorter,
-    # darker, a touch flat, less click, a later start. An accent (>= 0.999) plays the knobs as set.
     body = body.replace('vh = hslider("vh",1,0,1,0.0001)', 'vh = QVH')
     body = body.replace('hslider("so",0,0,0.02,0.00001)', 'select2(QVH >= 0.9, min(0.008, (0.9 - QVH) / 0.9 * 0.008), 0)')
     for k, f in VOICING.items():
@@ -83,9 +63,6 @@ def wrap(code):
 def lane_code():
     return CLOCK + '\n' + LANE + '\n' + VEL
 
-# mrmustard 11-26 (stage 2): bass and melody notes on the same Faust clock. A part's first input pair carries the score
-# (table index, value); the sequencer makes every lane's (freq, gate) the voice reads. Cell 2s: the step's note
-# (midi + 256*(accent 1 + slide 2 + soft 4)), -1 = hold, 0 = rest; cell 2s+1: a chord's second note. q_ak/q_bk = bank/2.
 def mel_code(K):
     on = 'on' if K == 1 else 'on & (chord | (cnt % 2 == j))'
     return f'''qmel{K}(wi, wv) = par(j, {K}, (fq(j), gt(j))) with {{

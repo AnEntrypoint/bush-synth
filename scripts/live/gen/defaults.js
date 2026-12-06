@@ -1,4 +1,3 @@
-// every generator layer's default knobs, apart from the generators so the clock loads only these
 export const RHYTHM = {
   kit: "song12",
   kit_ids: {
@@ -23,7 +22,7 @@ export const RHYTHM = {
     tech: { decay: 0.11, pitch_env: 8, pitch_time: 0.01, tone: 0.58, click: 0.85, knock: 1, env_shape: 2.6, body_sat: 0.7, click_hz: 4500, click_ms: 1 },
   },
   kick_contour_mix: 0.6,
-  snare_vary: { tune: [200, 260], decay: [0.065, 0.095], snappy: [0.8, 1.0], tone: [0.45, 0.8] },   // mrmustard 11-28 "tight and dry instead of rolling off"
+  snare_vary: { tune: [200, 260], decay: [0.065, 0.095], snappy: [0.8, 1.0], tone: [0.45, 0.8] },
 
   materials: {
     wood: { f: 650, q: 9, g: 0.8, air: 0.25, af: 2500 }, bamboo: { f: 1100, q: 16, g: 1, air: 0.3, af: 3500 },
@@ -90,7 +89,7 @@ export const BASS = {
     answer: { steps: [6, 7, 14], acc: [14], hold: 3, slide: [7], var: [10, 7], turn: [0, 3, 7] },
   },
   lines: { pedal: [0, 0, 7, 0], climb: [0, 5, 7, 10], fall: [10, 7, 5, 0], pump: [0, 7, 0, 10], hook: [0, 0, 10, 7], sway: [0, 7, 5, 7], ascetic: [0, 0, 0, 5], lean: [7, 0, 0, 5], low: [0, 0, 0, 0] },
-  cutoff_param: "cutoff", cutoff_low: 480, cutoff_high: 1100, body_d: 0.22, body_s: 0.5, patch_extra: { drive: 0, post_drive: 0 },   // mrmustard 11-29 "distorted basses are extremely uncommon in this genre": clean, harmonics from the open filter and waveforms
+  cutoff_param: "cutoff", cutoff_low: 480, cutoff_high: 1100, body_d: 0.22, body_s: 0.5, patch_extra: { drive: 0, post_drive: 0 },
   octave_shift: 0, min_energy: 0, energy_pivot: 0.5, variety_pivot: 0.5,
   follow_drum: "kick", kick_steps: [], on_kick: 0, gap_after_kick: 1,
   since_kick_weight: [0, 0.2, 1, 0.6], placement_jitter: 0.8,
@@ -119,7 +118,7 @@ export const BASS = {
   harm: {
     on: 1, beatbox: { sections: ["lock", "groove", "peak"], cells: [["B", "C", "B", "A"], ["B", "B", "C", "A"], ["B", "A", "C", "A"], ["C", "B", "A", "B"], ["B", "C", "A", "C", "B", "A"], ["B", "B", "A", "C", "B", "C"]], keep_one: 1, envmod_max: 1, reso_max: 0.25 }, phrase_bars: 4, call_bars: [0, 1], answer_bars: [2, 3], sections: ["intro", "lock", "groove", "build", "peak", "outro"], pan: 0.45,
     pools: { "bush-prog": [["slap", "funk-gtr"], ["rubber", "talk"], ["slap", "vowel"], ["reese", "grunt"], ["rubber", "rubber"], ["talk", "slap"], ["vowel", "funk-gtr"]], zenonesque: [["fm-pluck", "grunt"], ["reese", "grunt"], ["rubber", "talk"], ["vowel", "fm-pluck"], ["talk", "reese"]], "swamp-dub": [["vowel", "fm-pluck"], ["reese", "talk"], ["grunt", "vowel"], ["rubber", "talk"]], halftime: [["vowel", "grunt"], ["reese", "talk"], ["rubber", "vowel"], ["rubber", "grunt"]], goa: [["saw-roll", "fm-pluck"], ["rubber", "saw-roll"], ["reese", "talk"], ["saw-roll", "grunt"]], "tech-funk": [["slap", "funk-gtr"], ["funk-gtr", "vowel"], ["slap", "fm-pluck"], ["rubber", "funk-gtr"]], psybreaks: [["vowel", "fm-pluck"], ["rubber", "talk"], ["fm-pluck", "grunt"]], "glitch-hop": [["talk", "funk-gtr"], ["fm-pluck", "slap"], ["vowel", "talk"]] },
-    call: { id: "midbass", voice: "midbass_song12" }, answer: { id: "midbass_ans", voice: "midbass_song13" },
+    call: { id: "midbass", voice: "bass_song13" }, answer: { id: "midbass_ans", voice: "midbass_song13" },
     base: { filter_mode: 1, hpf: 150, post_lpf: 1500, keytrack: 0.3, drive: 0, post_drive: 0, delay_wet: 0, reverb_wet: 0, chorus: 0.12, width: 0.8, lfo2_shape: 4, lfo2_rate: 0, lfo2_depth: 1, lfo2_pitch: 0, lfo2_cutoff: 0, lfo2_amp: 0, lfo2_pw: 0, lfo2_vowel: 0, s: 0, level: 1 },
     kinds: {
       grunt: { octave: 12, gain: 0.71, patch: { osc1_wave: 1, osc2_wave: 3, osc2_mix: 0.35, uni1: 1, cutoff: 520, reso: 0.3, envmod: 1.1, a: 0.002, d: 0.14, fd: 0.1, tape: 0.35, formant: 0, vowel: 1.0, vowel_env: 0 } },
@@ -211,7 +210,6 @@ export const MELODY = {
         level: 1,
       },
     },
-    // one slewed sample-and-hold (lfo1 "smooth", a 16th) stepping pitch, cutoff and pan together, each drop a quick upward blip; was an FM feedback blip in a 0.35 echo
     bubble: {
       voice: "bubble_song12", fallback: "bubble_song12", kick_clear: 1, gain: 0.29, lead: 0, odds: 0.75, energy_low: 0.2, energy_high: 1, octave: 3,
       cycle_steps: 12, hits: 4, euclid: 0.5, step_weight: [0, 1, 0.45, 0.85], window: [0, 12],

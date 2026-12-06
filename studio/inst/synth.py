@@ -1,11 +1,3 @@
-"""studio/inst/synth.py: ONE synth voice for every genre (render.py contract). INSTRUMENTS = {'synth': fn}.
-song.yml:  inst: synth.synth   params: { preset: acid303, cutoff: 500, ... }   (explicit params override the preset)
-Cheat sheet: studio/inst/synth.md.  Params may also nest: lfo1: {rate: '1/8', cutoff: 2}, amp: [a,d,s,r], fenv: [a,d,s,r].
-How it works: numpy lays out per-voice control lanes (pitch in Hz with glide/slide, gate = vel + 2*accent), sample-exact;
-one Faust program generated from the params runs K voice lanes (oscillators, envelopes, filter, LFOs) and the post chain
-(formant, chorus, crush, drive, tone, delay, reverb, width). Any param in CURVABLE swept in song.yml (sweeps:) arrives as a
-per-sample input channel; the rest are compiled in as constants. Output is normalised to peak `normalize` (0.5) * gain.
-"""
 import re
 import numpy as np
 import dawdreamer as dd
@@ -30,9 +22,8 @@ DEFAULTS = dict(
     width=1.0, gain=1.0, normalize=0.5,
     character=0.5, phaser=0.0, phaser_rate=0.25, phaser_fb=0.6, vowel_env=0.0, lfo1_vowel=0.0, lfo2_vowel=0.0,
     tape=0.0, pluck_damp=0.5, pluck_bright=0.6,
-    split=0.0,   # mrmustard 11-26 brief §5: 115 Hz split: mono dry sub below, saturated mids above; 0 = off
+    split=0.0,
 )
-# every continuous param a song.yml sweep may drive per sample
 CURVABLE = ['cutoff', 'reso', 'envmod', 'drive', 'keytrack', 'osc2_mix', 'sub', 'noise', 'pw', 'detune',
             'osc1_index', 'osc2_index', 'transpose', 'fine', 'accent', 'vel_to',
             'lfo1_depth', 'lfo2_depth', 'lfo1_rate', 'lfo2_rate',
@@ -155,7 +146,6 @@ PRESETS = {
                        reso=0.4, envmod=5.5, fa=6.0, fd=1.0, fs=1.0, fr=1.0, pitch_env=-12, pitch_time=6.0,
                        a=2.5, d=1.0, s=1.0, r=1.0, lfo1_shape='sine', lfo1_rate=8.0, lfo1_amp=0.3,
                        delay_wet=0.3, delay_time='1/8', reverb_wet=0.5, reverb_size=0.8, width=1.3, vel_to=0.0),
-    # --- psychedelic / progressive / funky house & techno (Grouch, Dirty Hippie, Nervasystem, Electrypnose, Daft Punk)
     'psy_rolling_bass': dict(osc1='fm', osc1_ratio=2.0, osc1_index=1.6, fm_env=1.0, fm_decay=0.06, osc2='sine', osc2_mix=0.0,
                              sub=0.3, filter='lp24', cutoff=110, reso=0.12, envmod=3.1, keytrack=0.3, fa=0.002, fd=0.085, fs=0.0, fr=0.03,
                              a=0.001, d=0.12, s=0.0, r=0.03, drive=0.0, character=0.0, vel_to=0.6, hpf=30, post_drive=0.0, voices=2),
@@ -209,9 +199,8 @@ PRESETS = {
                              tape=0.85, hiss=0.35, post_lpf=5200, crush=0.1, post_drive=0.3, chorus=0.25,
                              reverb_wet=0.22, character=0.75, vel_to=0.6),
 }
-FORMANTS = [(800, 1150, 2900), (400, 1600, 2700), (350, 1700, 2700), (450, 800, 2830), (325, 700, 2530)]  # a e i o u
+FORMANTS = [(800, 1150, 2900), (400, 1600, 2700), (350, 1700, 2700), (450, 800, 2830), (325, 700, 2530)]
 
-# ---------------------------------------------------------------- params
 def _flatten(raw):
     out = {}
     for k, v in (raw or {}).items():
@@ -230,46 +219,40 @@ MACROS = ('tone', 'motion', 'grit', 'space', 'weight')
 CTRL = ('sr', 'bpm', 'bar', 'step', 'seed', 'curves', 'preset', 'morph', 'explore') + MACROS
 
 def resolve(p):
-    """defaults < preset|morph < explore < macros < explicit. Scalars only (mean of any curve). -> (merged, explicit keys)."""
     m, ex, _, _ = build(p, {}, 0)
     return m, ex
 
 def _legacy(p):
     p = dict(p)
-    if isinstance(p.get('tone'), (int, float)) and float(p['tone']) > 1.5: p['post_lpf'] = p.pop('tone')   # old Hz meaning
+    if isinstance(p.get('tone'), (int, float)) and float(p['tone']) > 1.5: p['post_lpf'] = p.pop('tone')
     return p
 
 def build(p, ucurves, n, side=None):
-    """The whole param pipeline. ucurves: song.yml sweeps {param: array}. Returns (m scalars, explicit, curves{param: array}, dual)
-    dual = a morph whose discrete params differ and whose amount crosses 0.5 (synth renders both sides and crossfades)."""
     p = _legacy(p)
     ex = _flatten({k: v for k, v in p.items() if k not in CTRL})
     explicit = set(ex) | {ALIASES.get(k, [k])[0] for k in ucurves}
     ctl = {k: p[k] for k in MACROS + ('morph', 'explore', 'preset') if k in p}
     for k, a in ucurves.items():
         if k in MACROS or k == 'morph': ctl[k] = a
-    # base: preset or morph
     dual = False
     if 'morph' in ctl and 'morph' in p and isinstance(p['morph'], (list, tuple)):
         A, B, t0 = (list(p['morph']) + [0.5])[:3]
         t = ctl['morph'] if not isinstance(ctl['morph'], (list, tuple)) else float(t0)
-        if isinstance(t, np.ndarray): t = np.clip(np.where(t == 0, float(t0), t), 0, 1)   # unswept sections hold the yml amount
+        if isinstance(t, np.ndarray): t = np.clip(np.where(t == 0, float(t0), t), 0, 1)
         base, dual = _morph(_preset(A), _preset(B), t, side)
         pname = A if float(np.mean(t)) < 0.5 else B
     else:
         pname = p.get('preset', '')
         base = _preset(pname)
-    # explore
     e = p.get('explore')
     if isinstance(e, dict) and float(e.get('amount', 0.5)) > 0:
         rng = np.random.default_rng(int(e.get('seed', 1)) * 7919 + 17)
-        amt = float(np.sqrt(min(1.0, float(e.get('amount', 0.5)))))   # perceptual: .25 -> .5 of the reach (linear made .2-.4 inaudible); >1 clamps
+        amt = float(np.sqrt(min(1.0, float(e.get('amount', 0.5)))))
         for k, (kind, sc) in sorted(EXPLORE.items()):
             u = float(rng.uniform(-1, 1)) * amt
             v = base.get(k)
             if k in explicit or isinstance(v, (str, bool)) or v is None: continue
             base[k] = _clip(k, _op(kind, v, sc, u), pname)
-    # macros
     span = MACRO_SPAN.get(pname, {})
     for mac in MACROS:
         if mac not in ctl: continue
@@ -305,7 +288,6 @@ LOGI = {'cutoff', 'post_lpf', 'hpf', 'delay_lpf', 'a', 'd', 'r', 'fa', 'fd', 'fr
 DISCRETE_NUM = {'unison', 'unison2', 'voices', 'osc1_ratio', 'osc2_ratio', 'osc2_semi', 'transpose'}
 
 def _morph(A, B, t, side):
-    """interpolate every continuous param A->B by t (scalar or per-sample); discrete switch at 0.5."""
     tm = float(np.mean(t)); dual = False; out = {}
     for k in set(A) | set(B):
         a, b = A.get(k, DEFAULTS.get(k)), B.get(k, DEFAULTS.get(k))
@@ -336,7 +318,6 @@ def _clip(k, v, pname):
     lo, hi = PRESET_RANGES.get(pname, {}).get(k, RANGES.get(k, (-1e9, 1e9)))
     return np.clip(v, lo, hi) if isinstance(v, np.ndarray) else float(min(hi, max(lo, v)))
 
-# safe ranges every macro / explore result is clamped into (per param; PRESET_RANGES narrows per preset)
 RANGES = dict(cutoff=(45, 15000), reso=(0, 0.93), envmod=(-6, 7), keytrack=(0, 1), drive=(0, 1), post_drive=(0, 1),
               fd=(0.012, 4), d=(0.02, 8), detune=(0, 55), spread=(0, 1), osc2_cents=(-30, 30), osc2_mix=(0, 0.85),
               sub=(0, 0.9), pw=(0.1, 0.9), noise=(0, 0.25), osc1_index=(0, 9), osc2_index=(0, 9), fm_decay=(0.02, 4), fm_fb=(0, 1.5),
@@ -353,7 +334,6 @@ PRESET_RANGES = {
     'funk_bass': dict(cutoff=(140, 900), reverb_wet=(0, 0.12)), 'fm_bass': dict(reverb_wet=(0, 0.08)),
     'reese': dict(cutoff=(220, 1800)), 'organ': dict(drive=(0, 0.6)),
 }
-# what each macro moves: (param, kind, amount at the knob's end). kind: oct (x 2^amt), add, mul (x 1+amt), up/down (one side only)
 MACRO_MAP = {
     'tone':   [('cutoff', 'oct', 1.4), ('envmod', 'mul', 0.3), ('post_lpf', 'oct', 1.0), ('osc1_index', 'mul', 0.45),
                ('osc2_index', 'mul', 0.45), ('pluck_bright', 'add', 0.25), ('delay_lpf', 'oct', 0.8), ('hpf', 'oct', 0.4),
@@ -368,7 +348,6 @@ MACRO_MAP = {
     'weight': [('sub', 'add', 0.35), ('detune', 'mul', 0.55), ('unison', 'add', 2), ('spread', 'add', 0.2),
                ('hpf', 'oct', -1.3), ('low_shelf', 'add', 3.5), ('osc2_mix', 'add', 0.08)],
 }
-# per preset: how far each macro reaches (1 = full map above). Basses stay dry, 808 keeps its tone, pads open wide.
 _B = dict(space=0.3)
 MACRO_SPAN = {
     'acid303': dict(space=0.6, weight=0.6), 'reese': dict(space=0.4), 'fm_bass': dict(_B, tone=0.7), 'sub808': dict(tone=0.3, space=0.15, weight=0.5, motion=0.4),
@@ -376,7 +355,6 @@ MACRO_SPAN = {
     'squelch_acid_psy': dict(space=0.7), 'organ': dict(tone=0.6), 'organic_pluck': dict(grit=0.6), 'chiptune_square': dict(weight=0.5),
     'deep_pad': dict(tone=0.8), 'dark_pad': dict(tone=0.8), 'drone': dict(tone=0.8),
 }
-# explore: per param (kind, reach at amount 1); clamped into RANGES / PRESET_RANGES
 EXPLORE = dict(cutoff=('oct', 0.75), reso=('add', 0.14), envmod=('mul', 0.35), fd=('oct', 0.55), d=('oct', 0.4),
                drive=('add', 0.2), post_drive=('add', 0.15), detune=('mul', 0.4), spread=('add', 0.15),
                osc2_cents=('add', 6), osc2_mix=('add', 0.15), sub=('mul', 0.4), pw=('add', 0.12), keytrack=('add', 0.15),
@@ -386,7 +364,6 @@ EXPLORE = dict(cutoff=('oct', 0.75), reso=('add', 0.14), envmod=('mul', 0.35), f
                pluck_bright=('add', 0.2), tape=('mul', 0.4))
 
 def beats_to_s(v, bpm):
-    """'1/4' quarter, '1/8d' dotted, '1/8t' triplet, '3/16', '2bars', '1bar', '1/2.' ; a number = seconds-free Hz/sec caller's choice."""
     s = str(v).strip().lower()
     m = re.fullmatch(r'(\d+(?:\.\d+)?)\s*bars?', s)
     if m: return float(m.group(1)) * 4 * 60.0 / bpm
@@ -404,7 +381,6 @@ def _f(x):
     if 'e' in s: s = '%.12f' % x
     return s if '.' in s else s + '.0'
 
-# ---------------------------------------------------------------- Faust generation
 LIB = '''
 import("stdfaust.lib");
 vglide(x) = abs(x) : si.smooth(select2(x < 0, 0.0, exp(-1.0/(0.02*ma.SR))));
@@ -448,8 +424,7 @@ class _P:
     def __call__(self, k): return f'c_{k}' if k in self.curved else _f(self.m[k])
 
 def _osc_code(kind, fexpr, m, P, rng, which, uni):
-    """returns (list of (expr, gainL, gainR))"""
-    if kind in ('off', 'none', None): return []   # an oscillator switched off adds no voice
+    if kind in ('off', 'none', None): return []
     U = max(1, int(uni)) if kind in ('saw', 'square', 'pulse', 'tri', 'supersaw', 'sine') else 1
     voices = []
     for u in range(U):
@@ -535,7 +510,7 @@ def faust_code(m, curved, K, bpm, seed):
     DM = {'tanh1': 'aa.tanh1', 'hardclip': 'aa.hardclip', 'softclip': 'aa.softclipQuadratic1', 'asinh': '0.5*aa.asinh1'}.get(str(m.get('drive_mode', 'tanh')).lower())
     if DM: drv = f'\\(x).(sat_aa(x, {P("drive")} + 0.25*{P("character")})) with {{ sat_aa(x, k) = {DM}(x*(1+k*4.0))/(1+k*1.6) + 0.04*k*x*x; }}'
     sdseed = int(rng.integers(1, 1 << 20))
-    RCH = '*chop' if float(m.get('ratch', 0) or 0) > 0.5 else ''   # savi 11-27 (mrmustard): the string bounce: retriggers speeding 4 -> 70 Hz until they fuse into a tone, in faust
+    RCH = '*chop' if float(m.get('ratch', 0) or 0) > 0.5 else ''
     voice = f'''
 voice(k, fq, graw) = (oL*amp, oR*amp) with {{
   gate = graw > 0;
@@ -566,7 +541,6 @@ voice(k, fq, graw) = (oL*amp, oR*amp) with {{
   oL = sL : {drv} : {fil} : {fmt};
   oR = {"sR : " + drv + " : " + fil + " : " + fmt if stereo else "oL"};
 }};'''
-    # post chain on the stereo sum
     post = []
     if on('chorus'):
         post.append(f'''st_chorus(l, r) = l*(1-0.25*C) + C*0.75*de.fdelay(4096, ma.SR*(0.011+0.0035*sin(2*ma.PI*ph(0.53,0.0))), l),
@@ -592,7 +566,7 @@ st_tape(l, r) = tw(l, 0.0), tw(r, 0.07);''')
         post.append(f'st_shelf = fi.low_shelf({P("low_shelf")}, 140.0), fi.low_shelf({P("low_shelf")}, 140.0);')
     if 'hpf' in curved or float(m['hpf']) > 20:
         post.append(f'st_hpf = fi.highpass(2, {P("hpf")}), fi.highpass(2, {P("hpf")});')
-    if on('split'):   # mrmustard 11-25 zenon brief: below 130 Hz strictly mono and dry, above saturated
+    if on('split'):
         post.append(f'''spl_m(x) = x : fi.highpass(4, 115.0) : *(1.0 + 3.0*{P("split")}) : ma.tanh : *(1.0/(1.0 + 1.2*{P("split")}));
 st_split(l, r) = sl + spl_m(l), sl + spl_m(r) with {{ sl = (l + r)*0.5 : fi.lowpass(4, 115.0); }};''')
     if on('hiss'):
@@ -635,7 +609,6 @@ with {{
 }};
 '''
 
-# ---------------------------------------------------------------- note lanes
 def _hz(m): return 440.0 * 2.0 ** ((np.asarray(m, np.float64) - 69) / 12.0)
 
 def _lanes_mono(evs, n, m, sr, step):
@@ -672,7 +645,7 @@ def _lanes_mono(evs, n, m, sr, step):
 
 def _lanes_poly(evs, n, m, sr):
     cap = max(1, int(m['voices'])); rel = int(max(0.003, float(m['r'])) * sr * 1.05)
-    lanes = []  # [free_at, last_gate_end, notes[]]
+    lanes = []
     for e in sorted((e for e in evs if e['note'] is not None and e['t'] < n), key=lambda e: (e['t'], e['note'])):
         free = [l for l in lanes if l[0] <= e['t']]
         if free: l = min(free, key=lambda l: l[0])
@@ -693,7 +666,6 @@ def _lanes_poly(evs, n, m, sr):
         out.append((fq, gate))
     return out
 
-# ---------------------------------------------------------------- render
 _CACHE = {}
 
 def _run(code, ins, n, sr):
@@ -756,7 +728,7 @@ def _synth_side(events, n, p, raw, sr, bpm, step, side):
         k2 = ALIASES.get(k, [k])[0] if k in ALIASES else k
         if k2 not in CURVABLE: continue
         a = a.copy()
-        if k not in p and k2 not in p: a[a == 0] = float(m[k2])   # unswept sections: the resolved value
+        if k not in p and k2 not in p: a[a == 0] = float(m[k2])
         curves[k2] = a
     gain_curve = curves.pop('gain', None)
     code = faust_code(m, set(curves), len(lanes), bpm, int(p.get('seed', 1)))

@@ -1,6 +1,3 @@
-// studio/fastmath/build.mjs: the rack's math in wasm. Faust's wasm calls sin/cos/tan/tanh/exp/log/log10/pow as JS imports
-// (148 calls a sample on the rack); these are the same functions as a wasm module the rack links instead, so every call
-// stays inside wasm. f64 Horner/range-reduction, rounded to f32 like the JS path; out-of-range inputs fall back to Math.
 const enc = { u(n) { const o = []; do { let b = n & 127; n >>>= 7; if (n) b |= 128; o.push(b); } while (n); return o; },
   s(n) { n = BigInt(n); const o = []; for (;;) { let b = Number(n & 127n); n >>= 7n; if ((n === 0n && !(b & 64)) || (n === -1n && (b & 64))) { o.push(b); return o; } o.push(b | 128); } } };
 const str = (s) => [...enc.u(s.length), ...Buffer.from(s)];
@@ -20,12 +17,10 @@ const IMP = Object.fromEntries(imports.map(([n], i) => [n, i]));
 const funcs = []; const FN = {};
 const def = (name, type, locs, body, exp) => { FN[name] = imports.length + funcs.length; funcs.push({ name, type, locs, body, exp }); };
 const LN2HI = 6.93147180369123816490e-01, LN2LO = 1.90821492927058770002e-10;
-// exp64(x): locals 0 x, 1 n, 2 f
 def("exp64", 2, [[0x7c, 2]], [...g(0), ...k(-700), op.max, ...k(709), op.min, ...te(0), ...k(Math.LOG2E), op.mul, op.nearest, ...st(1),
   ...g(0), ...g(1), ...k(LN2HI), op.mul, op.sub, ...g(1), ...k(LN2LO), op.mul, op.sub, ...st(2),
   ...horner(2, Array.from({ length: 8 }, (_, i) => 1 / fact(i))),
   ...g(1), 0xb0, ...I64(1023), 0x7c, ...I64(52), 0x86, 0xbf, op.mul]);
-// log64(x): locals 0 x, 1 bits(i64), 2 e, 3 m, 4 s, 5 z
 const logc = Array.from({ length: 5 }, (_, i) => 2 / (2 * i + 1));
 def("log64", 2, [[0x7e, 1], [0x7c, 4]], [...g(0), ...k(0), op.gt, ...g(0), ...k(1e300), op.lt, 0x71, 0x45, ...IF(0x40), ...g(0), ...call(IMP.log), ...RET, ...END,
   ...g(0), 0xbd, ...st(1),
@@ -34,7 +29,6 @@ def("log64", 2, [[0x7e, 1], [0x7c, 4]], [...g(0), ...k(0), op.gt, ...g(0), ...k(
   ...g(3), ...k(Math.SQRT2), op.gt, ...IF(0x40), ...g(3), ...k(0.5), op.mul, ...st(3), ...g(2), ...k(1), op.add, ...st(2), ...END,
   ...g(3), ...k(1), op.sub, ...g(3), ...k(1), op.add, op.div, ...te(4), ...g(4), op.mul, ...st(5),
   ...g(2), ...k(LN2HI), op.mul, ...g(4), ...horner(5, logc), op.mul, ...g(2), ...k(LN2LO), op.mul, op.add, op.add]);
-// trig core: locals 0 x, 1 kq, 2 r, 3 z, 4 S, 5 C, 6 q(i64)
 const P1 = 1.57079632673412561417e+00, P2 = 6.07710050650619224932e-11, P3 = 2.02226624879595063154e-21;
 const Sc = Array.from({ length: 5 }, (_, i) => (i % 2 ? -1 : 1) / fact(2 * i + 1)), Cc = Array.from({ length: 6 }, (_, i) => (i % 2 ? -1 : 1) / fact(2 * i));
 const red = (fb) => [...g(0), op.abs, ...k(1e5), op.lt, 0x45, ...IF(0x40), ...g(0), ...fb, ...RET, ...END,
@@ -47,14 +41,12 @@ const S = g(4), C = g(5), nS = [...g(4), op.neg], nC = [...g(5), op.neg];
 def("sin64", 2, L, [...red(call(IMP.sin)), ...quad(S, C, nS, nC)]);
 def("cos64", 2, L, [...red(call(IMP.cos)), ...quad(C, nS, nC, S)]);
 def("tan64", 2, L, [...red(call(IMP.tan)), ...quad([...S, ...C, op.div], [...nC, ...S, op.div], [...S, ...C, op.div], [...nC, ...S, op.div])]);
-// tanh64: locals 0 x, 1 a, 2 e
 def("tanh64", 2, [[0x7c, 2]], [...g(0), op.abs, ...te(1), ...k(1e-8), op.lt, ...IF(0x40), ...g(0), ...RET, ...END,
   ...g(1), ...k(20), op.gt, ...IF(0x40), ...k(1), ...g(0), op.copysign, ...RET, ...END,
   ...g(1), ...k(2), op.mul, ...call(FN.exp64), ...te(2), ...k(1), op.sub, ...g(2), ...k(1), op.add, op.div, ...g(0), op.copysign]);
 const w1 = (name, f) => def("_" + name + "f", 0, [], [...g(0), 0xbb, ...f, 0xb6], true);
 w1("sin", call(FN.sin64)); w1("cos", call(FN.cos64)); w1("tan", call(FN.tan64)); w1("tanh", call(FN.tanh64));
 w1("exp", call(FN.exp64)); w1("log", call(FN.log64)); w1("log10", [...call(FN.log64), ...k(Math.LOG10E), op.mul]);
-// powf(a, b): a > 0 finite -> exp(b*log a); else Math.pow
 const F32K = (v) => [0x43, ...Buffer.from(new Float32Array([v]).buffer)];
 def("_powf", 1, [], [...g(0), ...F32K(0), 0x5e, ...g(0), ...F32K(1e30), 0x5d, 0x71,
   ...IF(F64), ...g(1), 0xbb, ...g(0), 0xbb, ...call(FN.log64), op.mul, ...call(FN.exp64), ...ELSE, ...g(0), 0xbb, ...g(1), 0xbb, ...call(IMP.pow), ...END, 0xb6], true);
@@ -78,8 +70,6 @@ if (import.meta.url === "file://" + process.argv[1]) {
   test("_tanhf", Math.tanh, R(-0.01, 0.01)); test("_powf", Math.pow, R(-3, 3), 2);
   console.log("edge", E._expf(1000), E._expf(-1000), E._logf(0), E._logf(-1), E._powf(0, 2), E._powf(-2, 3), E._tanhf(50), E._sinf(1e7), E._tanf(Math.PI / 2));
 }
-// PROBE: imports env._sinf, exports run(n) = n calls summed. The rack times Math.sin against FASTMATH's _sinf through it
-// once at start and links the faster one: V8 (Chrome) gains ~22% on the whole rack, JavaScriptCore (Safari) is faster on Math.
 const pb = [0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
   ...sec(1, vec([[0x60, 1, F32, 1, F32], [0x60, 1, 0x7f, 1, F32]])),
   ...sec(2, vec([[...str("env"), ...str("_sinf"), 0, 0]])),

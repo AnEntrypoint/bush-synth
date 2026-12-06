@@ -1,9 +1,3 @@
-# Daft Punk (Paris; Homework 1997, Discovery 2001, Human After All 2005): French filter house.
-# Measured = numpy/scipy on 30 s public Deezer previews (7 tracks, audio deleted after; loudness = custom BS.1770-style K-weighted
-# gating, no pyloudnorm). Sourced = Deezer/Tunebat/Audiokeychain metadata, interviews and gear articles linked in daft-punk.md.
-# Inferred = reasoned from previews + well-known arrangements (full tracks were not measured).
-# Band shares: 20-60/60-150/150-500/500-2k/2k-6k/6k-16k Hz, power share. Preview chunks classed by low-band share
-# (<.3 = break, >=.85 of track max = peak, else groove). Profile medians over all 7 measured previews.
 artist: Daft Punk
 tracks:
   - title: Around the World

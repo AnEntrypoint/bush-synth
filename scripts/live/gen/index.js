@@ -252,7 +252,7 @@ export function section(sec) {
   const PBASE = g.melody?.parts?.zapfx?.patch;
   if (PF.on && PBASE && PF.sections?.[sec.name]) { out.parts = (out.parts ?? []).filter((p) => p.id !== "zapfx");
     const rr = rng(g.seed, "psyfx", sec.cycle ?? 0, sec.name);
-    if (sec.name === "break" && rr() < (g.character?.arrange?.riser ?? 0) * (PF.shepard ?? 0.2 + 0.55 * c01(((sec.energy ?? 0.4) - 0.2) / 0.35))) { // Shepard riser: three sines an octave apart climb in Faust, the top one fading as a new one enters at the bottom; held the whole break
+    if (sec.name === "break" && rr() < (g.character?.arrange?.riser ?? 0) * (PF.shepard ?? 0.2 + 0.55 * c01(((sec.energy ?? 0.4) - 0.2) / 0.35))) {
       const n = g.steps || 16, bars = sec.bars || 16, rootMidi = Math.round(69 + 12 * Math.log2((g.root_hz || 49) / 440)) % 12, t = Array(bars * n).fill("-");
       const e = c01(sec.energy ?? 0.5), run = Math.min(1, ((sec.at ?? 0) + bars) / 128), rc = rng(g.seed, "climax", sec.cycle ?? 0, sec.at ?? 0);
       const from = Math.min(bars - 4, 2 * Math.round((bars * run * (0.25 + 0.35 * rc())) / 2)) | 0, len = bars - Math.max(0, from), oct = e > 0.7 && rc() < 0.5 ? 5 : e < 0.35 && rc() < 0.5 ? 3 : 4;
@@ -333,10 +333,8 @@ export function section(sec) {
   const er = rng(hash(`${g.seed ?? 0}|screech-echo|${sec.cycle ?? 0}`)), eDry = er() < ECHO.dry, eStep = ECHO.steps[Math.floor(er() * ECHO.steps.length)], eWet = ECHO.wet[0] + er() * (ECHO.wet[1] - ECHO.wet[0]), eFb = ECHO.fb[0] + er() * (ECHO.fb[1] - ECHO.fb[0]);
   for (const p of out.parts ?? []) if (p.id === "screech") { if (p.patch) { p.patch.delay_wet = eDry ? 0 : Math.round(eWet * 100) / 100; p.patch.delay_fb = Math.round(eFb * 100) / 100; if (p.patch.delay_time && !eDry) p.patch.delay_time = Math.min(1.5, Math.round(p.patch.delay_time * eStep / ECHO.from * 1000) / 1000); }
     const dw = p.sweeps?.delay_wet; if (Array.isArray(dw)) p.sweeps.delay_wet = dw.map((x) => (typeof x === "number" ? (eDry ? 0 : Math.min(x, 0.2)) : x && typeof x === "object" ? { ...x, to: eDry ? 0 : Math.min(x.to ?? 0, 0.2) } : x)); }
-  // a ghost drag before 2 or 4, a 16th fill on every 4th bar's last beat, a crescendo roll on every 8th, and the break ends on a two-bar snare roll into the drop
-  // a fill only on a 32-bar phrase's last bar, a roll only on a 64-bar one, no drags or ghosts (~97% straight)
   const SW = g.snarework ?? { on: 1, straight: 1, drag: 0, fill_every: 32, roll_every: 64, break_roll: 2 };
-  { const AR0 = g.arc ?? [], nx0 = AR0.length ? AR0[((sec.idx ?? 0) + 1) % AR0.length] : null;   // mrmustard 11-28 "95% of the tracks must center around their snare build": a break into the peak always carries the snare build, even when its kit dealt no snare lane
+  { const AR0 = g.arc ?? [], nx0 = AR0.length ? AR0[((sec.idx ?? 0) + 1) % AR0.length] : null;
     if (SW.on && out.tracks && ["break", "lock"].includes(sec.name) && (nx0?.name ?? nx0) === (AR0.some((x) => (x?.name ?? x) === "peak") ? "peak" : "groove") && sec.bars && !(out.tracks.snare ?? []).length) out.tracks.snare = Array.from({ length: sec.bars }, () => Array(g.steps || 16).fill(".").join(" ")); }
   if (SW.on && out.tracks?.snare?.length && sec.bars) {
     const rs = rng(g.seed, "snarework", sec.cycle ?? 0, sec.name), rows = out.tracks.snare.map((r) => r.trim().split(/\s+/)), nb = rows.length, hit = (t) => /[Xx]/.test(t ?? "");
@@ -410,9 +408,6 @@ export function section(sec) {
       if (id) out.tracks[id] = out.tracks[id].map((b, i) => { if (b == null) return b; const t = Array(n).fill(out.tracks[id].ring ? "_" : "."); for (const s of CT.groove_steps ?? []) if (s < n) t[s] = CT.hit ?? "o"; if (i % (CT.tail_every ?? 4) === (CT.tail_every ?? 4) - 1) for (const s of CT.groove_tail ?? []) if (s < n) t[s] = CT.hit ?? "o"; return t.join(" "); }); } }
   out.contour = contour(g, sec, out, DROP);
   if (!out.contour?.pre) preClimax(g, sec, out, out.bass, out.parts ?? []);
-  // mrmustard 11-28 "groove is really naive": 64 identical bars. AB-AC phrase memory on the drums in groove and peak:
-  // bar 2 of each 4 answers on the hat, bar 4 turns over with a hat pickup and a ghost snare, every 8th an open hat lift;
-  // which steps move is dealt per track seed, so tracks differ
   const MO = g.phrase_motion ?? { on: 1, sections: ["groove", "peak"], every: 4 };
   if (MO.on && out.tracks && (MO.sections ?? []).includes(sec.name)) { const n = g.steps || 16, rm = rng(g.seed, "motion", sec.cycle ?? 0), pick = (a) => a[Math.floor(rm() * a.length)];
     const HB = g.track_info?.habit, own = (v, a) => (HB && rm() < 0.75 ? v : pick(a)), bH = own(HB?.hat_answer, [7, 9, 11, 13]), cH = own(HB?.hat_pick, [13, 15]), cS = own(HB?.ghost, [14, 15, 11]), oS = own(HB?.lift, [10, 6, 14]), set = (id, b, st, v) => { const rows = out.tracks[id]; if (!rows || rows[b] == null) return; const t = rows[b].split(" "); if (st < t.length && t[st] === ".") { t[st] = v; rows[b] = t.join(" "); } };
@@ -430,8 +425,6 @@ export function section(sec) {
       for (let i = 0; i < n; i++) { if (/[xX]/.test(t[i]) && onB(i) && rh() < 0.6) t[i] = "o";
         else if (t[i] === "." && !onB(i) && !/[xXo]/.test(k[i] ?? "") && onB((i + n - 1) % n) && rh() < 0.25 + en * 0.4) t[i] = i % 2 ? "g" : "o"; }
       return t.join(" "); }); }
-  // mrmustard 11-28 "we got no snare, that should be rarer than 5% of the time": a lock, groove or peak that came out of
-  // every pass above with no snare hit gets the straight backbeat (2 and 4) back on every bar
   const SG = g.snare_floor ?? { on: 1, sections: ["lock", "groove", "peak"], steps: [4, 12], hit: "x" };
   if (SG.on && out.tracks && (SG.sections ?? []).includes(sec.name)) { const n = g.steps || 16, rows = out.tracks.snare, bars = sec.bars || (out.tracks.kick?.length ?? 0);
     if (bars && !(rows ?? []).some((b) => b && /[xXoDdg]/.test(b))) out.tracks.snare = Array.from({ length: bars }, () => { const t = Array(n).fill("."); for (const st of SG.steps ?? []) if (st < n) t[st] = SG.hit ?? "x"; return t.join(" "); }); }

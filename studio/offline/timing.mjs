@@ -16,7 +16,6 @@ async function render(role, nu) {
   const out = []; await H.run(4, () => {});
   const buf = []; const t0 = H.now() + P.kit.A.origin + 2000 - P.kit.A.origin;
   const orig = r.lastOut;
-  // capture 3 s
   const blocks = Math.round(8 * SR / 128);
   for (let b = 0; b < blocks; b++) { await H.run(128 / SR); buf.push(Float32Array.from(r.lastOut)); }
   r.node.dead = true;

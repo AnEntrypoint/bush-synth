@@ -6,7 +6,6 @@ const guide = JSON.parse(fs.readFileSync(new URL("scripts/lib/data/guide.json", 
 let [mood, dial, val, out] = process.argv.slice(2);
 const set = (o, path, v) => { const ks = path.split("."); let c = o; for (const k of ks.slice(0, -1)) c = c[k] ??= {}; c[ks.at(-1)] = v; return o; };
 const get = (o, path) => path.split(".").reduce((c, k) => c?.[k], o);
-// find a groove section with the mood forced
 const base = { now: { mood } }; let bar0 = 0, idx = 0;
 const G0 = plan.resolve(guide, base);
 for (let i = 0; i < 60; i++) { const s = plan.plan(G0, i, bar0); if (s.name === "groove") { idx = i; break; } bar0 += s.bars; }

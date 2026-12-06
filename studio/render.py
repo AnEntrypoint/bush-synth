@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""studio/render.py: THE SONG -> STEMS.
-Reads scripts/lib/data/song.yml, plays each track's clips through its instrument
-(studio/inst/<module>.py INSTRUMENTS[<name>]: DawDreamer/Faust inside), bakes sidechain, pan and a
-seamless loop tail, encodes each stem to ogg, uploads it and writes scripts/lib/data/stems.yml,
-which the scene's deck (places/main/sim.js) plays in sync.
-
-  python3 studio/render.py                       # whole song: changed stems only, upload, write stems.yml
-  python3 studio/render.py --force               # every stem again
-  python3 studio/render.py --solo acid,kick --from peak --bars 8 --mix /tmp/a.wav --no-upload [--listen]
-     --listen uploads the preview mix as mp3 and prints its /cdn/ url (spawn read_url <url> to hear it)
-
-INSTRUMENT CONTRACT: fn(events, n, p) -> np.ndarray float32 (2, n) or (n,)
-  events: [{t: sample int, note: midi int|None, vel: 0..1, dur: samples int, accent: bool, slide: bool, bar, step}]
-  n: samples to fill (song + 4 s tail; the tail wraps onto the start so the loop is seamless)
-  p: the track's params, plus sr, bpm, bar (samples per bar), step (samples per 16th), seed,
-     curves: {param: np.float32 array of n} for every swept param (read it when present, else the constant)
-  Peak around -6 dBFS (0.5). Track gain, pan and sidechain are applied by this file, not by you.
-"""
 import sys, os, re, json, time, hashlib, argparse, importlib, subprocess
 import numpy as np, yaml
 from scipy.io import wavfile
@@ -24,14 +6,11 @@ from scipy.io import wavfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "studio"))
 DATA = os.path.join(ROOT, "scripts/lib/data")
-SONG = os.path.join(DATA, "song.yml")      # --song song2 -> song2.yml / stems2.yml
+SONG = os.path.join(DATA, "song.yml")
 STEMS = os.path.join(DATA, "stems.yml")
 OUT = "/tmp/studio-out"
 SR = 44100
 TAIL = int(4.0 * SR)
-# optional layers, picked up the moment their modules exist (each its own file):
-#   studio/theory.py  resolve_song(song) -> song with every note clip spelled in the token grammar
-#   studio/mixbus.py  process(stems {id: (2,n) array}, tracks, song, sr) -> mastered (2,n) mix
 try:
     from theory import resolve_song
 except ImportError:
@@ -72,7 +51,7 @@ def events_for(track, sections, bpm, swing):
                         for e in (last or []): e['dur'] += step
                         continue
                     if kind == 'drum':
-                        vel = {'X': 1.0, 'x': 0.8, 'o': 0.45, 'g': 0.25, 'D': 1.0, 'd': 0.8}.get(tok)   # g ghost, D/d dub throw: the live kit's grammar
+                        vel = {'X': 1.0, 'x': 0.8, 'o': 0.45, 'g': 0.25, 'D': 1.0, 'd': 0.8}.get(tok)
                         if vel is None: raise ValueError(f"{track['id']}: bad drum token {tok!r}")
                         last = [dict(t=t, note=track.get('params', {}).get('note'), vel=vel, dur=step, accent=tok == 'X', slide=False, bar=bar0 + i, step=k, throw=tok in 'Dd')]
                     else:
@@ -80,11 +59,11 @@ def events_for(track, sections, bpm, swing):
                         last = [dict(t=t, note=midi(n), vel=1.0 if acc else 0.75, dur=step, accent=acc, slide=sl, bar=bar0 + i, step=k) for n in body.split('+')]
                     evs += last
         bar0 += sec['bars']
-    nu = _nudge(track) if track.get('id') == 'bass' else 0.0   # the bass's fixed push off the grid, as band.js shifts its live origin
+    nu = _nudge(track) if track.get('id') == 'bass' else 0.0
     for e in evs: e['t'] = max(0, int(round(e['t'] + nu * SR / 1000.0))); e['dur'] = int(round(e['dur']))
     return evs
 
-def _nudge(track):   # tracks.<id>.nudge_ms (or params.nudge_ms), ms, minus = ahead; clamped ±40 like the live kit/bass
+def _nudge(track):
     v = track.get('nudge_ms', (track.get('params') or {}).get('nudge_ms'))
     return max(-40.0, min(40.0, float(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
 
@@ -170,8 +149,8 @@ def render_track(tr, sections, song, n, total, kick_evs):
     a = a + dub_throws(fn, evs, p, sections, song, n, bar_len)
     if tr.get('duck'): a *= duck_env(kick_evs, n, float(tr['duck']))
     pan = float(tr.get('pan', 0)); th = (pan + 1) * np.pi / 4
-    a[0] *= np.cos(th); a[1] *= np.sin(th)   # mrmustard 11-25: plain constant-power pan, no sqrt(2)
-    a[:, :n - total] += a[:, total:]          # the tail wraps onto the top: a seamless loop
+    a[0] *= np.cos(th); a[1] *= np.sin(th)
+    a[:, :n - total] += a[:, total:]
     return a[:, :total], src
 
 def run(cmd): return subprocess.run(cmd, capture_output=True, text=True)
@@ -188,14 +167,13 @@ def stem_job(tr, h, sections, song, n, total, kick_evs, ship):
     peak = float(np.abs(st).max()); rms = float(np.sqrt((st ** 2).mean()))
     msg = f"{tr['id']:8s} peak {20*np.log10(peak+1e-9):6.1f} dB  rms {20*np.log10(rms+1e-9):6.1f} dB  {time.time()-t0:.1f}s"
     path = f"{OUT}/cache/{tr['id']}-{h}.npy" if ship else f"{OUT}/tmp/{os.getpid()}-{tr['id']}.npy"
-    np.save(path, st)     # stems live on disk and are memory-mapped by the parent: a 7 minute song never sits whole in RAM
+    np.save(path, st)
     return path, (dict(hash=h, peak=round(peak, 3)) if ship else None), msg
 
 class NoAlias(yaml.SafeDumper):
-    def ignore_aliases(self, data): return True   # the engine's YAML parser caps aliases: the score is written flat
+    def ignore_aliases(self, data): return True
 
 def master(mix, cfg):
-    """the bus: drive into a soft clip to a loud, even level, then a ceiling. cfg: { loudness: rms dBFS target, ceiling: dB }"""
     target = float(cfg.get('loudness', -12)); ceil = 10 ** (float(cfg.get('ceiling', -1)) / 20)
     rms = float(np.sqrt((mix ** 2).mean())) + 1e-9
     x = mix * (10 ** (target / 20) / rms)
@@ -291,7 +269,7 @@ def main():
     if a.song and a.song != 'song':
         SONG = os.path.join(DATA, a.song + '.yml'); STEMS = os.path.join(DATA, 'stems' + a.song[4:] + '.yml')
     song = resolve_song(yaml.safe_load(open(SONG))); os.makedirs(OUT + '/cache', exist_ok=True); os.makedirs(OUT + '/tmp', exist_ok=True)
-    if not (a.solo or a.start or a.bars):     # the score the studio overlay draws: the song as resolved
+    if not (a.solo or a.start or a.bars):
         sc = os.path.join(DATA, 'score' + os.path.basename(SONG)[4:])
         with open(sc, 'w') as f:
             f.write('# written by studio/render.py from the song file: never by hand.\n')
@@ -321,8 +299,6 @@ def main():
         todo.append((tr, h))
     ship = not (preview or a.no_upload)
     from concurrent.futures import ProcessPoolExecutor
-    # fresh workers per batch so Faust engines never pile up. NOT max_tasks_per_child: that deadlocked here (3 renders
-    # sat 15 min at 0% CPU with no workers left). A worker the OOM killer takes raises BrokenProcessPool: loud, not a hang.
     nw = max(1, min(len(todo), int(os.environ.get("STUDIO_WORKERS", 2)))); batch = nw * 3
     for i in range(0, len(todo), batch):
         chunk = todo[i:i + batch]
@@ -337,9 +313,9 @@ def main():
     mp = float(np.abs(mix).max()); print(f"mix peak {20*np.log10(mp+1e-9):.1f} dB")
     if a.mix or a.listen:
         path = a.mix or f"{OUT}/preview.wav"
-        pm = mixbus.process(rendered, tracks, song, SR) if mixbus else np.tanh(mix * 0.9)   # the preview hears the same mix bus as the release
+        pm = mixbus.process(rendered, tracks, song, SR) if mixbus else np.tanh(mix * 0.9)
         if mixbus and tone_on(song, sections): pm = tone_mix(rendered, tracks, song, sections)
-        if os.environ.get('STUDIO_RAWMIX'): pm = mix   # dials_render --raw: the summed parts before the mix bus, no normalise or clip
+        if os.environ.get('STUDIO_RAWMIX'): pm = mix
         wavfile.write(path, SR, pm.T.astype(np.float32)); print('mix ->', path, mixbus.LAST if mixbus else '')
         if a.listen:
             mp3 = path.rsplit('.', 1)[0] + '.mp3'
@@ -354,7 +330,7 @@ def main():
         if r.returncode: raise RuntimeError(r.stderr)
         mix_url = upload(ogg, os.path.basename(ogg))
         print(f"master peak {20*np.log10(np.abs(m).max()+1e-9):.1f} dB rms {20*np.log10(np.sqrt((m**2).mean())+1e-9):.1f} dB -> {mix_url}")
-        for s in sections:   # energy 0..1 per section: the gain-weighted share of tracks playing in it (the world reacts to it)
+        for s in sections:
             w = [float(x.get('gain', 0.5)) for x in tracks if not x.get('mute')]
             on = [float(x.get('gain', 0.5)) for x in tracks if not x.get('mute') and (x.get('clips') or {}).get(s['name']) is not None]
             s['energy'] = round(sum(on) / (sum(w) or 1), 3)

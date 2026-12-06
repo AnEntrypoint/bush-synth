@@ -1,16 +1,3 @@
-"""studio/inst/voice.py: TALKING LEADS, GRAIN AND ORGANIC PLUCKS (render.py contract, pure numpy/scipy: no Faust compile).
-song.yml:  inst: voice.talkbox | voice.vocal_chop | voice.granular | voice.organic_pluck    params: { preset: ..., <overrides> }
-Cheat sheet: studio/inst/voice.md.
-  talkbox      rich saw/pulse carrier (unison, drive) through a moving 5-formant vocal tract (STFT, frame-exact) driven by
-               phoneme strings per note (`words: 'yo wa ee-oh tok'`): vowels glide, consonants (s t k p w y m n l r ...) are
-               real noise bursts / closures. Mono legato pitch with glide, `~` slides, delayed vibrato.
-  vocal_chop   the same tract, polyphonic, short: 'ah / oh / ee' stabs with formant shift and an end-of-note fall.
-  granular     grain cloud over a per-note source (supersaw, saw, sine, pitched noise, pluck, voice, or a wav file):
-               size, density, pitch spray, octave shimmer, position/scan/freeze, reverse, stereo spread, tempo-synced grains.
-  organic_pluck Karplus-Strong string + modal bars/tines + body resonance: kalimba, oud, hang, marimba, koto, ...
-Every instrument: preset, then any explicit param wins; swept params (song.yml sweeps:) are read per frame / per note.
-Output peak = normalize (0.5) * gain.
-"""
 import os, re
 import numpy as np
 from scipy.signal import stft, istft, lfilter, butter, sosfilt
@@ -18,7 +5,6 @@ from scipy.signal import stft, istft, lfilter, butter, sosfilt
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def beats_to_s(v, bpm):
-    """'1/16' '1/8d' '1/4t' '3/16' '2bars' or a number of seconds."""
     if isinstance(v, (int, float)): return float(v)
     s = str(v).strip().lower()
     m = re.fullmatch(r'(\d+(?:\.\d+)?)\s*bars?', s)
@@ -28,7 +14,6 @@ def beats_to_s(v, bpm):
     w = float(m.group(1)) / float(m.group(2)) * 240.0 / bpm
     return w * (1.5 if m.group(3) in ('d', '.') else 2 / 3 if m.group(3) == 't' else 1)
 
-# ---------------------------------------------------------------- shared plumbing
 def _cfg(p, defaults, presets, first):
     m = dict(defaults)
     name = p.get('preset', first)
@@ -38,7 +23,6 @@ def _cfg(p, defaults, presets, first):
     return m
 
 class _Val:
-    """a param read as a constant or, when swept, at sample index/indices."""
     def __init__(self, m, curves): self.m, self.c = m, curves or {}
     def __call__(self, k, at=None):
         if k in self.c and at is not None:
@@ -60,12 +44,11 @@ def _saw(ph, dt):
     return 2 * t - 1 - _blep(t, dt)
 
 def _carrier(freq, m, rng, side):
-    """band-limited saw/pulse unison stack (+sub, +drive) over a per-sample frequency lane."""
     sr = m['sr']; uni = max(1, int(m['unison'])); det = float(m['detune']); pw = float(m['pw'])
     out = np.zeros(len(freq), np.float64)
     for v in range(uni):
         off = 0.0 if uni == 1 else (v / (uni - 1) - 0.5) * 2 * det
-        off += side * det * 0.15                       # L/R not identical: width from the stack itself
+        off += side * det * 0.15
         f = freq * 2 ** (off / 1200.0)
         dt = np.clip(f / sr, 1e-6, 0.5)
         ph = np.cumsum(dt) + rng.random()
@@ -83,12 +66,11 @@ def _filt(x, m, sr):
     return x
 
 def _echo(x, m, bpm, sr):
-    """tempo echo, ping-pong, darkened repeats. x: (2, n)."""
     wet = float(m.get('delay_wet', 0))
     if wet <= 0: return x
     D = max(1, int(beats_to_s(m.get('delay_time', '3/16'), bpm) * sr)); fb = float(m.get('delay_fb', 0.35))
     mono = x.mean(0); n = len(mono)
-    y = np.zeros(n + D); y[D:] = mono                        # y[k] = in[k-D] + fb*y[k-D]
+    y = np.zeros(n + D); y[D:] = mono
     for k in range(D, n + D, D):
         e = min(k + D, n + D); y[k:e] += fb * y[k - D:e - D]
     y = y[:n]
@@ -106,9 +88,6 @@ def _finish(out, m, curves, n):
     out *= np.where(np.asarray(g) == 0, float(m['gain']), g) if g is not None else float(m['gain'])
     return out[:, :n].astype(np.float32)
 
-# ---------------------------------------------------------------- the vocal tract
-# name: (F1..F5 Hz, amp dB, bw Hz, voiced 0..1, noise 0..1, noise centre Hz, noise width Hz, kind, length s)
-# kind: v vowel (shares the note), g glide/nasal/liquid (short, voiced), f fricative, p plosive (closure + burst)
 _V = lambda F, A, B: (F, A, B, 1.0, 0.0, 3000, 1000, 'v', 0)
 PH = {
     'a':  _V([700, 1220, 2600, 3200, 3600], [0, -5, -9, -14, -24], [80, 90, 120, 130, 140]),
@@ -150,7 +129,6 @@ _TAB.update({k: np.array([PH[nm][i] for nm in NAMES], np.float64) for i, k in [(
 _KIND = [PH[nm][7] for nm in NAMES]
 
 def phonemes(word):
-    """'yo-wa' -> ['y','o','w','a'] ; longest match first over PH and DIPH ; '-' '.' ',' separate."""
     w = str(word).lower(); out = []; i = 0
     keys = sorted(set(PH) | set(DIPH), key=len, reverse=True)
     while i < len(w):
@@ -165,8 +143,6 @@ def _items(m):
     return [str(x) for x in w] if isinstance(w, (list, tuple)) else str(w).split()
 
 def _timeline(evs, m, sr, bpm):
-    """(start_sample, phoneme_index, gate_end) segments: each note speaks its item; vowels share the note,
-    consonants keep their own length (x `consonant`). vowel_rate: '1/16' steps the item's sounds on the grid instead."""
     items = [phonemes(x) for x in _items(m)]; segs = []; cs = float(m['consonant'])
     rate = m.get('vowel_rate'); rate = beats_to_s(rate, bpm) * sr if rate else None
     starts = sorted({e['t'] for e in evs}); first = {}
@@ -187,7 +163,6 @@ def _timeline(evs, m, sr, bpm):
     return segs
 
 def _tract(car, noise, segs, gate, m, V, sr):
-    """car, noise: (n,) ; returns the voiced+noise output through the formant bank, frame-exact (hop 128)."""
     n = len(car); nper, hop = 512, 128
     f, tf, C = stft(car, sr, nperseg=nper, noverlap=nper - hop)
     _, _, N = stft(noise, sr, nperseg=nper, noverlap=nper - hop)
@@ -197,7 +172,6 @@ def _tract(car, noise, segs, gate, m, V, sr):
         order = np.argsort(st, kind='stable'); st, ix = st[order], ix[order]
         j = np.clip(np.searchsorted(st, fs, 'right') - 1, 0, len(st) - 1)
         ph = ix[j]
-        # sounds hold after the note: in a rest the last vowel stays put, consonants do not repeat
     else:
         ph = np.full(len(fs), NAMES.index('a'))
     a1 = np.exp(-hop / (max(float(m['vowel_glide']), 0.002) * sr))
@@ -258,7 +232,7 @@ def _voice_engine(events, n, p, presets, first):
     cars = [np.zeros(n), np.zeros(n)]
     if m['mono'] and evs:
         heads = {}
-        for e in evs: heads.setdefault(e['t'], e)          # chords: the top note talks
+        for e in evs: heads.setdefault(e['t'], e)
         mono = [heads[t] for t in sorted(heads)]
         xs, ys = [], []; prev = mono[0]['note'] + tr
         for e in mono:
@@ -297,7 +271,6 @@ def _voice_engine(events, n, p, presets, first):
 def talkbox(events, n, p): return _voice_engine(events, n, p, TALK_PRESETS, 'robot')
 def vocal_chop(events, n, p): return _voice_engine(events, n, p, CHOP_PRESETS, 'ah_stab')
 
-# ---------------------------------------------------------------- organic pluck
 PLUCK_DEFAULTS = dict(string=1.0, modes=0.0, ratios=[1.0], mode_amps=[1.0], mode_decays=[1.0], decay=1.5, decay_track=0.5,
                       damping=0.0, brightness=0.6, pick=0.15, click=0.0, body=0.5, bodies=[], choke='off', r=0.08,
                       buzz=0.0, spread=0.4, transpose=0.0, octave=0, hpf=40.0, lpf=16000.0, delay_wet=0.0, delay_time='3/16',
@@ -323,12 +296,12 @@ PLUCK_PRESETS = {
 }
 
 def _ks(f, N, sr, t60, bright, pick, rng):
-    s = float(np.clip(0.5 - 0.45 * bright, 0.03, 0.5))        # loop lowpass: 0.5 dark .. 0.05 bright
+    s = float(np.clip(0.5 - 0.45 * bright, 0.03, 0.5))
     P = sr / f; L = max(2, int(P - s)); fa = sr / (L + s); r = f / fa
     g = 10 ** (-3.0 / (max(t60, 0.02) * fa))
     M = int(np.ceil(N * r)) + 2
     exc = rng.uniform(-1, 1, L)
-    ka = 0.15 + 0.8 * bright; exc = lfilter([ka], [1, -(1 - ka)], exc)   # pick hardness
+    ka = 0.15 + 0.8 * bright; exc = lfilter([ka], [1, -(1 - ka)], exc)
     pp = int(pick * L)
     if pp > 0: exc = exc - np.roll(exc, pp)
     y = np.zeros(max(M, L + 1)); y[:L] = exc
@@ -389,7 +362,6 @@ def organic_pluck(events, n, p):
     out = _filt(out, m, sr); out = _echo(out, m, bpm, sr)
     return _finish(out, m, curves, n)
 
-# ---------------------------------------------------------------- granular
 GRAIN_DEFAULTS = dict(source='supersaw', sample=None, src_len=2.0, size=0.12, density=40.0, spray=0.15, octaves=0.0,
                       position=0.3, jitter=0.1, scan=0.25, freeze=False, reverse=0.0, spread=0.8, window='hann',
                       sync=None, sync_prob=1.0, a=0.3, r=1.0, transpose=0.0, octave=0, vowels='a o',

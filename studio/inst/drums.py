@@ -1,16 +1,9 @@
-"""studio/inst/drums.py: the dark-techno drum kit. INSTRUMENTS = {kick, rumble, clap, hatc, hato, ride, perc}.
-Contract: fn(events, n, p) -> float32 (2, n). One-shots are numpy (cached per velocity/variant, summed at
-each hit); the spaces (rumble reverb + drive + lowpass, clap room, perc dotted-eighth ping-pong) are Faust
-run over the whole track continuously through a playback processor so tails flow across bars.
-Every output is normalised to peak 0.5 (-6 dBFS), DC-blocked, faded at both ends of every one-shot."""
 import numpy as np
 from scipy import signal
 import dawdreamer as dd
 
 PEAK = 0.5
 
-
-# ---------- helpers ----------
 def _cur(p, k, d, n):
     c = (p.get('curves') or {}).get(k)
     return np.asarray(c, np.float32)[:n] if c is not None else np.full(n, float(p.get(k, d)), np.float32)
@@ -42,7 +35,6 @@ def _stereo(a):
     return np.stack([a, a]) if a.ndim == 1 else a
 
 def _faust(code, audio, sr, autos=None):
-    """Run stereo audio (2, n) through a Faust effect; autos {name: per-sample array}."""
     n = audio.shape[-1]
     eng = dd.RenderEngine(sr, 256)
     play = eng.make_playback_processor('play', np.ascontiguousarray(audio, np.float32))
@@ -54,7 +46,7 @@ def _faust(code, audio, sr, autos=None):
     if o.shape[1] < n: o = np.pad(o, ((0, 0), (0, n - o.shape[1])))
     return o.astype(np.float32)
 
-RATIOS_808 = np.array([1.0, 1.4827, 1.8003, 2.5460, 2.6303, 3.8968])   # 205.3 304.4 369.6 522.7 540 800 Hz
+RATIOS_808 = np.array([1.0, 1.4827, 1.8003, 2.5460, 2.6303, 3.8968])
 
 def _metal(L, sr, base, rng, ratios=RATIOS_808):
     t = np.arange(L) / sr; s = np.zeros(L)
@@ -62,9 +54,6 @@ def _metal(L, sr, base, rng, ratios=RATIOS_808):
     return s / len(ratios)
 
 def _hits(events, n, sr, make, seed, variants=4, jitter_ms=0.0, vel_hum=0.0):
-    """Sum cached stereo one-shots: make(vel, accent, rng) -> (2, L).
-    Played, not gridded: jitter_ms = timing spread (sd, slightly late-leaning), vel_hum = level spread,
-    both drawn from the track seed so every render is identical."""
     out = np.zeros((2, n)); cache = {}; pick = np.random.default_rng(seed + 7)
     for e in events:
         v = int(pick.integers(variants)); key = (round(e['vel'], 2), e['accent'], v)
@@ -76,22 +65,19 @@ def _hits(events, n, sr, make, seed, variants=4, jitter_ms=0.0, vel_hum=0.0):
         _place(out, cache[key] * g, max(0, e['t'] + dt))
     return out
 
-
-# ---------- kick: pitch-swept sine body, knock chirp, click, tanh drive ----------
 def kick(events, n, p):
     sr = p['sr']; tune = float(p.get('tune', 46)); punch = float(p.get('punch', 0.8))
     decay = float(p.get('decay', 0.42)); drive = float(p.get('drive', 0.55)); click = float(p.get('click', 0.5))
     rng = np.random.default_rng(p['seed'])
     L = int((decay * 1.6 + 0.05) * sr); t = np.arange(L) / sr
-    tau = 0.055 - 0.04 * punch                                       # pitch env speed
+    tau = 0.055 - 0.04 * punch
     f = tune + tune * (1.5 + 2.5 * punch) * np.exp(-t / tau) + tune * 5 * punch * np.exp(-t / 0.0022)
-    ph = 2 * np.pi * np.cumsum(f) / sr; ph -= ph[0]                  # phase 0 at every hit
-    env = np.exp(-2.3 * (t / decay) ** 2.4)                          # holds, then falls -20 dB at `decay`
+    ph = 2 * np.pi * np.cumsum(f) / sr; ph -= ph[0]
+    env = np.exp(-2.3 * (t / decay) ** 2.4)
     body = np.sin(ph) * env
-    g = 1 + drive * 2.6                                              # tight and deep: warmth, not grind
-    sat = np.tanh(g * body + 0.08 * drive * body ** 2) / np.tanh(g)  # warehouse grit + a touch of 2nd harmonic
+    g = 1 + drive * 2.6
+    sat = np.tanh(g * body + 0.08 * drive * body ** 2) / np.tanh(g)
     sat = sat * (0.6 + 0.4 * np.exp(-t / 0.08)) + body * 0.0
-    # click: filtered noise tick + a tiny saw blip
     cl = rng.standard_normal(L) * np.exp(-t / 0.0016)
     cl = _filt(cl, 'band', [1500, 5500], sr)
     saw = (2 * ((t * 1650) % 1) - 1) * np.exp(-t / 0.0012)
@@ -99,12 +85,10 @@ def kick(events, n, p):
     x = _filt(x, 'low', 7500, sr); x = _filt(x, 'high', 24, sr)
     x = _fade(x, sr, out_ms=20, in_ms=0.15) / np.abs(x).max()
     out = np.zeros(n)
-    gh = x * np.exp(-np.arange(L) / (sr * decay * 0.35)) * 0.55     # ghost kick: shorter, -5 dB
+    gh = x * np.exp(-np.arange(L) / (sr * decay * 0.35)) * 0.55
     for e in events: _place(out, x * e['vel'] if e['vel'] > 0.6 else gh, e['t'])
     return _norm(np.stack([out, out]))
 
-
-# ---------- rumble: kick-ish hits -> dark zita reverb -> tanh drive -> lowpass ----------
 REV = """import("stdfaust.lib");
 T = %(t60)f;
 pre = fi.highpass(1, 30) : fi.lowpass(2, 420);
@@ -128,13 +112,11 @@ def rumble(events, n, p):
     dry = np.zeros(n)
     for e in events: _place(dry, hit * e['vel'], e['t'])
     wet = _faust(REV % {'t60': 1.5 + size * 6.0}, np.stack([dry, dry]), sr)
-    wet += 0.35 * dry                                           # the hits themselves push the cloud
-    wet *= 0.7 / (np.sqrt((wet ** 2).mean()) * 3.0 + 1e-9)      # calibrated level into the drive
+    wet += 0.35 * dry
+    wet *= 0.7 / (np.sqrt((wet ** 2).mean()) * 3.0 + 1e-9)
     o = _faust(DRIVE, wet, sr, {'lpf': _cur(p, 'lpf', 170, n), 'drive': _cur(p, 'drive', 0.6, n)})
     return _norm(o, 0.42)
 
-
-# ---------- clap: 4 bandpassed noise bursts + crack, stereo spread, zita room ----------
 ROOM = """import("stdfaust.lib");
 W = %(wet)f; T = %(t60)f;
 process = _,_ <: _,_, (re.zita_rev1_stereo(14, 250, 4500, T, T*0.8, 48000) : fi.highpass(2,350), fi.highpass(2,350)) : \\(a,b,c,d).(a + c*W, b + d*W);
@@ -163,24 +145,22 @@ def clap(events, n, p):
     o = _faust(ROOM % {'wet': room * 1.6, 't60': 0.5 + room * 2.0}, dry, sr)
     return _norm(o)
 
-
-# ---------- hats: 808 six-square metal + noise, bandpassed/highpassed ----------
 def _hat(sr, tone, decay, vel, acc, rng, metal_mix):
     d = decay * (0.55 + 0.45 * vel) * (1.15 if acc else 1.0)
     L = int((d * 5 + 0.01) * sr); t = np.arange(L) / sr
     m = _metal(L, sr, 330 * (0.97 + 0.06 * rng.random()), rng)
-    bright = 0.7 + 0.3 * vel + (0.08 if acc else 0)               # harder = brighter
+    bright = 0.7 + 0.3 * vel + (0.08 if acc else 0)
     m = _filt(m, 'band', [tone * 0.8 * bright, min(tone * 1.9 * bright, sr * 0.45)], sr, 2)
     ch = []
     for c in range(2):
         nz = rng.standard_normal(L)
         x = metal_mix * m / (np.abs(m).max() + 1e-9) + (1 - metal_mix) * nz / 3.0
-        x = _filt(x, 'high', tone * (0.62 + 0.38 * vel), sr, 4)       # ghosts darker, softer
+        x = _filt(x, 'high', tone * (0.62 + 0.38 * vel), sr, 4)
         if vel < 0.9: x = _filt(x, 'low', min(sr * 0.45, tone * (1.2 + 1.2 * vel)), sr, 2)
         env = np.exp(-t / d) * (1 - np.exp(-t / 0.0003))
         ch.append(x * env)
     s = np.stack([0.8 * ch[0] + 0.2 * ch[1], 0.8 * ch[1] + 0.2 * ch[0]])
-    return _fade(s / (np.abs(s).max() + 1e-9) * vel ** 1.05, sr, 6)   # o = -7 dB: heard, quiet
+    return _fade(s / (np.abs(s).max() + 1e-9) * vel ** 1.05, sr, 6)
 
 def hatc(events, n, p):
     sr = p['sr']; tone = float(p.get('tone', 9000)); decay = float(p.get('decay', 0.045))
@@ -190,8 +170,6 @@ def hato(events, n, p):
     sr = p['sr']; tone = float(p.get('tone', 8000)); decay = float(p.get('decay', 0.22))
     return _norm(_hits(events, n, sr, lambda v, a, r: _hat(sr, tone, decay, v, a, r, 0.7), p['seed'], 4, 2.0, 0.05))
 
-
-# ---------- ride: bell partials + ring-modulated metal wash ----------
 BELL = np.array([0.105, 0.149, 0.2013, 0.2442, 0.3056, 0.4171])
 def ride(events, n, p):
     sr = p['sr']; tone = float(p.get('tone', 5200)); decay = float(p.get('decay', 0.6))
@@ -211,8 +189,6 @@ def ride(events, n, p):
         return _fade(s * (1 - np.exp(-t / 0.0003)) / (np.abs(s).max() + 1e-9) * vel ** 1.2, sr, 40)
     return _norm(_hits(events, n, sr, make, p['seed'], 3))
 
-
-# ---------- perc: FM + modal clang, driven, dotted-eighth ping-pong ----------
 PING = """import("stdfaust.lib");
 D = %(d)d; FB = %(fb)f; MIX = %(mix)f;
 loop = fi.highpass(2, 320) : fi.lowpass(2, 2600);
@@ -232,19 +208,18 @@ def perc(events, n, p):
         for k, r in enumerate(ratios):
             ph = 2 * np.pi * np.cumsum(f1 * r * glide) / sr
             x += np.sin(ph + rng.uniform(0, 0.3)) * np.exp(-t / (0.16 / (1 + 0.9 * k))) / (1 + 0.5 * k)
-        mi = 2.5 * metal * (0.45 + 0.55 * vel) * np.exp(-t / 0.03)                          # FM clang on the attack
+        mi = 2.5 * metal * (0.45 + 0.55 * vel) * np.exp(-t / 0.03)
         ph = 2 * np.pi * np.cumsum(f1 * glide) / sr
         x += 0.7 * np.sin(ph + mi * np.sin(ph * 1.414)) * np.exp(-t / 0.07)
         x += 0.5 * vel * _filt(rng.standard_normal(L), 'band', [tune * 3, tune * 12], sr) * np.exp(-t / 0.003)
-        if vel < 0.9: x = _filt(x, 'low', tune * (5 + 10 * vel), sr, 2)                 # ghosts duller
+        if vel < 0.9: x = _filt(x, 'low', tune * (5 + 10 * vel), sr, 2)
         x = np.tanh((1.2 + 1.3 * vel) * x / (np.abs(x).max() + 1e-9))
         x = _filt(x, 'high', 120, sr)
         x = _fade(x * (1 - np.exp(-t / 0.0004)), sr, 30)
         return x / (np.abs(x).max() + 1e-9) * vel ** 0.9
     dry = _hits(events, n, sr, make, p['seed'], 4, 3.0, 0.07)
-    d = int(round(3 * p['step']))                                     # dotted eighth
+    d = int(round(3 * p['step']))
     o = _faust(PING % {'d': d, 'fb': 0.52, 'mix': dmix * 2.2}, dry, sr)
     return _norm(o)
-
 
 INSTRUMENTS = {'kick': kick, 'rumble': rumble, 'clap': clap, 'hatc': hatc, 'hato': hato, 'ride': ride, 'perc': perc}

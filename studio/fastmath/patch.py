@@ -1,5 +1,3 @@
-"""studio/fastmath/patch.py: link studio/fastmath into an already-built rack program without rebuilding its Faust
-(the same text edits rack.py now makes on a build).  python3 studio/fastmath/patch.py scripts/live/rack-next.program.js"""
 import sys, json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 FM = json.load(open(os.path.join(HERE, 'fastmath.json')))
