@@ -433,9 +433,11 @@ xsl = hslider("sl",2000,500,6000,0.1); xsh = hslider("sh",5200,2000,12000,0.1); 
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
 drop = 1 + xpd*dec(xpt);
-gate_t = ba.if(xgt > 0, exp(0 - max(0, t - xgt)/xgr), 1);
-osc(fr) = sin(2*ma.PI*((+(fr/ma.SR) : ma.frac) ~ *(1-tr)));
-body = (osc(tune*drop)*dec((d*0.55)) + 0.6*osc(tune*b2*drop)*dec((d*0.35)) + 0.3*xwd*osc(tune*2.31*drop)*dec((d*0.2))) : *(2.2) : ma.tanh : *(0.5);
+gate_t = ba.if(xgt > 0, gfb ~ _, 1) with { kg = exp(-1.0/(max(xgr, 0.00001)*ma.SR)); gfb(y) = ba.if(t < xgt, 1.0, y*kg); };
+ft(v) = y*(27.0 + y*y)/(27.0 + 9.0*y*y) with { y = max(-3.0, min(3.0, v)); };
+psin(q) = 0.225*(y*abs(y) - y) + y with { x = 2.0*q - 1.0; y = 0.0 - 4.0*x*(1.0 - abs(x)); };
+osc(fr) = psin((+(fr/ma.SR) : ma.frac) ~ *(1-tr));
+body = (osc(tune*drop)*dec((d*0.55)) + 0.6*osc(tune*b2*drop)*dec((d*0.35)) + 0.3*xwd*osc(tune*2.31*drop)*dec((d*0.2))) : *(2.2) : ft : *(0.5);
 nd = d*(0.3 + 0.4*sn);   // mrmustard 11-28: shorter, drier: wires ring about half as long
 wk = 0.7 + 0.6*tone;
 wires(n) = n : fi.bandpass(2, xsl*wk, min(ma.SR*0.45, xsh*wk)) : fi.lowpass(4, min(ma.SR*0.45, xsh*wk)) : *(4.2*1.4*xsg);
@@ -450,10 +452,11 @@ sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset 
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
 lp = hslider("lp",20000,1000,20000,0.01); top = min(ma.SR*0.45, min(16500, lp));
-sq(r) = ma.signum(sin(2*ma.PI*((+(base*r/ma.SR) : ma.frac) ~ *(1-tr))));
-metal = (sq(1.0) + sq(1.304) + sq(1.466) + sq(1.787) + sq(1.932) + sq(2.536)) / 6;
+psin(q) = 0.225*(y*abs(y) - y) + y with { x = 2.0*q - 1.0; y = 0.0 - 4.0*x*(1.0 - abs(x)); };
+sq(r) = psin((+(min(ma.SR*0.45, base*r*8.0)/ma.SR) : ma.frac) ~ *(1-tr));
+metal = (sq(1.0)*sq(1.304) + sq(1.466)*sq(1.787) + sq(1.932)*sq(2.536)) * 0.5 + (sq(1.0) + sq(1.466) + sq(1.932)) * 0.08;
 env = (0.8*dec(d) + 0.25*air*dec((d*2.5)) + 0.35*dec(0.0025)) * (1 - dec(0.00025));
-ch(n) = ((1-nw)*0.6*metal + (0.4+0.6*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2)), (fi.bandpass(1, hp, top) : *(1.5))
+ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2)), (fi.bandpass(1, hp, top) : *(1.5))
         :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
 process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
 """,
@@ -472,12 +475,13 @@ knockHz = 95*(0.4 + tone)*knock; snapHz = max(0, tune*pe - tune - knockHz);
 f = tune + knockHz*dec(pt*1.7) + snapHz*dec(pt*0.55)*dec(pt*0.55);
 ph = (+(f/ma.SR) : ma.frac) ~ *(1-tr);
 env = exp(-2.3*pow(t/d, shape)) + sub*0.6*dec((d*0.8))*(1-dec(0.04));
-body = ma.tanh(sat*sin(2*ma.PI*ph)*env)/ma.tanh(sat);
+ft(v) = y*(27.0 + y*y)/(27.0 + 9.0*y*y) with { y = max(-3.0, min(3.0, v)); };
+body = ft(sat*sin(2*ma.PI*ph)*env)/ft(sat);
 nz = no.noise;
 snap = nz : fi.highpass(2, chz) : *(dec(cms*0.001)) : *(1.6);
 k = click*(0.8 + 0.2*acc);
 x = body + k*snap;
-process = ma.tanh(1.3*x)/ma.tanh(1.3) : fi.lowpass(2, min(ma.SR*0.45, 3000+tone*12000)) <: _,_;
+process = ft(1.3*x)/ft(1.3) : fi.lowpass(2, min(ma.SR*0.45, 3000+tone*12000)) <: _,_;
 """
 DD_SYNTH['kick'] = KICK_WIDE_DSP
 KICK_WIDE = dict(env_shape=2.6, knock=1.0, body_sat=1.8, click_hz=3200.0, click_ms=1.5)
@@ -559,11 +563,12 @@ sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset 
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
 lp = hslider("lp",20000,1000,20000,0.01); top = min(ma.SR*0.45, min(16500, lp));
-sq(r) = ma.signum(sin(2*ma.PI*((+(base*r/ma.SR) : ma.frac) ~ *(1-tr))));
-metal = (sq(1.0) + sq(1.304) + sq(1.466) + sq(1.787) + sq(1.932) + sq(2.536)) / 6;
+psin(q) = 0.225*(y*abs(y) - y) + y with { x = 2.0*q - 1.0; y = 0.0 - 4.0*x*(1.0 - abs(x)); };
+sq(r) = psin((+(min(ma.SR*0.45, base*r*8.0)/ma.SR) : ma.frac) ~ *(1-tr));
+metal = (sq(1.0)*sq(1.304) + sq(1.466)*sq(1.787) + sq(1.932)*sq(2.536)) * 0.5 + (sq(1.0) + sq(1.466) + sq(1.932)) * 0.08;
 bright = dec((d*0.3));
 env = (0.5*dec((d*0.3)) + 0.5*dec(d) + 0.2*air*dec((d*2)) + 0.3*dec(0.003)) * (1 - dec(0.0003));
-ch(n) = ((1-nw)*0.6*metal + (0.4+0.6*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2+0.6*bright)), (fi.bandpass(1, hp, top) : *(1.5))
+ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2+0.6*bright)), (fi.bandpass(1, hp, top) : *(1.5))
         :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
 process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
 """

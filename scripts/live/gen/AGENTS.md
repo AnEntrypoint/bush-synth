@@ -32,3 +32,11 @@ Checked against scripts/live/gen/ on 2026-11-27 (world v2743). The code holds no
 
 ## Drums
 - Drum surface kits (scripts/lib/data/kits.yml) are picked per track from the material axis: bamboo, skin, analog, steel, glass. They scale existing Faust hit parameters only.
+
+## Leads (lanmower 12-06, lead call-and-response walkthrough; MELODY.talk)
+- In lock, groove and peak the hook and the answer lead trade in turns and never sound together; a lead alone speaks only the first part of each phrase (keep_low..keep_high by energy) and loses its solo bar.
+- turn_bars stays 2: index.js cuts any hook bar with no lit neighbour, so one-bar turns erase the hook (measured 12-06: 6 of 61 sections lost it).
+- Inside a turn a burst of burst_low..burst_high notes is followed by a rest of gap_high..gap_low steps, both by energy.
+- The leads' delay time is the echo_steps value nearest echo_share of the median silent gap, and feedback is echo_floor^(delay/gap), so the echo fades as the other lead enters. Level is left to the role lines.
+- Audit: studio/offline/leadtalk.mjs.
+- Bass shadow (rhythm.js shadow, merkaba ref 12-06): in lock/groove/peak of the styles in RHYTHM.shadow.styles, soft hand-drum hits double a share of bass onsets and short rolls sit in out.bass.gaps. It runs last in section(), after the listen pass, the hand cap and the groove figure, because those passes strip or rewrite hand-drum hits; it only writes on hand lanes that are already sounding in the section, never on a kick step, and opens new bars only inside the hand cap's bar share (g.hand_cap.max, else shadow.bars_max), so congas stay sparse. Rolls land on the nearest 16ths: the kit grammar has no per-hit offset. shadow.kick is off: the kick click already sits on its line (click_max / click_set), so a sparse-bass lift would break the line.

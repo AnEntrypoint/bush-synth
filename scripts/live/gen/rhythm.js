@@ -157,3 +157,61 @@ export const rhythm = (g, sec, R) => {
   const fb = Math.min(P.dub_feedback_max, (row.dub?.fb ?? 0) * P.dub_amount * Math.max(0.3, Math.min(2.2, g.melody?.space ?? 1))), swing = Math.max(0, Math.min(P.swing_max, g.swing * P.swing_scale + P.swing_offset));
   return { ...(rings ? { rings } : {}), ...(polyOut ? { poly: polyOut } : {}), song: kit, swing: Math.round(swing * 1e3) / 1e3, tracks, feel, dub: fb > 0 ? { fb: Math.round(fb * 1e3) / 1e3, time: row.dub.time } : null, bed: P.bed, ...(Object.keys(patch).length ? { patch } : {}), ...(kickContour ? { kick_contour: kickContour } : {}) };
 };
+
+export const shadow = (g, sec, R, out) => {
+  const S = g.rhythm?.shadow ?? DEFAULTS.shadow, tracks = out?.tracks, bs = out?.bass;
+  if (!S?.on || !tracks || !bs?.pattern || !list(S.sections).includes(sec.name) || !list(S.styles).includes(g.track_info?.style)) return null;
+  const n = Math.max(1, Math.round(g.steps || 16)), energy = clamp01(sec.energy ?? 0.5), BT = String(bs.pattern).trim().split(/\s+/), nBars = Math.min(sec.bars | 0, Math.ceil(BT.length / n));
+  const note = (t) => /^[a-g]/.test(t ?? "."), struck = (t) => t && t !== "." && t !== "_";
+  const kickRows = tracks.kick ?? [], kickAt = (b, s) => struck(kickRows[b]?.split(" ")[s]);
+  const ids = list(S.voices).filter((id) => tracks[id] && !out.rings?.[id] && (S.poly || !out.poly?.[id]) && tracks[id].some((row) => String(row ?? "").split(" ").some(struck)));
+  const cells = {}, cell = (id, b) => (cells[id + ":" + b] ??= tracks[id][b] ? tracks[id][b].split(" ") : null), ok = (c) => c && c.length === n && !c.includes("_");
+  const onsets = [], rests = []; let total = 0, counted = 0;
+  for (let b = 0; b < nBars; b++) {
+    const on = []; for (let s = 0; s < n; s++) if (note(BT[b * n + s])) on.push(s);
+    const free = Array.isArray(bs.gaps?.[b]) ? bs.gaps[b].filter((s) => !note(BT[b * n + s])) : Array.from({ length: n }, (_, s) => s).filter((s) => { const t = BT[b * n + s] ?? "."; return !note(t) && t !== "-"; });
+    const runs = []; for (const s of free) { const r = runs[runs.length - 1]; if (r && r[0] + r[1] === s) r[1]++; else runs.push([s, 1]); }
+    onsets.push(on); rests.push(runs); if (on.length) { total += on.length; counted++; }
+  }
+  const perBar = counted ? total / counted : 0, res = { follow: 0, rolls: 0, click: 1, roll_at: [] }; out.shadow = res;
+  const K = S.kick ?? {}, kp = out.patch?.kick;
+  if (K.on && counted && kp && typeof kp.click === "number") { res.click = 1 + Math.max(0, Math.min(K.max, K.gain * clamp01((K.full - perBar) / K.full))); kp.click = Math.round(kp.click * res.click * 1e4) / 1e4; }
+  if (!ids.length) return res;
+  const span = Math.max(1, Math.round(S.phrase_bars)), lit = Array.from({ length: nBars }, (_, b) => ids.some((id) => String(tracks[id][b] ?? "").split(" ").some(struck))), open = lit.slice();
+  { let room = Math.floor(Math.max(0, Math.min(1, g.hand_cap?.max ?? S.bars_max)) * nBars) - lit.filter(Boolean).length; const rp = R("rhythm", "shadow", "phrases"), order = Array.from({ length: Math.ceil(nBars / span) }, (_, q) => [q, rp()]).sort((x, y) => x[1] - y[1]).map(([q]) => q);
+    for (const q of order) { const want = []; for (let b = q * span; b < Math.min(nBars, (q + 1) * span); b++) if (!lit[b] && onsets[b].length) want.push(b); if (!want.length || want.length > room) continue; room -= want.length; for (const b of want) open[b] = true; } }
+  const F = S.follow ?? {}, share = Math.max(0, Math.min(F.cap, F.lo + F.slope * energy)), rf = R("rhythm", "shadow", "follow"), runMax = Math.max(1, Math.round(F.run_max));
+  const runAt = (c, s) => { let k = 1; for (let i = s - 1; i >= 0 && struck(c[i]); i--) k++; for (let i = s + 1; i < n && struck(c[i]); i++) k++; return k; };
+  let last = null;
+  for (let b = 0; b < nBars; b++) for (const s of onsets[b]) {
+    const u = rf(), pick = rf();
+    if (u >= share || !open[b] || kickAt(b, s)) continue;
+    const can = ids.filter((id) => { const c = cell(id, b); return ok(c) && c[s] === "." && runAt(c, s) <= runMax; });
+    if (!can.length) continue;
+    const pool = can.length > 1 ? can.filter((id) => id !== last) : can, id = pool[Math.floor(pick * pool.length)];
+    cell(id, b)[s] = F.token; last = id; res.follow++;
+  }
+  const L = S.roll ?? {}, odds = Math.max(0, Math.min(L.cap, L.lo + L.slope * energy)), phrase = Math.max(1, Math.round(L.phrase_bars)), minGap = Math.max(1, Math.round(L.min_gap));
+  let prev = -2;
+  for (let p0 = 0; p0 < nBars; p0 += phrase) {
+    const rl = R("rhythm", "shadow", "roll", Math.floor((sec.bar0 + p0) / phrase)), u = rl(), barPick = rl(), gapPick = rl(), idPick = rl(), startPick = rl();
+    if (u >= odds) continue;
+    const bars = []; for (let b = p0; b < Math.min(nBars, p0 + phrase); b++) if (b - prev > 1 && open[b] && onsets[b].length && rests[b].some((r) => r[1] >= minGap)) bars.push(b);
+    if (!bars.length) continue;
+    const b = bars[Math.floor(barPick * bars.length)], gaps = rests[b].filter((r) => r[1] >= minGap), gap = gaps[Math.floor(gapPick * gaps.length)];
+    const plain = ids.filter((id) => !out.poly?.[id]), order = plain.map((_, i) => plain[(i + Math.floor(idPick * plain.length)) % plain.length]);
+    for (const id of order) {
+      const c = cell(id, b); if (!ok(c)) continue;
+      const rc = seeded(g.seed, "rhythm-shadow-cell", sec.cycle, id), want = list(L.cells)[Math.floor(rc() * list(L.cells).length)] ?? [3, 4];
+      const fit = [want, ...list(L.cells)].find((x) => x[1] <= gap[1]) ?? [Math.min(want[0], gap[1]), gap[1]];
+      const at = Array.from({ length: fit[0] }, (_, i) => Math.round((i * fit[1]) / fit[0])).filter((v, i, a) => a.indexOf(v) === i), room = gap[1] - (at[at.length - 1] + 1);
+      const s0 = gap[0] + Math.floor(startPick * (room + 1)), put = at.map((v) => s0 + v);
+      if (put.some((s) => c[s] !== "." || (!L.over_kick && kickAt(b, s)))) continue;
+      const full = c.filter(struck).length + put.length; if (full > n * L.fill_max) continue;
+      put.forEach((s, i) => { c[s] = i === put.length - 1 ? L.end_token : L.token; });
+      prev = b; res.rolls++; res.roll_at.push([id, b, put]); break;
+    }
+  }
+  for (const key in cells) { const [id, b] = key.split(":"); if (cells[key]) tracks[id][+b] = cells[key].join(" "); }
+  return res;
+};

@@ -1,0 +1,51 @@
+artist: Merkaba
+source: "Merkaba style study video, kick/bass/rhythm/fx episode (transcript lanmower 12-06). sourced = said in the video; no audio measured"
+signatures:
+  - sound: acoustic-transient prog kick
+    role: kick
+    what_it_does: "a zenon synth kick with an acoustic kick's transient: one layer accents the click, one the body, summed and treated as one kick. Transient shaper with attack up and slow speed cleans the fuzzy tail, then a limiter evens transient against body so neither dominates"
+    recipe: { inst: kit.drum, params: { base: kick_psy_prog, layers: [acoustic_transient, acoustic_body], transient_attack: up, transient_speed: slow, even: 'transient ~ body' } }
+    adapt: { transient_level: 'rises as bass notes per bar fall: the kick carries the attack the sparse bass leaves', body_ms: 'under step16_s so it ends before the first bass note', click_hz: 'acoustic 2-4 kHz, below the 2.5 kHz click line rule', knock: 'trimmed when tune is low (kick rule)' }
+    evidence: "ch. 2: Kick 2 layer + two acoustic kick samples EQd apiece, group processed as one; Kilohearts transient shaper attack up speed down; CurveEQ match; Elephant squash to even transient and body"
+  - sound: five-note syncopated bass
+    role: bass
+    what_it_does: "about 5 bass notes a bar, not 12. No bass transient on every 16th, so no rigid grid: off-grid and swung percussion has room, and low FM stabs fill the gaps. Still fat: a saw with the fundamental cut and mid harmonics raised, a plucky kick-like attack, a light filter envelope, compression"
+    recipe: { inst: synth.synth, params: { osc1: saw, fundamental_cut: true, mid_harmonics: up, attack_pluck: true, filt_env: light, notes_per_bar: 5 } }
+    adapt: { notes_per_bar: '4 + round(3 * energy), never the full 12 in this style', placement: 'seeded syncopation per track; the steps left empty are published as the bar gap map', mid_harmonics: 'from the oscillator, falls when a lead owns 300-800 Hz', sub: 'inside 41-55 Hz rule, mono' }
+    evidence: "ch. 3: only five bass notes vs 12-24; FFT editor removes some fundamental for a punchy mid tone; kick-attack pluck; filter envelope; compression"
+  - sound: warp bass note
+    role: bass answer
+    what_it_does: "a copy of the bass patch playing one long note per bar or phrase: slower attack so it plucks and then swells, noise off. It answers the short notes and fills a gap. Both feed one bus"
+    recipe: { inst: synth.synth, params: { from: five_note_bass, one_note: true, attack: slow, noise: 0 } }
+    adapt: { length: 'the longest gap in the bar gap map', attack: 'step16_s * (1 + 2 * (1 - energy))', when: 'phrase bars the short bass rests in, about 1 in 4, never two running' }
+    evidence: "ch. 3: duplicated channel, single note MIDI, envelopes edited for more attack, pluck then warp, noise off"
+  - sound: smeared bass mids
+    role: bass bus
+    what_it_does: "the bass bus split in two bands; only the upper band is smeared (dispersion, a touch of reverb, transient shaping) and mixed back low. Low boosts near 180 and 400, a clean low cut, and a Pultec-style low extension"
+    recipe: { inst: fx.bass_bus, params: { split_hz: 130, upper: [disperse, reverb_small, transient], mix: 0.25, boost_hz: [180, 400], lowcut: clean, low_extend: pultec } }
+    adapt: { split_hz: 'root_hz * 2.8 (matches the 130 Hz mono line)', mix: '0.15 + 0.15 * (1 - energy)', boost_hz: '[root_hz * 4, root_hz * 9]', upper_reverb: '0 whenever the clean-bass rule would be broken; never below the split' }
+    evidence: "ch. 3: CurveEQ mids/highs, MultiPass 2 bands with Disperser + reverb + transient on band 2 mixed down, Pink4 boosts 180/400 + low cut, Titanium Pultec low end"
+  - sound: hand drums on the bass rhythm
+    role: perc
+    what_it_does: "bongo/conga/tabla hits on the same steps as the bass notes: an upper transient layer for the bass that makes each bass note sound slightly different, like a player"
+    recipe: { inst: kit.drum, params: { voices: [conga, bongo, tabla], follow: bass_steps, vary: per_hit } }
+    adapt: { share: '0.5 + 0.4 * energy of bass steps doubled', voice: 'rotates per hit from the track kit, seeded', level: 'under the bass by the percussion role line', humanize: 'from the pulse axis' }
+    evidence: "ch. 4: bongo/conga samplers at the same rhythm as the bass, adds transient upper layer and a humanised bass"
+  - sound: off-grid rolls in the bass gaps
+    role: perc / polyrhythm
+    what_it_does: "where the bass rests, a three-note percussive roll sits fully off the 1/16 grid, or a loop puts five hits across two beats. It works only because no bass transient marks the 16ths there"
+    recipe: { inst: kit.drum, params: { cells: [{ hits: 3, span_steps: 4 }, { hits: 5, span_steps: 8 }], where: bass_gap, grid: off } }
+    adapt: { where: 'only gaps of 3+ steps in the bar gap map', cell: 'seeded per track: 3 over 4 steps or 5 over 8', odds: '0.25 + 0.35 * energy per phrase, never every bar', voices: 'the track kit hand drums and foley' }
+    evidence: "ch. 4: 3-note roll none on the 1/16 grid; loop with five hits in two beats; impossible with 16th bass"
+  - sound: pumping nature bed
+    role: atmosphere
+    what_it_does: "field recording of birds and nature, EQd, ducked into a pumping groove, then reverb. Music bed, not world ambience"
+    recipe: { inst: fx.bed, params: { src: field_nature, duck: pump, reverb: hall } }
+    adapt: { hold: 'not built: the set carries no samples (Faust-only rule) and the JS bed was removed; a synthesised bed would need its own ask' }
+    evidence: "ch. 5: own holiday recording, EQ, LFO Tool pump, reverb"
+  - sound: foley hits between the rhythms
+    role: fx / polyrhythm
+    what_it_does: "one-shot foley and African percussion hits, each copy EQd differently and with reverb, slipped between the drums at their own rhythms so the whole groove reads more complex"
+    recipe: { inst: kit.drum, params: { voices: foley, eq_variants: 3, reverb: 0.3, rhythm: own } }
+    adapt: { count: '1 + round(2 * energy) voices', rhythm: 'cycles that divide or double the bar (ring rule), offset into bass gaps', eq_variant: 'seeded per hit' }
+    evidence: "ch. 5: Hollywood-edge style foley, gunshot/reload/hits, duplicated channels with different EQ, reverb"

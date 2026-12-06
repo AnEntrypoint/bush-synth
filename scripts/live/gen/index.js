@@ -1,6 +1,6 @@
 import { NAMES, seeded, clamp } from "./seed.js";
 const c01 = (x) => clamp(x, 0, 1);
-import { rhythm } from "./rhythm.js";
+import { rhythm, shadow } from "./rhythm.js";
 import { bass } from "./bass.js";
 import { melody } from "./melody.js";
 import { psy } from "./psy.js";
@@ -120,7 +120,6 @@ const leanIn = (g, sec, out, LN) => {
 const staggerIn = (g, sec, out, ST) => {
   const n = g.steps || 16, beat = Math.max(1, Math.round(n / 4)), half = Math.max(1, Math.round(n / 2)), en = sec.energy ?? 0.4, rs = rng(g.seed, "stagger", sec.cycle ?? 0, sec.idx ?? 0), head = (t) => t && t !== "." && t !== "-" && t !== "_";
   const lanes = [], tr = out.tracks ?? {};
-  const held = ST.hold?.[sec.idx] ?? [];
   for (const [id, rows] of Object.entries(tr)) if (!ST.skip.includes(id)) lanes.push({ id, bar: (b) => rows[b]?.split(" ") ?? null, put: (b, c) => { rows[b] = c.join(" "); }, bars: rows.length, drum: 1 });
   const flat = (id, o) => { const t = o.pattern.trim().split(/\s+/); lanes.push({ id, t, o, bar: (b) => b * n < t.length ? t.slice(b * n, b * n + n) : null, put: (b, c) => { for (let j = 0; j < n; j++) t[b * n + j] = c[j]; let q = b * n + n; if (c[n - 1] === ".") while (t[q] === "-") t[q++] = "."; }, bars: Math.ceil(t.length / n) }); };
   if (out.bass?.pattern) flat("bass", out.bass); for (const p of out.parts ?? []) if (p.pattern && !ST.skip.includes(p.id)) flat(p.id, p);
@@ -132,7 +131,7 @@ const staggerIn = (g, sec, out, ST) => {
     if (wave.length < ST.min) continue;
     const off = en >= ST.mid || busy >= ST.busy ? beat : half;
     const order = wave.map((l) => [l, rs()]).sort((a, z) => a[1] - z[1]).map(([l]) => l);
-    order.forEach((l, i) => { if (!i || rs() >= ST.odds || held.includes(l.id)) return void 0; const at = Math.min(i * off, n - beat), c = l.bar(b);
+    order.forEach((l, i) => { if (!i || rs() >= ST.odds) return void 0; const at = Math.min(i * off, n - beat), c = l.bar(b);
       if (!c.slice(at).some(head)) return; for (let j = 0; j < at; j++) c[j] = "."; let j = at; while (j < n && c[j] === "-") c[j++] = ".";
       l.put(b, c); picks.push({ id: l.id, bar: b, step: at }); }); }
   for (const l of lanes) if (l.t) l.o.pattern = l.t.join(" ");
@@ -169,7 +168,7 @@ export function section(sec) {
   const KB = { on: 1, sections: ["lock", "groove", "peak"], odds: [0.14, 0.62], mid: 0.35, ...(g.kick_breath ?? {}) };
   if (KB.on && dr.tracks?.kick && bs?.pattern && (KB.sections ?? []).includes(sec.name)) dr.kick_breath = kickBreath(g, sec, dr.tracks.kick, bs.pattern, KB);
   const kick = dr.tracks?.kick;
-  if (kick && bs?.pattern && (g.bass?.kick_clear ?? 1)) bs.pattern = clearUnder(bs.pattern, kick, g.steps || 16, (k) => k !== ".");
+  if (kick && bs?.pattern && bs.riff !== "kickon" && (g.bass?.kick_clear ?? 1)) bs.pattern = clearUnder(bs.pattern, kick, g.steps || 16, (k) => k !== ".");
 
   const ALL = melody(g, sec, R), parts = ALL.slice(0, g.voices), nNotes = (p) => (p?.pattern ?? "").split(/\s+/).filter((x) => /^[a-g]/.test(x)).length, isMo = (p) => g.melody?.jobs?.[p.id]?.job === "motion", isLine = (p) => !isMo(p) && !["space"].includes(g.melody?.jobs?.[p.id]?.job) && !["bed", "sweep", "wall"].includes(p.id);
   { const M = g.melody ?? {}, lead = (M.lead_in ?? []).includes(sec.name) ? ALL.find((p) => p.id === M.lead_id) : null;
@@ -219,10 +218,7 @@ export function section(sec) {
   if (low6 && trim.hat) trim.hat = dbm(trim.hat, g.balance?.low6_hat_db ?? 5);
   if (low6 && trim.bass) trim.bass = dbm(trim.bass, g.balance?.low6_bass_db ?? -1.1);
   const SM = dr.feel?.snare?.mat; if (SM && SM.f < (g.balance?.low_snare_f ?? 400) && trim.snare) trim.snare = dbm(trim.snare, g.balance?.low_snare_db ?? -13);
-  const TDB = g.balance?.track_db ?? { 0: { snare: -0.6, hat: -0.9, acid: 0.8, wood_a: 2.2 }, 1: { snare: -4 }, 2: { hat: 1.8, zapfx: 0.8 }, 3: { snare: 5, bass: -1.9, zapfx: 3.3 }, 4: { bed: -4.5, snare: -0.7, bass: 7.6, hat: 1, zapfx: -2.6 }, 5: { snare: 4.7, bass: 0.9 },
-    6: { bed: -4.5, snare: 0.5, bass: 11.6, hat: 4.5, ohat: 3.9, zapfx: 3.9 }, 7: { snare: -8.6, bass: 2.4, hat: 6.2, acid: -8.2, zapfx: 2 }, 8: { snare: -5.5, bass: 0.5, hat: -2.6, zapfx: -12.2 }, 9: { snare: 0.6, bass: 3.5, zapfx: 10.2 } };
-  for (const [id, d] of Object.entries(TDB[sec.cycle] ?? {})) trim[id] = dbm(trim[id], d);
-  if (TDB[sec.cycle]?.bass == null) { const BT = g.balance?.bass_timbre_db ?? { "zenonesque:square-pocket": 8.9, "swamp-dub:pulse-hollow": 0.8, "swamp-dub:rubber-sub": 6.1, "halftime:rubber-sub": 6, "goa:tri-roll": 2.1, "zenonesque:sine-sub": -1.1, "goa:pulse-hollow": 0.9, "zenonesque:pulse-hollow": 8.2, "bush-prog:square-pocket": 2.7 }, d = BT[`${bs?.style}:${bs?.timbre}`]; if (d) trim.bass = dbm(trim.bass, d); }
+  { const BT = g.balance?.bass_timbre_db ?? { "zenonesque:square-pocket": 8.9, "swamp-dub:pulse-hollow": 0.8, "swamp-dub:rubber-sub": 6.1, "halftime:rubber-sub": 6, "goa:tri-roll": 2.1, "zenonesque:sine-sub": -1.1, "goa:pulse-hollow": 0.9, "zenonesque:pulse-hollow": 8.2, "bush-prog:square-pocket": 2.7 }, d = BT[`${bs?.style}:${bs?.timbre}`]; if (d) trim.bass = dbm(trim.bass, d); }
   for (const [id, d] of Object.entries((g.balance?.section_db ?? { break: { hat: -6, ohat: -6, shaker: -6 } })[sec.name] ?? {})) trim[id] = dbm(trim[id], d);
   const out = arrange(g, sec, R, { ...dr, bass: bs, parts, psy: events, trim, wash, motion: moved });
   if (g.opening_pick) out.opening = g.opening_pick;
@@ -230,7 +226,7 @@ export function section(sec) {
   const DROP = dropOf(g, sec);
   if (!DROP) { { const LN = { on: 1, skip: ["kick", "snare"], base: 0.2, span: 0.6, lo: 0.2, hi: 0.55, with_bass: 0.2, bass_off: -0.15, bass_kick: 0.25, late: 0.3, ...(g.entry_lean ?? {}) };
     if (LN.on) out.lean = leanIn(g, sec, out, LN); }
-  { const ST = { on: 1, skip: ["kick", "snare"], min: 2, mid: 0.5, busy: 3, odds: 0.85, hold: { 3238: ["midbass_ans"] }, ...(g.entry_stagger ?? {}) };
+  { const ST = { on: 1, skip: ["kick", "snare"], min: 2, mid: 0.5, busy: 3, odds: 0.85, ...(g.entry_stagger ?? {}) };
     if (ST.on) out.stagger = staggerIn(g, sec, out, ST); } }
   const alone = g.bass?.alone_bars ?? 2;
   const kick2 = out.tracks?.kick ?? [], bs2 = out.bass;
@@ -470,6 +466,7 @@ export function section(sec) {
   { const br = Math.max(0.4, Math.min(1.8, +g.melody?.brightness || 1)); if (out.bass && typeof out.bass.cutoff === "number") out.bass.cutoff = Math.round(out.bass.cutoff * Math.sqrt(br)); out.bright_air = Math.max(-0.3, Math.min(0.3, (br - 1) * 0.5)); }
   out.kit_air_bias = Math.round(Math.max(-0.6, Math.min(0.6, (SPR - 1) * 0.3 + (out.bright_air ?? 0))) * 1000) / 1000;
   out.parts = (out.parts ?? []).filter((p) => typeof p.pattern !== "string" || p.events?.length || /(^|\s)[a-g]/.test(p.pattern));
+  shadow(g, sec, R, out);
   return out;
 }
 

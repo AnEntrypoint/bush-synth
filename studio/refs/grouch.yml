@@ -169,6 +169,84 @@ signatures:
     what_it_does: "80 bpm half-time: sub808 on beat 1 and the 'and' of 2, dub stab on offbeats into long echo"
     recipe: { inst: synth.synth, params: { preset: dub_stab, delay_time: '3/8', delay_fb: 0.55, delay_wet: 0.45, cutoff: 1800, reverb_wet: 0.25 } }
     evidence: "measured Lower Doses 80 bpm, sub on 16ths 1/3, LUFS -11.9"
+  - sound: saw pad wash (two tails)
+    role: atmosphere / transition
+    what_it_does: "a short saw pluck whose reverb wet rises with it, so a dry stab turns to wash. Two takes: the tail cut dead on the bar, for a break edge, and the tail left to fade, for a groove. Reversed, it is the tension builder at the start of a bar, never a noise riser"
+    recipe: { inst: synth.synth, params: { osc1: saw, unison: 2, detune: 0, hpf_reso: 0.28, amp_env: pluck, drive: 0.15, reverb_time: 0.8, reverb_size: 0.65, reverb_wet_env: { rate: '1bar', depth: 0.75, shape: rise }, reverb_lowcut: 250, tail: [cut, fade], reverse_take: true } }
+    adapt: { reverb_time: 'bar_s * (0.5 + 0.5 * energy)', reverb_wet_env.depth: '0.5 + 0.3 * (1 - energy)', reverb_lowcut: 'max(180, root_hz * 4)', tail: 'next_section_is_break ? cut : fade', reverse_take: 'phrase_end_before_section_change' }
+    evidence: "Grouch style study video, ch. 2 (transcript lanmower 12-06): Vital, unison 2 at 0 detune, HPF res 25-30, LFO in envelope mode 1/1 on reverb mix to 75%, reverb time ~80%, pre low cut"
+  - sound: hollow FM stab pluck
+    role: answer / hook
+    what_it_does: "deeper FM stab, written on C in a grid and transposed to the key (G = -5). The filter closes before the amp does, so the tail goes dark. Two octave takes, low and high, picked by ear. Phase resets random so no two hits match"
+    recipe: { inst: synth.synth, params: { osc1: saw, osc2: sine, osc2_oct: -1, osc2_level: 0, fm: 'osc2>osc1', lpf_reso: 0.25, amp_env: { a: 0, d: 0.18, s: 0 }, filt_env: { a: 0, d: 0.08, s: 0 }, comp_single_band_mix: 0.4, drive: 0.2, phase_rand: true, octave_takes: [-1, 0], transpose: -5 } }
+    adapt: { transpose: 'key_root - written_root', amp_env.d: 'step16_s * (1.5 + energy)', filt_env.d: 'amp_env.d * 0.45', octave_take: 'mid_band_owned_below ? 0 : -1', fm_depth: '0.15 + 0.15 * energy' }
+    evidence: "Grouch style study ch. 3: osc2 sine an octave down at level 0 FMing osc1; separate pluckier filter envelope; single-band compressor on mix; light distortion"
+  - sound: dub siren whoop
+    role: fx throw
+    what_it_does: "a sine swept up to two octaves along a drawn curve, sine-folded about 9 dB, through a high-pass that follows the drive like a megaphone. Then chorus, a low cut, a 65 ms delay and reverb. Takes vary by curve, delay length and reverb size, short whoop to long warp. Pitch barely matters"
+    recipe: { inst: synth.synth, params: { osc1: sine, pitch_env: { semis: 24, shape: drawn, smooth: 0 }, comp: multiband_crisp, fold: 9, post_hpf_follows_drive: true, chorus: 0.5, lowcut: 200, delay_time_s: 0.065, delay_fb: 0.5, reverb_wet: 0.35, takes: [whoop, long_tail, warp] } }
+    adapt: { delay_time_s: 'beat_s / 8 (≈65 ms at 115 bpm; snaps to the tempo)', pitch_env.semis: '12 + 12 * energy', reverb_size: 'section == break ? 0.85 : 0.5', take: 'energy < 0.4 ? warp : energy < 0.75 ? long_tail : whoop' }
+    evidence: "Grouch style study ch. 4: LFO on pitch at 24 semitones, sine fold drive 9 dB, post filter HP modulated with drive, chorus, filter, delay 0.065 s, reverb"
+  - sound: rhythmic warm grid
+    role: groove / transition
+    what_it_does: "a saw down two octaves with a small unison spread. Its low-pass is cut by a 1/8 envelope LFO, and the same LFO drives a second filter. Then sine fold, chorus with the feedback up, and a sharper envelope on a 24 dB filter that cuts the chorus tail. Two stepping notes make the transition. One long-envelope take is reversed into a swell"
+    recipe: { inst: synth.synth, params: { osc1: saw, osc1_oct: -2, unison: 2, detune: 0.09, lpf_lfo: { rate: '1/8', mode: envelope, smooth: 0 }, filt2_same_lfo: true, fold: 0.35, chorus_fb: 0.6, post_lpf: { slope: 24, env: sharp }, swell_take: { release: long, reverse: true } } }
+    adapt: { lpf_lfo.rate: 'energy > 0.7 ? 1/16 : 1/8', detune: '0.05 + 0.06 * energy', osc1_oct: 'root_hz * 4 inside 160-260 Hz', post_lpf.env: 'step16_s * 0.6', swell_take: 'on the bar before a section with energy rising by more than 0.2' }
+    evidence: "Grouch style study ch. 5: unison 2 ~9%, LFO env mode 1/8 on osc filter, same LFO on filter 1, sine fold with drive down, chorus feedback up, 24 dB post filter on a sharp envelope"
+  - sound: panned twin squelch
+    role: texture / call-response
+    what_it_does: "two dry squelches, no effects at all: one LFO rides cutoff and transpose together, a second LFO pans the oscillator, so one squelch lands left and the next right"
+    recipe: { inst: synth.synth, params: { lfo1: { targets: [cutoff, transpose], shape: progression }, lfo2: { target: pan, depth: 0.9 }, fx: none } }
+    adapt: { lfo1.rate: 'beat_s * (energy > 0.7 ? 0.5 : 1)', lfo1.transpose_depth: '7 * energy semitones', lfo2.depth: '0.6 + 0.3 * energy', density: 'call-response: only where the lead rests' }
+    evidence: "Grouch style study ch. 6: LFO on filter cutoff + transpose, LFO on oscillator pan, no FX"
+  - sound: single squelch curve
+    role: texture
+    what_it_does: "same squelch, no pan: a different curve on cutoff and transpose, fully dry. The variation is in the curve shape alone"
+    recipe: { inst: synth.synth, params: { lfo1: { targets: [cutoff, transpose], shape: curve_b }, fx: none } }
+    adapt: { curve: 'seeded per track, never the twin squelch curve', lfo1.transpose_depth: '5 * energy semitones' }
+    evidence: "Grouch style study ch. 6, second squelch"
+  - sound: bounce-and-pick workflow
+    role: method
+    what_it_does: "every patch is rendered as several takes (tail cut/fade, octave low/high, curve A/B, reversed), colour-coded, and the arrangement cherry-picks per bar. In our engine: each voice keeps 2-4 seeded takes and the arranger picks one per phrase, never the same take twice running"
+    recipe: { inst: method, params: { takes_per_voice: [2, 4], pick: per_phrase, no_repeat: true } }
+    adapt: { takes_per_voice: 'round(2 + 2 * section_variety)', pick: 'seeded per phrase, no repeat of the last take' }
+    evidence: "Grouch style study chs. 2-5: renders variations, chops and colours them, reverses for builders, cherry-picks the best"
+  - sound: zenonesque kick-on gallop bass
+    role: bass
+    what_it_does: "a saw an octave down, mono legato with portamento. Unlike psytrance it hits WITH the kick, and every second note moves one 16th off the kick, so the groove syncopates. Both are ducked under the kick, so the hit is felt, not heard. 3rd and 4th harmonics boosted for a mid grind. A second pluck envelope accents the shifted note. A slide at the bar end. Low mids smeared round (a dispersion allpass at ~30%), light mid saturation, high-pass at 20 and a mid dip"
+    recipe: { inst: synth.synth, params: { osc1: saw, phase_rand: 0, oct: -1, mono: true, legato: true, glide: 0.05, lpf: { slope: 24, mode: mg_low }, duck_shape: 'third-across, full out then settle', harm_boost: { h3: 3, h4: 3 }, pluck_env: { a: 0, d: 0.12, s: 0.4 }, disperse_lowmid: 0.3, sat_himid: 0.2, hpf: 20, mid_dip_db: -2, pattern_16: "KB.b K.Bb" } }
+    adapt: { glide: 'step16_s * 0.4, only into the last note of the bar or phrase', lpf.cutoff: 'root_hz * (6 + 10 * energy)', harm_boost: '2 + 2 * energy dB, drops when a lead owns 300-800 Hz', duck_depth: 'kick sub tail / step16_s', disperse_lowmid: '0.2 + 0.15 * energy', pattern: 'seeded per track: on-kick pairs with every 2nd shifted ±1 step; sub stays in the 41-55 Hz rule', sat_himid: 'kept below the clean-bass rule: harmonics come from the oscillator, not distortion' }
+    evidence: "Grouch Zenonesque bass video (transcript lanmower 12-06): Serum basic saw, random off, oct -1, mono legato portamento, MG low 24, LFO Tool duck, FFT mid harmonics 3-4 boosted, second envelope accent on the shifted note, Disperser lowmids ~30%, saturator mix down, 20 Hz HPF, mid cut"
+  - sound: random sample-and-hold squelch
+    role: texture / call-response
+    what_it_does: "a saw dropped four octaves. Random S&H at 1/16 moves the pitch about halfway, and a second random moves a 24 dB band-pass cutoff about three quarters. A compressor lifts the top, a 24 dB filter at low res is hand-ridden, reverb goes on after the chop. Rendered long and dry, chopped in quarter-bar steps, the dull slices muted, the rest faded clean. They're placed sparsely in groove slots and gather into two groups: dense for energetic parts, sparse for breaks"
+    recipe: { inst: synth.synth, params: { osc1: saw, oct: -4, pitch_sh: { rate: '1/16', depth: 0.5 }, bp: { slope: 24 }, cutoff_sh: { rate: '1/16', depth: 0.75 }, comp_top: 0.3, post_lpf: { slope: 24, reso: 0.1, ride: hand }, fx_after_chop: [reverb, delay], slice: '1/4', keep: 'best slices, faded', density: sparse } }
+    adapt: { 'pitch_sh.rate': 'energy > 0.7 ? 1/32 : 1/16', 'cutoff_sh.depth': '0.5 + 0.35 * energy', 'bp.center': 'root_hz * (8 + 24 * energy)', post_lpf.ride: 'follows the section brightness curve', slice: 'beat_s', 'keep': 'seeded per track; slices whose band the lead owns are muted', group: 'energy > 0.6 ? dense : sparse', placement: 'only in gaps the lead and bass leave' }
+    evidence: "Grouch squelch video (transcript lanmower 12-06): Vital saw -48 st, random S&H 1/16 on pitch ~half, BP 24 dB random cutoff ~3/4, comp, 24 dB filter automated, reverb; render long, remove time FX, chop 1/4, mute weak, fade, arrange sparsely, two coloured groups"
+  - sound: playful sine theme
+    role: lead / theme
+    what_it_does: "a plain sine, a little high-pass and a touch of reverb. The sound is in the writing: a playful line, slightly off grid, ending in a triplet run of six notes against the 4/4 (polyrhythm). Minor key"
+    recipe: { inst: synth.synth, params: { osc1: sine, hpf: 300, reverb_wet: 0.15, phrase: { ends_in_triplets: 6, off_grid_ms: 8 }, mode: minor } }
+    adapt: { hpf: 'root_hz * 6', off_grid_ms: 'step16_s * 1000 * 0.06', triplet_run: 'last bar of every 2nd or 4th phrase, seeded', reverb_wet: '0.1 + 0.15 * (1 - energy)', register: 'above whatever owns 300-800 Hz' }
+    evidence: "Grouch squelch video ch. 4: basic sine, HPF, reverb; last six notes triplets, slightly off grid; G minor"
+  - sound: dub delay accelerating into a pad
+    role: transition
+    what_it_does: "a copy of the theme goes only to a 100%-wet ping-pong delay send with regen up. The delay rate is automated, smoothed so it speeds up, and the delay feeds a reverb send that rises. The tail becomes a pad that carries into the next section. The original theme stays dry"
+    recipe: { inst: fx.send_delay, params: { src: theme_copy, mode: pingpong, wet: 1.0, regen: 0.6, rate_ramp: accelerate, to_reverb_ramp: rise, capture: true } }
+    adapt: { rate_ramp: 'from 3/16 to 1/32 over the last 2 bars before a section change', regen: '0.45 + 0.25 * next_energy', to_reverb_ramp: 'over the same 2 bars', cut: 'gate before the downbeat if the next section has a kick, else let the pad carry' }
+    evidence: "Grouch squelch video ch. 4: theme duplicated, delay as send (colour copy) 100% mix ping-pong, regen up, rate automated and smoothed, delay sent to reverb automated upward, captured as its own tracks"
+  - sound: warped delay hits
+    role: transition / polyrhythm
+    what_it_does: "short hits (hats, claps, kicks, or a sine) run through delays whose time is modulated: by a ramp, giving a whoop, or by an envelope follower. A sample-and-hold that re-triggers on each hit gives every hit its own random. Parallel delays get different randoms. Rendered, chopped, often reversed. One use: the main hit on the beat and the warped tails around it, as a short polyrhythm"
+    recipe: { inst: fx.warp_delay, params: { src: [hat, clap, kick, sine], delay_time_mod: [ramp, env_follow], sh_on_hit: true, parallel: 2, reverse_take: true, span_bars: 1 } }
+    adapt: { delay_range: 'step16_s * 0.25 to step16_s * 3', src: 'whatever percussion voice the section already plays, so it belongs', use: 'energy rising ? reversed into a downbeat : hit on beat with tails, 1-2 bars only', parallel: 'energy > 0.6 ? 2 : 1' }
+    evidence: "Grouch squelch video ch. 5: delay frequency modulated by a ramp (whoop), Snap Heap envelope followers on delay time, S&H LFO retriggered by gate on input, parallel delays, hats/claps/kicks, chop, reverse, polyrhythmic tails around an on-beat hit"
+  - sound: leads trade, never stack
+    role: arrangement
+    what_it_does: "two leads written through the whole part sound linear and too much. Keep the full lines aside, cut half the length away, thin what is left into bursts with gaps of 3-4 steps, and place the two leads A then B so they never sound together. One bigger delay with more feedback blurs the gap, so it reads as one layer doing different things. With no summing, each lead can sit louder. Fewer, smaller pieces also make variations quick: drop pieces for the calm version, add them back as it builds"
+    recipe: { inst: method, params: { keep_share: 0.5, gap_steps: [3, 4], order: alternate, overlap: 0, delay_steps: 6, delay_fb_up: true, level_up: true } }
+    adapt: { keep_share: '0.35 + 0.3 * energy of the phrase', gap_steps: '3 + round(2 * (1 - energy))', turn_bars: '2 bars per lead; a one-bar turn leaves orphan bars the arranger cuts', delay_time: 'the dotted value nearest half the silent gap, in steps * step16_s', delay_fb: 'echo_floor^(delay_time / gap_s), echo_floor about -24 dB: the echo fades as the other lead enters', level: 'set by the lead role line against the kick, not by hand', variation: 'calm phrases keep the first burst only; each later phrase adds one piece back', fx: 'melodic lead gets delay + reverb, FM lead reverb only' }
+    evidence: "lead call-and-response walkthrough (transcript lanmower 12-06): chop on grid, delete half, gaps of 3-4, A/B the leads, bigger delay time and feedback to blur the gap, more headroom so levels go up, pieces make variations"
 not_us:
   - "we write melodies: Grouch puts 85%+ of groove energy under 500 Hz and lets timbre (formant, FM index, filter) be the melody; our sections read 'synth-pop bright melodic' (critique tonal .5-.9)"
   - "we master to -9 LUFS: Grouch previews median -11.35 integrated, crest 13.7 dB; transients breathe"

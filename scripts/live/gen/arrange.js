@@ -45,6 +45,8 @@ export function arrange(g, sec, R, out) {
       report.harm = layers.map((l) => ({ id: l.id, kind: l.kind, role: l.role, bars: l.bars, pan: l.pan }));
     }
   }
+  if (out.bass?.pattern) { const n = Math.max(1, g.steps ?? 16), lanes = [out.bass.pattern, ...(out.parts ?? []).filter((p) => ["midbass", "midbass_ans"].includes(p.id)).map((p) => p.pattern)].map((x) => String(x ?? "").trim().split(/\s+/)), len = Math.max(...lanes.map((t) => t.length)), gaps = [];
+    for (let b = 0; b * n < len; b++) { const e = []; for (let st = 0; st < n; st++) { const i = b * n + st; if (!lanes.some((t) => /[a-g]/.test(t[i] ?? ".") || t[i] === "-")) e.push(st); } gaps.push(e); } out.bass.gaps = gaps; }
   const SC = C.cap?.sections?.[sec.name];
   if (SC && !SC.late) report.cap = capPass(g, sec, out, C.cap && { ...C.cap, ...SC });
   out.arrange = report;

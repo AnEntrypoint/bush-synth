@@ -35,7 +35,7 @@ KNOBS = dict(
     formant=0.0, vowel=0.0, vowel_env=0.0, chorus=0.0, crush=0.0, decimate=0.0, post_drive=0.0, post_lpf=18000.0,
     hpf=25.0, low_shelf=0.0, hiss=0.0, delay_wet=0.0, delay_time=0.33, delay_fb=0.35, delay_lpf=3500.0, delay_pp=1.0,
     reverb_wet=0.0, reverb_size=0.5, reverb_damp=0.5, width=1.0, character=0.5, phaser=0.0, phaser_rate=0.25,
-    phaser_fb=0.6, key_lvl=0.0, body=0.0, body_lvl=1.0, tape=0.0, pluck_damp=0.5, pluck_bright=0.6, level=1.0, lv=0.0, ratch=0.0, ratch_r0=4.0, ratch_r1=60.0, ratch_t=1.0, dop=0.0, dop_rate=0.5, shep=0.0, shep_t=8.0,
+    phaser_fb=0.6, key_lvl=0.0, body=0.0, body_lvl=1.0, tape=0.0, pluck_damp=0.5, pluck_bright=0.6, level=1.0, lv=0.0, ratch=0.0, ratch_r0=4.0, ratch_r1=60.0, ratch_t=1.0, dop=0.0, dop_rate=0.5, shep=0.0, shep_t=8.0, smear=0.0, smear_hz=130.0,
     mod1_shape=0, mod1_rate=0.25, mod1_depth=0.0, mod1_dst=0, mod2_shape=0, mod2_rate=0.25, mod2_depth=0.0, mod2_dst=0,
     mod3_shape=0, mod3_rate=0.25, mod3_depth=0.0, mod3_dst=0, mod4_shape=0, mod4_rate=0.25, mod4_depth=0.0, mod4_dst=0,
 )
@@ -183,7 +183,8 @@ voice(k, fq, graw) = (oL*amp, oR*amp) with {{
   aenv = max(en.adsre(max(0.0015, c_a), max(0.002, c_d), c_s, max(0.003, c_r), gate), c_body_lvl * en.are(0.0015, max(0.002, c_d), bhold));
   fenv = en.adsre(max(0.0005, c_fa), max(0.002, c_fd), c_fs, max(0.003, c_fr), gate);
   aenv2 = en.adsre(0.002, max(0.002, c_accent_decay), 0.0, 0.1, gate);
-  FMON = (int(c_osc1_wave) == 6) | (int(c_osc2_wave) == 6);
+  O2ON = (c_osc2_wave > 0.5) & (max(0.0, min(1.0, c_osc2_mix + {M('osc2_mix')})) > 0.0005);
+  FMON = (int(c_osc1_wave) == 6) | ((int(c_osc2_wave) == 6) & O2ON);
   ienv = (1-c_fm_env) + c_fm_env*enable(en.adsre(0.001, max(0.005, c_fm_decay), 0.0, max(0.005, c_fm_decay), gate), FMON)*(0.5+0.5*velg);
   lfo1 = enable(lfosh(c_lfo1_shape, c_lfo1_rate, 1777 + 31*k), c_lfo1_depth != 0)*c_lfo1_depth;
   lfo2 = enable(lfosh(c_lfo2_shape, c_lfo2_rate, 3511 + 57*k), c_lfo2_depth != 0)*c_lfo2_depth;
@@ -214,7 +215,7 @@ voice(k, fq, graw) = (oL*amp, oR*amp) with {{
   gl(x) = sqrt(max(0.0, (1 - x)/2))*sqrt(2.0); gr(x) = sqrt(max(0.0, (1 + x)/2))*sqrt(2.0);
   o1L = ug*(o1 + U*0.62*(sA*gl(-pn(1.0)) + sB*gl(pn(0.5)) + sC*gl(-pn(0.5)) + sD*gl(pn(1.0))));
   o1R = ug*(o1 + U*0.62*(sA*gr(-pn(1.0)) + sB*gr(pn(0.5)) + sC*gr(-pn(0.5)) + sD*gr(pn(1.0))));
-  o2 = wave(c_osc2_wave, f*dr2*pow(2.0, (c_osc2_semi + c_osc2_cents/100.0)/12.0), 0.5, c_osc2_ratio, c_osc2_index);
+  o2 = enable(wave(c_osc2_wave, f*dr2*pow(2.0, (c_osc2_semi + c_osc2_cents/100.0)/12.0), 0.5, c_osc2_ratio, c_osc2_index), O2ON);
   OM = max(0.0, min(1.0, c_osc2_mix + {M('osc2_mix')})); on2 = c_osc2_wave > 0.5; mix1 = 1 - OM*on2; mix2 = OM*on2;
   sb = c_sub*select2(c_sub_wave > 0.5, wsine(f*0.5, 0.0), wpulse(f*0.5, 0.0, 0.5));
   ex = sb + c_noise*nz + CH*0.004*nz{oscx};
@@ -231,16 +232,28 @@ voice(k, fq, graw) = (oL*amp, oR*amp) with {{
   kl = select2(c_key_lvl > 0.0005, 1.0, enable(min(4.0, pow(1.0 + pow(max(10.0, c_hpf)/max(20.0, fq), 4.0), 0.25*c_key_lvl)), c_key_lvl > 0.0005));
   amp = kl*chop*max(0.0, 1 + {M('amp')})*aenv*velg*(1 + c_accent*0.7*acc)*(1 - c_lfo1_amp*(0.5 + 0.5*m1))*(1 - c_lfo2_amp*(0.5 + 0.5*m2));
   R = max(0.0, min(0.99, c_reso + {M('reso')}));
-  filt(x) = esel(7, c_filter_mode, x, (x : ve.moog_vcf_2bn(min(0.96, R*0.96), cut)), (x : fi.svf.lp(cut, 0.6 + R*14.0)),
-    (x : fi.svf.hp(cut, 0.6 + R*10.0)), (x : fi.svf.bp(cut, 0.8 + R*12.0)), (x : fi.svf.notch(cut, 0.6 + R*4.0)),
+  tnA(fc) = w*(15.0 - w*w)/(15.0 - 6.0*w*w) with {{ w = ma.PI*min(fc, 0.45*ma.SR)/ma.SR; }};
+  svc(fc, q, x) = (lp ~ si.bus(2)) : (!, !, _, _) with {{ g = tnA(fc); kq = 1.0/q; a1 = 1.0/(1.0 + g*(g + kq)); a2 = g*a1; a3 = g*a2;
+    lp(i1, i2) = 2.0*v1 - i1, 2.0*v2 - i2, v1, v2 with {{ v3 = x - i2; v1 = a1*i1 + a2*v3; v2 = i2 + a2*i1 + a3*v3; }}; }};
+  mg2(res, fr) = fi.tf2np(b0/d1, 2.0*b0/d1, b0/d1, 2.0*(a01 - c2)/d1, (a01 - a11*c + c2)/d1) : fi.tf2np(b0/d2, 2.0*b0/d2, b0/d2, 2.0*(a02 - c2)/d2, (a02 - a12*c + c2)/d2)
+    with {{ c = 1.0/tnA(max(fr, 20.0)); c2 = c*c; k = sqrt(2.0)*0.99999*res; b0 = 1.0; s2k = sqrt(2.0)*k;
+      a11 = 2.0 + s2k; a12 = 2.0 - s2k; a01 = 1.0 + s2k + k*k; a02 = 1.0 - s2k + k*k; d1 = a01 + a11*c + c2; d2 = a02 + a12*c + c2; }};
+  sLP(fc, q, x) = svc(fc, q, x) : (!, _);
+  sHP(fc, q, x) = svc(fc, q, x) : (\\(b, l).(x - b/q - l));
+  sBP(fc, q, x) = svc(fc, q, x) : (_, !) : *(1.0/q);
+  sNT(fc, q, x) = svc(fc, q, x) : (_, !) : \\(b).(x - b/q);
+  filt(x) = esel(7, c_filter_mode, x, (x : mg2(min(0.96, R*0.96), cut)), sLP(cut, 0.6 + R*14.0, x),
+    sHP(cut, 0.6 + R*10.0, x), sBP(cut, 0.8 + R*12.0, x), sNT(cut, 0.6 + R*4.0, x),
     (x : ve.diodeLadder(nf(cut), 0.707 + R*18.0)));
   VW = max(0.0, min(4.0, c_vowel + MT(5) + c_vowel_env*fenv + m1*c_lfo1_vowel + m2*c_lfo2_vowel));
   F0 = {fx[0]}; F1 = {fx[1]}; F2 = {fx[2]};
-  fmt(x) = x*(1-c_formant) + enable(c_formant*2.2*(fi.resonbp(F0, max(1.0, F0/80.0), 1.0)(x)
-    + fi.resonbp(F1, max(1.0, F1/100.0), 0.55)(x) + fi.resonbp(F2, max(1.0, F2/150.0), 0.3)(x)), c_formant > 0.0005);
+  fmt(x) = x*(1-c_formant) + enable(c_formant*2.2*(sBP(F0, max(1.0, F0/80.0), x)
+    + 0.55*sBP(F1, max(1.0, F1/100.0), x) + 0.3*sBP(F2, max(1.0, F2/150.0), x)), c_formant > 0.0005);
   drv(x) = sat(x, c_drive + 0.25*CH);
-  oL = sL : shp : drv : filt : fx2 : fmt;
-  oR = sR : shp : drv : filt : fx2 : fmt;
+  KD = c_drive + 0.25*CH; sG = (1 + KD*4.0)/(1 + KD*1.6);
+  oM = (sL + sR)*0.5 : shp : drv : filt : fx2 : fmt;
+  oS = enable((sL - sR)*0.5*sG : filt, UO);
+  oL = oM + oS; oR = oM - oS;
 }};
 act(g) = (g > 0) : (max ~ *(exp(-1.0/(ma.SR*(max(0.003, c_r) + 0.25)/7.0)))) : >(0.001);
 byp(on, fx, x) = select2(on, x, enable(fx(x), on));
@@ -262,6 +275,10 @@ st_tape(l, r) = select2(TP > 0.0005, l, enable(tw(l, 0.0), TP > 0.0005)), select
 tone(x) = select2(c_post_lpf < 17999.0, x, enable(fi.lowpass(2, max(100.0, c_post_lpf), x), c_post_lpf < 17999.0));
 eq = tone : fi.low_shelf(c_low_shelf, 140.0) : fi.highpass(2, max(10.0, c_hpf));
 st_eq = eq, eq;
+SM = c_smear;
+dsp(x) = x : fi.highpass(2, max(60.0, c_smear_hz)) <: _, (fi.tf1(-0.62, 1.0, -0.62) : fi.tf1(-0.81, 1.0, -0.81) : fi.tf1(-0.9, 1.0, -0.9) : fi.tf1(-0.95, 1.0, -0.95)) : -;
+smr(x) = x + SM*enable(dsp(x), SM > 0.0005)*(-1.0);
+st_smear = smr, smr;
 hz(sd) = rnd(sd) : fi.lowpass(1, 7000.0);
 st_hiss(l, r) = l + c_hiss*0.03*enable(hz(1777), c_hiss > 0), r + c_hiss*0.03*enable(hz(9311), c_hiss > 0);
 D = max(2.0, min(131000.0, c_delay_time*ma.SR + c_dop*ma.SR*0.025*sin(2*ma.PI*ph(max(0.01, c_dop_rate), 0.0)))); FB = c_delay_fb; PP = c_delay_pp;
@@ -279,7 +296,7 @@ st_width(l, r) = (l+r)*0.5 + (l-r)*0.5*c_width, (l+r)*0.5 - (l-r)*0.5*c_width;
 st_level(l, r) = l*(c_level + MT(6)), r*(c_level + MT(6));
 lev(l, r) = l*gm, r*gm with {{ p = (l*l + r*r)*0.5 : si.smooth(ba.tau2pole(4.0)); gr = select2(c_lv > 0, 1.0, max(0.25, min(4.0, c_lv / sqrt(max(p, 1e-9))))); gm = select2(c_lv > 0, 1.0, gr : ba.sAndH(p > 1e-7) : si.smooth(ba.tau2pole(3.0))); }};
 {postx}
-post = st_chorus : {'st_ufx : st_mpan : ' if tier >= 1 else ''}st_dirt : st_phaser : st_tape : st_eq : st_hiss : st_delay : st_pan : st_width : st_level : fi.dcblocker, fi.dcblocker;
+post = st_chorus : {'st_ufx : st_mpan : ' if tier >= 1 else ''}st_dirt : st_phaser : st_tape : st_smear : st_eq : st_hiss : st_delay : st_pan : st_width : st_level : fi.dcblocker, fi.dcblocker;
 }};
 '''
 

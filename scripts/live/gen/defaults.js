@@ -22,6 +22,13 @@ export const RHYTHM = {
     tech: { decay: 0.11, pitch_env: 8, pitch_time: 0.01, tone: 0.58, click: 0.85, knock: 1, env_shape: 2.6, body_sat: 0.7, click_hz: 4500, click_ms: 1 },
   },
   kick_contour_mix: 0.6,
+  shadow: {
+    on: 1, styles: ["zenonesque", "bush-prog", "swamp-dub", "tech-funk"], sections: ["lock", "groove", "peak"], bars_max: 0.35, phrase_bars: 4, poly: 1,
+    voices: ["congahi", "congalo", "bongo", "rim", "wood", "wood_g", "wood_a", "wood_b"],
+    follow: { lo: 0.5, slope: 0.4, cap: 0.9, token: "o", run_max: 2 },
+    roll: { lo: 0.25, slope: 0.35, cap: 0.6, min_gap: 3, phrase_bars: 4, cells: [[3, 4], [5, 8]], token: "o", end_token: "x", over_kick: 1, fill_max: 0.6 },
+    kick: { on: 0, full: 8, gain: 0.25, max: 0.25 },
+  },
   snare_vary: { tune: [200, 260], decay: [0.065, 0.095], snappy: [0.8, 1.0], tone: [0.45, 0.8] },
 
   materials: {
@@ -105,7 +112,7 @@ export const BASS = {
   mutate_events: 2, mutate_memory: 2, mutate_move: 0.7, mutate_jump: 0.35,
 
   layers: {
-    zenonesque: { plan: ["rolling-sub", "harm:fm-pluck", "harm:grunt"], riff: "rolling", riffs: ["rolling", "triplet", "dotted", "skip", "funk", "pocket"], patch: { osc1_wave: 5, osc1_index: 0, fm_env: 0, sub: 0.9, envmod: 0.6, a: 0.002, d: 0.11, s: 0.45, r: 0.03 } },
+    zenonesque: { plan: ["rolling-sub", "harm:fm-pluck", "harm:grunt"], riff: "rolling", riffs: ["rolling", "triplet", "dotted", "skip", "funk", "pocket", "kickon"], patch: { osc1_wave: 5, osc1_index: 0, fm_env: 0, sub: 0.9, envmod: 0.6, a: 0.002, d: 0.11, s: 0.45, r: 0.03 } },
     "bush-prog": { plan: ["fm-offbeat-sub", "harm:slap", "harm:funk-gtr"], riff: "offbeat", riffs: ["offbeat", "funk", "pocket", "skip", "dotted"], grunt: 1, patch: { osc1_wave: 6, osc1_ratio: 2, osc1_index: 0.45, fm_env: 1, fm_decay: 0.09, envmod: 1.2, d: 0.14, s: 0.35, r: 0.04, sub: 0.6 } },
     "swamp-dub": { plan: ["sine-swell", "sub-drop", "harm:vowel", "harm:fm-pluck"], riff: "dub", riffs: ["dub", "answer", "pocket"], glide: 1, drop: { odds: 0.35, every: 8, from_hz: 110, to_hz: 36 }, patch: { osc1_wave: 5, osc1_index: 0, fm_env: 0, a: 0.035, d: 0.4, s: 0.85, r: 0.18, sub: 0.85, envmod: 0.3 } },
     halftime: { plan: ["sine-swell", "sub-drop", "harm:vowel", "harm:grunt"], riff: "dub", riffs: ["dub", "answer", "dotted"], glide: 1, drop: { odds: 0.3, every: 16, from_hz: 110, to_hz: 36 }, patch: { osc1_wave: 5, osc1_index: 0, fm_env: 0, a: 0.04, d: 0.45, s: 0.85, r: 0.2, sub: 0.85, envmod: 0.3 } },
@@ -123,7 +130,7 @@ export const BASS = {
     kinds: {
       grunt: { octave: 12, gain: 0.71, patch: { osc1_wave: 1, osc2_wave: 3, osc2_mix: 0.35, uni1: 1, cutoff: 520, reso: 0.3, envmod: 1.1, a: 0.002, d: 0.14, fd: 0.1, tape: 0.35, formant: 0, vowel: 1.0, vowel_env: 0 } },
       talk: { octave: 12, gain: 0.46, patch: { osc1_wave: 1, osc2_wave: 3, osc2_mix: 0.3, uni1: 1, cutoff: 640, reso: 0.5, envmod: 2, a: 0.003, d: 0.18, fd: 0.14, tape: 0.3, formant: 0.6, vowel: 2.2, vowel_env: 0.9 } },
-      vowel: { octave: 12, gain: 0.35, patch: { osc1_wave: 1, osc2_wave: 4, osc2_mix: 0.3, uni1: 1, cutoff: 700, reso: 0.35, envmod: 1, a: 0.02, d: 0.3, fd: 0.3, tape: 0.25, formant: 0.7, vowel: 0.6, vowel_env: 0.6 } },
+      vowel: { octave: 12, gain: 0.35, patch: { osc1_wave: 1, osc2_wave: 4, osc2_mix: 0.3, uni1: 1, cutoff: 700, reso: 0.35, envmod: 1, a: 0.003, d: 0.22, fd: 0.18, tape: 0.25, formant: 0.7, vowel: 0.6, vowel_env: 0.6 } },
       "fm-pluck": { octave: 24, gain: 0.79, patch: { osc1_wave: 6, osc1_ratio: 2, osc1_index: 2.2, fm_env: 1, fm_decay: 0.05, osc2_wave: 0, osc2_mix: 0, uni1: 1, cutoff: 1300, reso: 0.25, envmod: 1, a: 0.001, d: 0.09, fd: 0.07, tape: 0.15, formant: 0, vowel_env: 0 } },
 
       slap: { octave: 12, gain: 0.7, patch: { osc1_wave: 1, osc2_wave: 6, osc2_ratio: 2, osc2_index: 3, osc2_mix: 0.4, fm_env: 1, fm_decay: 0.07, uni1: 1, filter_mode: 1, cutoff: 900, reso: 0.35, envmod: 2.6, a: 0.001, d: 0.12, fd: 0.07, hpf: 130, post_lpf: 2400, tape: 0.15, width: 0.8, formant: 0, vowel_env: 0 } },
@@ -149,7 +156,7 @@ export const MELODY = {
   comp: { rhythms: [[0], [0], [0, 8], [4], [-2], [0, 10], [0, 6, 12]], drone: [[0, 4], [0, 7], [0, 4, 7], [0, 3]], modal: [[4, 8], [2, 4], [3, 7], [1, 4], [4, 6, 8]], spread: 0.4, wall: ["top", "root5", "outer"] },
   jobs: { acid: { job: "hook" }, screech: { job: "answer", needs: "hook" }, bubble: { job: "motion" }, zapfx: { job: "motion" },
     sweep: { job: "space", sections: ["intro", "break", "outro"] }, midbass: { job: "low", sections: ["intro", "break", "outro"] } },
-  lead_id: "acid", lead_in: ["groove", "peak"],
+  lead_id: "acid", lead_in: ["lock", "groove", "peak", "outro"],
   open_bars: 64, open_from: ["intro", "peak"],
   wall: { on: 1, sections: ["groove"], from: 0.65, level: 0.5, voice: "sweep_song13", patch: { a: 1.2, s: 1, r: 1.5, post_lpf: 3200, hpf: 400, reverb_wet: 0.3, width: 1.2, delay_wet: 0 } },
   phrase_bars: 4, level: 1, octave_shift: 0, variety_pivot: 0.5,
@@ -159,6 +166,7 @@ export const MELODY = {
   fm: 1, fm_low_energy: 0.7, fm_high_energy: 1.25, fm_params: ["osc1_index", "osc2_index"],
   space: 1, space_low_energy: 1.5, space_high_energy: 0.6, feedback: 1, reverb: 0, drive: 0,
   slide: 1, accent: 1, soft: 0.35, soft_low_energy: 1.4, soft_high_energy: 0.7, mutate_events: 2, mutate_move: 0.5,
+  talk: { on: 1, sections: ["lock", "groove", "peak"], join_low: 0.5, join_high: 0.95, turn_bars: 2, keep_low: 0.35, keep_high: 0.65, gap_low: 3, gap_high: 5, burst_low: 2, burst_high: 4, echo_steps: [1.5, 3, 4.5, 6, 9, 12], echo_share: 0.5, echo_floor: 0.06, fb_max: 0.6 },
   limits: {
     cutoff: [40, 12000], reso: [0, 0.95], envmod: [0, 6], osc1_index: [0, 8], osc2_index: [0, 8],
     delay_wet: [0, 0.9], delay_fb: [0, 0.85], reverb_wet: [0, 0.9], post_drive: [0, 1], delay_time: [0.02, 1.5], lfo1_rate: [0.01, 40],

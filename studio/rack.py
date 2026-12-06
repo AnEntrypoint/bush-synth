@@ -273,13 +273,14 @@ class Host {   // ONE wasm instance: every drum track and melodic voice of the s
     this.done = true;
     if (!this.w) return;
     if (kit) this.fseq(kit);
+    if (kit) { const kh = kit.la && kit.la.kick ? kit.la.kick.hold : 0; this.kref = Math.max(kh, (this.kref || 0) * 0.9995); if (kh > 0.25 * this.kref && kh > 1e-7) this.kAt = currentTime; }
     this.seg(0, B); if (kit) for (const id in kit.v) { const V = kit.v[id]; if (V) kit.run(V, O, 0, B); }
     for (const v of this.voices) { try { if (v.mg) v.modStep(); v.post(this.mo); } catch (e) { v.port.postMessage({ type: "error", err: String(e && e.message || e) }); this.voices.delete(v); } }
   }
 }
 class MVoice extends Voice {   // a melodic part: preview's Voice, its notes written into the ONE instance's inputs
   constructor(port, host) { super(port); this.host = host; }
-  set(p) { super.set(p); this.sw = Math.min(0.6, Math.max(0, +p.swing || 0)); this.restS = p.rest_s != null && isFinite(+p.rest_s) ? Math.max(0.5, Math.min(4, +p.rest_s)) : 4; if (this.zones && p.reverb_wet != null && isFinite(+p.reverb_wet)) this.verb = 0.35 * +p.reverb_wet; this.base ??= {}; if (this.zones && this.sub && this.F) for (const k of this.zones) { const o = this.sub.ui[k]; if (o != null && p[k] != null && isFinite(+p[k])) { this.F[o >> 2] = this.base[k] = +p[k]; } } if (p.mods !== undefined) this.modSet(p.mods); }
+  set(p) { super.set(p); this.mixDb = p.mix_db != null && isFinite(+p.mix_db) ? +p.mix_db : null; this.sw = Math.min(0.6, Math.max(0, +p.swing || 0)); this.restS = p.rest_s != null && isFinite(+p.rest_s) ? Math.max(0.5, Math.min(4, +p.rest_s)) : 4; if (this.zones && p.reverb_wet != null && isFinite(+p.reverb_wet)) this.verb = 0.35 * +p.reverb_wet; this.base ??= {}; if (this.zones && this.sub && this.F) for (const k of this.zones) { const o = this.sub.ui[k]; if (o != null && p[k] != null && isFinite(+p[k])) { this.F[o >> 2] = this.base[k] = k === "reverb_wet" ? 0 : +p[k]; } } if (p.mods !== undefined) this.modSet(p.mods); }
   modSet(list) { const U = this.sub && this.sub.ui, F = this.F, ok = !!(U && F && U.mod1_dst != null); let L = null;
     if (ok) { const SH = { sine: 0, tri: 1, saw: 2, square: 3, sh: 4, drift: 5 }, DST = { cutoff: 2, reso: 3, vowel: 5, formant: 5, level: 6, pan: 7, osc1_index: 8, index: 8 }; L = (Array.isArray(list) ? list : []).filter((m) => m && m.id && m.to);
       const D = L.map((m) => { const to = String(m.to), i = to.indexOf("."); if (i < 0) return DST[to] || -1; const t = L.findIndex((x) => String(x.id) === to.slice(0, i)); return t < 0 ? 0 : to.endsWith(".rate") ? 11 + t : to.endsWith(".depth") ? 21 + t : 0; });
@@ -352,16 +353,21 @@ class MVoice extends Voice {   // a melodic part: preview's Voice, its notes wri
     S.rest = false; const t = Date.now(); S.w.compute(0, 128, S.ptrs, S.ptrs + 4 * S.NI); this.host.tw = (this.host.tw || 0) + Date.now() - t;
   }
   slotClear() { const S = this.slot; if (S && S.w.instanceClear && currentTime - S.lastClear > 2) { S.lastClear = currentTime; S.w.instanceClear(0); return true; } return false; }
+  rideStep(e) { const H = this.host; this.w8 = (this.w8 || 0) + e; if (++this.n8 < 8) return; const ms = this.w8 / (8 * 256); this.w8 = 0; this.n8 = 0; if (ms > (this.hold || 0)) this.hold = ms;
+    if (++this.n64 < 8) return; this.n64 = 0; const h = this.hold || 0; this.hold = 0; this.pk2 = Math.max(h, (this.pk2 || 0) * 0.891); if (this.mixDb == null) { this.ride = 1; this.rideDb = null; return; }
+    const k = H.kref || 0; if (k < 1e-7 || h < k * 1e-6 || h < this.pk2 * 0.1 || currentTime - (H.kAt ?? -9) > 2) return;
+    const m = 10 * Math.log10(h / k); this.heldDb = Math.round(m * 10) / 10; const err = this.mixDb - m; if (err < -6) { this.rideDb = Math.max(-30, (this.rideDb || 0) + Math.max(-3, err + 6)); this.ride = Math.pow(10, this.rideDb / 20); return; } if (Math.abs(err) < 2) return;
+    this.rideDb = Math.max(-30, Math.min(12, (this.rideDb || 0) + Math.max(-0.75, Math.min(0.75, err * 0.1)))); this.ride = Math.pow(10, this.rideDb / 20); }
   post(vo) {
     if (!this.ready || this.shed) return;
     if (this.slot) this.runSlot();
     const out = vo[0], L0 = out[0], R0 = out[1] || out[0], F = this.F, oL = this.oL, oR = this.oR, sv = this.verb || 0, so = sv && vo[1], SL = so && so[0], SR = so && (so[1] || so[0]);
-    let bad = 0;
-    for (let i = 0; i < 128; i++) { let l = F[oL + i], r = F[oR + i]; if (!(l < 4 && l > -4)) { l = 0; bad++; } if (!(r < 4 && r > -4)) { r = 0; bad++; } l *= this.gain; r *= this.gain; L0[i] += l; R0[i] += r; if (SL) { SL[i] += l * sv; SR[i] += r * sv; } this.acc += l * l + r * r; const a = Math.abs(l); if (a > this.pk) this.pk = a; }
+    let bad = 0, e8 = 0; const g1 = this.gain * (this.ride || 1), g0 = this.gl ?? g1, gd = (g1 - g0) / 128; this.gl = g1;
+    for (let i = 0; i < 128; i++) { let l = F[oL + i], r = F[oR + i]; if (!(l < 4 && l > -4)) { l = 0; bad++; } if (!(r < 4 && r > -4)) { r = 0; bad++; } const g = g0 + gd * (i + 1); l *= g; r *= g; e8 += l * l + r * r; L0[i] += l; R0[i] += r; if (SL) { SL[i] += l * sv; SR[i] += r * sv; } this.acc += l * l + r * r; const a = Math.abs(l); if (a > this.pk) this.pk = a; }
     this.bad = bad ? this.bad + 1 : 0;
     if (this.bad >= 16 && (this.slot ? this.slotClear() : this.host.clear())) { this.bad = 0; this.port.postMessage({ type: "error", err: "blew up, cleared", soft: 1 }); }
-    this.n += 256; this.blocks++;
-    if (this.blocks % 64 === 0) { this.port.postMessage({ type: "level", rms: Math.sqrt(this.acc / this.n), peak: this.pk, blocks: this.blocks }); this.acc = 0; this.n = 0; this.pk = 0; }
+    this.n += 256; this.blocks++; this.rideStep(e8);
+    if (this.blocks % 64 === 0) { this.port.postMessage({ type: "level", rms: Math.sqrt(this.acc / this.n), peak: this.pk, blocks: this.blocks, ride: this.rideDb == null ? undefined : Math.round(this.rideDb * 10) / 10, held: this.heldDb }); this.acc = 0; this.n = 0; this.pk = 0; }
   }
 }
 const SHED_ORDER = ["zapfx", "bubble", "screech", "acid", "uni2_", "midbass", "uni1_", "bed", "sweep"];   // lightest loss first; bass and drums never shed
@@ -467,7 +473,7 @@ _FSEQ = r"""
         if (W === p.A || !V.qset) { const hs = T.X || T.x, h = Array.isArray(hs) ? hs[0] : hs;   // the lane's sound: its main take, set once, then Faust plays it
           if (h) { kit.strike(V, { ...h, v: 1 }); V.qset = true; if (V.ui.q_gen != null) F[V.ui.q_gen >> 2] = V.qg2 = (V.qg2 || 0) + 1; } }   // a new sound: the lane records afresh
         V.play = null; V.cap = null; V.live = 1e15; V.vk = 1; }
-      { let near = Q.q.length > 0; const back = Math.ceil(0.9 * sr / L) + 1;   // a drum's ring-out: 0.9 s after its hit it sleeps
+      { let near = Q.q.length > 0; const tk = [].concat((kit.hitsT[id] || {}).X || (kit.hitsT[id] || {}).x || [])[0], tp = (tk && tk.p) || {}, T60 = 6.9, dry = (tk && tk.m) === "snare" ? Math.min(T60 * 0.55 * (+tp.d || 0.15), +tp.gt > 0 ? +tp.gt + T60 * (+tp.gr || 0.014) : 9) : (tk && tk.m) === "hat" ? T60 * (+tp.d || 0.05) * (+tp.air > 0 ? 2.5 : 1) : 9, ring = Math.min(0.9, Math.max(0.1, Math.min(1.25 * (+(tk && tk.len) || 0.72), dry) + 0.05)), back = Math.ceil(ring * sr / L) + 1;   // a drum sleeps once its own take is 60 dB down: from its decay knobs where the model is known (snare, hat), else its measured length
         for (const W of W2) { const k = wk(W), w = k && qw[k], hm = w && Q.hm && Q.hm[w.bank]; if (!hm || near) continue;
           const k0 = Math.floor((qc - w.org) / L); for (let j = k0 - back; j <= k0 + 2 && !near; j++) if (j >= 0 && hm[j % w.n]) near = true; }
         if (V.ui.on != null && near !== V.on) { F[V.ui.on >> 2] = near ? 1 : 0; V.on = near; } }

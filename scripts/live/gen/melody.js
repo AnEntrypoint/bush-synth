@@ -111,8 +111,18 @@ export const melody = (g, sec, R) => {
     const kept = chosen.filter(({ id }) => { const j = J[id]; if (!j) return true; if (j.sections && !j.sections.includes(sec.name)) return false; if (taken.has(j.job)) return false; taken.add(j.job); return true; });
     const hook = kept.some(({ id }) => J[id]?.job === "hook");
     chosen.length = 0; for (const c of kept) if (!(J[c.id]?.needs && !hook)) chosen.push(c); }
-  const playing = chosen.slice(0, whole(lerp(M.parts_low_energy, M.parts_high_energy, e), 0, 64)).sort((a, b) => b.P.lead - a.P.lead || (a.id < b.id ? -1 : 1));
+  const picked = chosen.slice(0, whole(lerp(M.parts_low_energy, M.parts_high_energy, e), 0, 64));
+  const TK = M.talk ?? {}, talking = !!TK.on && (TK.sections ?? []).includes(sec.name) && picked.some((x) => x.id === M.lead_id);
+  if (talking) for (const id in M.parts ?? {}) { const P = M.parts[id], J = M.jobs?.[id];
+    if (J?.job !== "answer" || !(P?.odds > 0) || !(P.lead > 0) || e < P.energy_low || e > P.energy_high || picked.some((x) => x.id === id)) continue;
+    if (home("talk-join", id)() < lerp(TK.join_low, TK.join_high, clamp(e, 0, 1))) picked.push({ id, P, margin: 0 }); }
+  const playing = picked.sort((a, b) => b.P.lead - a.P.lead || (a.id < b.id ? -1 : 1));
   const leads = playing.filter((x) => x.P.lead > 0).length, claimed = new Set(), out = [];
+  const talkTurn = talking ? whole(TK.turn_bars, 1, phraseBars) : 0, talkGap = talking ? Math.round(lerp(TK.gap_high, TK.gap_low, clamp(e, 0, 1))) : 0, talkBurst = talking ? Math.max(1, Math.round(lerp(TK.burst_low, TK.burst_high, clamp(e, 0, 1)))) : 0;
+  const talkBars = (answers) => { const set = new Set();
+    if (leads > 1) { for (let b = 0; b < phraseBars; b++) if ((Math.floor(b / talkTurn) % 2 === 1) === answers) set.add(b); }
+    else { const keep = clamp(Math.round(phraseBars * lerp(TK.keep_low, TK.keep_high, clamp(e, 0, 1))), 1, phraseBars - 1); for (let b = 0; b < keep; b++) set.add(b); }
+    return set; };
 
   const spoken = new Map();
 
@@ -142,7 +152,7 @@ export const melody = (g, sec, R) => {
       if (shaped && grp === 3 && inv) return pos % 2 === 1 ? answers[v] : inv;
       if (ab <= 0 || phraseBars < 2) return variants[v]; return (bar + 1) % cBars === 0 ? twists[v] : pos % 2 === 1 ? answers[v] : variants[v]; };
     const wrap = (b) => ((Math.round(b) % phraseBars) + phraseBars) % phraseBars;
-    const speak = new Set(numbers(P.speak_bars).map(wrap)), solo = new Set(P.lead > 0 && leads === 1 ? numbers(P.solo_bars).map(wrap).filter((b) => !speak.has(b)) : []);
+    const inTalk = talking && P.lead > 0, speak = inTalk ? talkBars(M.jobs?.[id]?.job === "answer") : new Set(numbers(P.speak_bars).map(wrap)), solo = new Set(!inTalk && P.lead > 0 && leads === 1 ? numbers(P.solo_bars).map(wrap).filter((b) => !speak.has(b)) : []);
     const enterBar = Math.min(bars - 1, Math.floor((bars * clamp(row.enter_share + P.enter_share, 0, 1)) / phraseBars) * phraseBars);
     const yields = (bar) => P.lead > 0 && claimed.has(bar) && home("yield", bar % phraseBars)() < M.conversation;
     const exitBar = bars - Math.round(bars * clamp(row.exit_share ?? 0, 0, 1)), modeOf = (bar) => (bar < enterBar || bar >= exitBar || yields(bar) ? 0 : speak.has(bar % phraseBars) ? 1 : solo.has(bar % phraseBars) ? 2 : 0);
@@ -162,6 +172,9 @@ export const melody = (g, sec, R) => {
       const length = Math.max(1, Math.floor(P.hold_steps) + (rolls[6] < P.hold_steps - Math.floor(P.hold_steps) ? 1 : 0));
       notes.push({ t, midi: base + 12 * lift + pitch(bar, deg), accent: rolls[4] < (opens ? Math.max(P.phrase_accent, P.accent) : P.accent) * M.accent, slide: rolls[5] < P.slide * M.slide, length });
     }
+    if (inTalk && talkGap > 0) { let end = -1e9, run = 0; notes = notes.filter((n) => { const rest = n.t - end;
+      if (rest >= talkGap) run = 0; else if (run >= talkBurst) return false;
+      run++; end = n.t + n.length; return true; }); }
     const voiced = [...speak, ...solo], lastSpoken = voiced.length ? Math.max(...voiced) : -1, lines = (Array.isArray(P.fill_lines) ? P.fill_lines : []).map(numbers).filter((l) => l.length);
     const stride = whole(P.fill_stride, 1, steps), dropSteps = whole(P.drop_steps, 0, steps);
     for (let p = 0; lastSpoken >= 0 && p * phraseBars + lastSpoken < bars; p++) {
@@ -199,6 +212,13 @@ export const melody = (g, sec, R) => {
     const sound = soundOf(M, P, row, sec);
     out.push({ id, voice: P.voice, fallback: P.fallback, pattern: tokens.join(" "), gain: round3(P.gain * M.level * row.level), patch: sound.patch, sweeps: sound.sweeps });
   }
+
+  if (talking) { const L = out.filter((o) => M.parts?.[o.id]?.lead > 0).map((o) => ({ o, t: o.pattern.split(" ") })), gaps = [];
+    let g0 = 0, seen = false; for (let i = 0; i < total; i++) { if (L.some((x) => x.t[i] !== ".")) { if (seen && g0 >= talkGap) gaps.push(g0); g0 = 0; seen = true; } else g0++; }
+    if (gaps.length) { gaps.sort((x, y) => x - y); const gap = gaps[gaps.length >> 1], stepSeconds = 60 / Math.max(1, sec.bpm) / 4, lim = M.limits ?? {};
+      const echo = numbers(TK.echo_steps).reduce((bst, v) => (Math.abs(v - gap * TK.echo_share) < Math.abs(bst - gap * TK.echo_share) ? v : bst), numbers(TK.echo_steps)[0] ?? 3);
+      for (const { o } of L) { const cap = M.parts[o.id].wet_cap ?? {}, fb = Math.min(TK.fb_max, cap.fb ?? 1, lim.delay_fb?.[1] ?? 1, Math.pow(TK.echo_floor, echo / gap));
+        o.patch = { ...o.patch, delay_time: round4(clamp(echo * stepSeconds, lim.delay_time?.[0] ?? 0.02, lim.delay_time?.[1] ?? 1.5)), delay_fb: round4(Math.max(o.patch.delay_fb ?? 0, fb)) }; o.trade = { gap, echo, turn: talkTurn }; } } }
 
   const BED = M.bed ?? {}, SP = M.parts?.sweep, wallVoice = M.wall?.voice ?? "sweep_song13", WP = SP && { ...SP, voice: wallVoice, fallback: wallVoice }, breakOdds = BED.break_odds ?? 0.75;
   const brk = sec.name === "break" && breakOdds > 0;

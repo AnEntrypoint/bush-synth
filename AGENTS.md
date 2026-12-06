@@ -15,7 +15,7 @@ No comments in code or data files. Say it in names and structure. What code cann
 
 ## Equivalence with upstream
 - director.js and clock.js reproduce upstream bush-doof's sim.js and gen-band.js exactly on 841 ticks (tests/director.test.mjs). Re-capture the fixture only when upstream changes on purpose, from a copy of upstream's sim.js and gen-band.js.
-- Upstream commits pulled: up to bush-doof 55c5828.
+- Upstream commits pulled: up to bush-doof 6a656e4.
 - Dropped from upstream gen-band.js: the solo logic (world-only).
 
 ## WebAssembly
@@ -736,3 +736,188 @@ Comment prose removed from source files, verbatim, under the file it came from. 
 - """2 bars of a rolling psy-acid line in F: 16ths, accents and slides."""
 - """Writes every VOICES entry (wasm base64 + its lane/input layout) into preview.program.js between the markers."""
 - """knob name -> its memory index for setParamValue, from the module's ui JSON"""
+
+## Comments moved out of code (sync 12-06)
+Comment prose from the upstream files this sync brought in, verbatim, under each file. Kept here because the code rules forbid comments in code. Check a note against the code before relying on it.
+
+### scripts/live/gen/arrange.js
+- savi 12-06 (lanmower's savi, merkaba study): the steps every bass lane leaves empty, per bar, so hand drums and off-grid rolls sit where no bass transient marks the 16ths
+
+### scripts/live/gen/bass.js
+- savi 12-06 (grouch zenonesque bass, merkaba five-note bass; studio/refs/grouch.yml, merkaba.yml): the kick-on riff is derived, not written:
+- a note on every beat with the kick, a partner after each, every second partner shifted a 16th and accented, 4 + round(3 * energy) notes a bar, a glide into the bar's last
+- savi 12-06 (mrmustard: "hard distorted bass squelches, out of genre"): palette envmod tops at 0.85 and reso at 0.07, talk vowels move gently;
+- the pluck comes from the fast amp and filter decay, not a screaming resonant sweep
+- savi 12-06 (merkaba.yml "smeared bass mids"): the band above root x 2.8 is dispersed and mixed back low, more in the quiet sections; the line under the split stays clean
+- savi 12-06 (mrmustard: "the palette bass plays one at a time, it can run through a series of patches"): every 8 bars the one bass voice steps to the next palette member; the break keeps its round seat
+- savi 12-06 (mrmustard: "most sounds in this genre repeat out to a sequence like a beat-box ... where it all comes together eventually, and the snare leads it all"):
+- one cell per section, repeated every phrase so the sequence is learnt; the first phrase is root and call alone, the answer joins on the second;
+- every fourth phrase turns the cell one hit over (the part that isn't repeated); hits on the beat stay with the root under the snare, the palette talks between beats
+- the call and the answer each run through a palette of this style's kinds, one per 8 bars; a kind voiced at another octave is moved there by the voice's transpose, so the written line stays
+
+### scripts/live/gen/defaults.js
+- every generator layer's default knobs, apart from the generators so the clock loads only these
+- mrmustard 11-28 "tight and dry instead of rolling off"
+- mrmustard 11-29 "distorted basses are extremely uncommon in this genre": clean, harmonics from the open filter and waveforms
+- savi 12-06 (mrmustard: "just a bass pulse, naive arrangements"): the talking lead carries the lock and outro too, not only groove and peak
+- one slewed sample-and-hold (lfo1 "smooth", a 16th) stepping pitch, cutoff and pan together, each drop a quick upward blip; was an FM feedback blip in a 0.35 echo
+
+### scripts/live/gen/index.js
+- Shepard riser: three sines an octave apart climb in Faust, the top one fading as a new one enters at the bottom; held the whole break
+- a ghost drag before 2 or 4, a 16th fill on every 4th bar's last beat, a crescendo roll on every 8th, and the break ends on a two-bar snare roll into the drop
+- a fill only on a 32-bar phrase's last bar, a roll only on a 64-bar one, no drags or ghosts (~97% straight)
+- mrmustard 11-28 "95% of the tracks must center around their snare build": a break into the peak always carries the snare build, even when its kit dealt no snare lane
+- mrmustard 11-28 "groove is really naive": 64 identical bars. AB-AC phrase memory on the drums in groove and peak:
+- bar 2 of each 4 answers on the hat, bar 4 turns over with a hat pickup and a ghost snare, every 8th an open hat lift;
+- which steps move is dealt per track seed, so tracks differ
+- mrmustard 11-28 "we got no snare, that should be rarer than 5% of the time": a lock, groove or peak that came out of
+- every pass above with no snare hit gets the straight backbeat (2 and 4) back on every bar
+
+### scripts/live/gen/mix.js
+- savi 12-06 (mrmustard: "some elements are naively boosted and dimmed", "layer filtering also needs a lot of work"):
+- each melodic layer gets a role. the role sets the level the rack rides it to, in dB against the kick's held loudness,
+- and the band it is carved to, from what plays under it. bass, sub, bubble and zapfx keep their own calibrated levels.
+- the floor each layer's high-pass sits on, by what owns the band below it: bass alone, a low-mid riff, a pad under the air
+- the rack rides each role to its level against the kick (studio/rack.py rideStep); 12-06 offline: every ridden part within ~2 dB of its target, none past -1 dB under the kick
+
+### studio/rack.py
+- --- the kit module: Kit as a plain class driven by the rack
+- lanmower 11-24 "most sounds inaudible": every dropped-and-rebuilt wasm instance reserved fresh memory until the worklet hit
+- "WebAssembly.instantiate(): Out of memory" (bass and sweep on their page). The rack keeps instances: the kit never drops a track voice
+- mrmustard 11-25 "as few wasm instances as you can, ideally one": the kit's tracks are parts of the rack's ONE instance (Host)
+- a track is a part of the ONE instance\n' + kproc[_b:]
+- the ONE instance computes every part; the Faust clock places every hit\n' + kproc[_b:]
+- [offset, id, token]', '    const due = this.due ??= []; due.length = 0;   // [offset, id, token]'),
+- the Faust chain\'s knobs, once per hit'),
+- the velocity\'s one-pole lowpass: softer hits darker\n', '')):
+- savi 11-27 (mrmustard "no hit is worked out in JS"): the lane's setup strike rolls no dice and pans nothing: Faust's lane does both per hit
+- rational tanh: no exp per sample
+- --- the voice module: preview's Voice as a plain class (studio/synth_host.py's transform)
+- 11-26: the rack's two voice/kit banks (live-band.yml hits, studio/voices.json); setlist.yml is gone
+- mrmustard 11-25 "combine the rack's Faust parts into one wasm instance": every drum track and every melodic voice of the set
+- compiles into ONE Faust program (each in its own environment and hgroup), so the page makes ONE wasm instance and ONE memory
+- [key, kind, model/voice, code, nin, lanes, curved]
+- savi 11-27 (mrmustard "we dont want parts in js"): a curved knob is a smoothed slider, no longer an input JS ramps sample by sample.
+- JS writes the target once when it changes; Faust glides it with a one-pole whose time constant is the old ramp (128 samples),
+- so its first step is the old linear ramp's slope and it never jumps further than the old ramp did
+- mrmustard 11-25 "leave as much room for the synth": dawdreamer timed each voice's own reverb at up to 72% of it (sweep 1.38 -> 0.38 % of a core);
+- every voice now sends into ONE shared reverb (a convolver on the rack's 5th output), its own wet level the send
+- the knobs are sliders now: only the lanes' notes come in
+- every knob a live input; scripts/lib/data/patchbay.json says which part plays which slot
+- mrmustard 11-26 "all the music code, including the driving of notes and beats, must sit in faust so there's no sync loss":
+- every drum part is driven by studio/inst/seq.py's sample clock; its two inputs carry only the score (table index, value)
+- keeps the one clock counting when every drum sleeps\n'
+- savi 11-27: each hit pan, rolled in the lane, constant power\nqrs(v) = select2((v < 0.6) & (qga > 0), qroom, max(qroom, qga)) with { qroom = nentry("q_room", 0, 0, 1, 0.0001); qga = nentry("q_ga", 0, 0, 1, 0.0001); };   // savi 11-27: the drum own room send: a ghost (soft hit) breathes in by q_ga, full hits by q_room\nqsend(v) = _, _ <: _, _, *(qrs(v)), *(qrs(v));\nqf(QV, g, v, age, pn) = QV(g, v) : kchainv(v) : par(c, 2, *(qamp(v, age))) : qpan(pn) : qsend(v);\n'
+- savi 11-27: a drum part's outs: dry L/R, then its own room send L/R
+- 4, _e['meta']['size']))
+- 4, _e['meta']['size'], sorted(_ui.get(0, {}))))
+- 4, 'B')
+- mrmustard 11-28 "if there's any math that does the same thing and is cheaper, use it": Faust's wasm calls sin/cos/tan/
+- tanh/exp/log/log10/pow as JS imports, ~148 calls a sample. studio/fastmath/build.mjs is the same functions as wasm,
+- bit-identical in f32 on 300k inputs each; a 20k-call probe at start links whichever this browser runs faster
+- (V8: wasm ~3x faster per call, rack -22% in chrome; JavaScriptCore: Math stays).
+- the page's probe (setup: fmProbe) decides; the worklet has no clock fine enough to time it here
+- ONE wasm instance: every drum track and melodic voice of the set lives in it (studio/rack.py)
+- a claimed universal slot: its own instance and memory, dropped with the part
+- savi 12-06 (mrmustard: "some elements are naively boosted and dimmed"): the kick's loudness, held, is the mix's reference; each part rides toward its role's level against it
+- a melodic part: preview's Voice, its notes written into the ONE instance's inputs
+- back to the pool, reused on the next claim
+- its gates fall: a dropped part goes quiet
+- a knob's target, once when it changes: its Faust slider glides
+- a slot computes in its own instance once a block; resting (4 s after its last note) it costs nothing and is cleared for a clean restart
+- the ride: the part's loudness held over 21 ms windows, read against the kick's every 0.17 s; each step reads its loudest 21 ms, and skips steps more than 10 dB under the part's recent peak (falling 0.5 dB a step), so the gaps between notes and a riser's quiet start never pull it up; it moves a tenth of the gap, at most 0.75 dB a step,
+- only outside a 2 dB band (a swell stays a swell), and comes down fast, up to 3 dB a step, once it is more than 6 dB hot, only while it sounds and the kick has played in the last 2 s; a part with no role keeps its gain
+- a part whose state blew up (NaN) used to read "running" at -99 dB forever: now the instance clears and says so
+- lightest loss first; bass and drums never shed
+- mrmustard 11-25: a replaced rack lets go of its one instance
+- returning false lets the browser collect this processor and its one instance
+- the tab remembers how many it had to rest, so a restarted rack starts there
+- savi 11-26 (mrmustard: "more lenient on slower devices"): a touch device keeps two melodic parts awake, bass and drums always
+- savi 11-26: way over budget rests three a second, no 3 s wait
+- savi 11-26 (mrmustard "the driving of notes and beats must sit in faust"): the Faust clock (studio/inst/seq.py) decides
+- every drum hit on its own sample counter. Here only the score goes in: each window's origin as a sample on that counter,
+- its 16th in samples, its table bank, and each lane's steps (0 rest, velocity, +2 dub throw) through the lane's two inputs.
+- the room clock moved: follow it past 3 ms, never chase a sample
+- savi 11-27: the hit's dice are Faust's; JS hands only the track's dials
+- the kick never wanders off the sub
+- a held step: the Faust ring stays quiet here
+- the lane's sound: its main take, set once, then Faust plays it
+- a new sound: the lane records afresh
+- a drum sleeps once its own take is 60 dB down: from its decay knobs where the model is known (snare, hat), else its measured length
+- savi 11-27: each drum's room send is its Faust outs 3/4 (decided per hit in Faust: a ghost breathes in by q_ga); JS only sums the bus
+- drums: an index pointer instead of shift() over the score queue
+- the kit's JS scheduler stands down: the Faust clock decides every hit
+- savi 11-26 (mrmustard "the driving of notes ... must sit in faust"): the part's notes are decided by the Faust clock
+- (studio/inst/seq.py qmelK). Here the score goes in through the first input pair; the wake gate stays (knob glides are Faust sliders).
+- no room clock yet: wait, never guess the origin
+- a loop that began long ago: the same phase, one loop back, so the clock's numbers stay small
+- follow the room clock past 3 ms
+- a part's release tail: 1.6 s after its last note it sleeps
+- savi 11-27: a knob's target goes to its Faust slider once when it changes; Faust glides it (no JS ramp)
+- resting keeps its score: the Faust clock just pauses with it'),
+- mrmustard 11-28 "any math that does the same thing and is cheaper": times 20k sin calls through Math and through the rack's
+- wasm math (studio/fastmath) on this browser, once; the worklet links the faster (V8 ~3x per call, JavaScriptCore keeps Math)
+- the ONE compiled module, shared by every rack in this tab
+- mrmustard 11-25 "we dont hear the new music yet": a rebuilt rack keeps its tab's AudioContext, so the worklet is keyed by its own hash: new code registers fresh, no reload
+- mrmustard 11-25 "we must fix our setup so we stop hearing old racks and music": every rack registers its shutdown here,
+- and a new one shuts all older ones in this tab before it starts, so only the newest rack ever plays or holds memory
+- mrmustard 11-25 "musics dead": the rack can report loud while nothing reaches the speakers, or hang loading with no node: an ear on the rack's own output catches both
+- a load that failed (a freed rack's memory is collected a moment later): try again in 4 s, up to 6 times
+- mrmustard 11-25 "do your own resets instead of asking for page reloads, make it automatic if things die": the WATCHDOG.
+- every 2 s on every tab: a suspended AudioContext is resumed; a rack that errored, stopped reporting (8 s), stopped
+- hitting drums it has (20 s) or went fully silent while it should play (20 s) tears its worklet down and starts a fresh
+- one on the same compiled module, at most once per 15 s; restarts and the last reason show in the readout
+- the drums are parts of RACK below\n') + '\nconst RACK = ' + json.dumps(RACKWASM) + ';\nconst VOICES = ' + json.dumps(voices) + ';\nconst TEST = "f1 . f1 .";\nconst PROC_NAME = "coral-rack-' + __import__('hashlib').sha1((kproc + vproc + rack + RACKWASM['wasm'][:64] + json.dumps(voices, sort_keys=True)).encode()).hexdigest()[:10] + '";\nconst PROC = `\n'
+
+### studio/inst/kit.py
+- kick, snare and hat hits are generated by Faust synths in a DawDreamer RenderEngine (DD_SYNTH); every other
+- velocity: gain = vel ** vel_curve; ghosts (vel < 0.7) are also low-passed and shortened -> softer AND darker;
+- the space is one Faust program generated from the params (only the stages in use), automated per sample:
+- 2)
+- 2)
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+- mrmustard 11-28: shorter, drier: wires ring about half as long
+- savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+- savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+- brief 11-26 3-stage hit: click 0-6 ms, body 6-45 ms, then this chamber air 45-130 ms
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+- savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- savi 11-27 (mrmustard): ~50% shared grains (19% left it 0.5 dB wide): track three's shaker-only intro/break read +0.1 dB side above 5 kHz
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+- mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+
+### studio/inst/uni_next.py
+- compile both binaries, print input count and size
+- osc1_wave / osc2_wave index
+- filter_mode index
+- every live input with its neutral default (what an unset knob plays)
+- THE FEATURE PACK (mrmustard's savi: studio/inst/uni_blocks.lib + .py). Faust computes every branch, so "off" still
+- costs cpu inside one binary: a part only runs the heavier binary when its patch names a block. tier 0 core,
+- 1 core + blocks (wavetable, sync, phase distortion, folder, ring/am, freq shift, comb, modal, formant bank, morph
+- and dual-peak filters, acid ladder, distortion flavours, xlfos, chaos, step lane, env2/3, 8-slot mod matrix,
+- flanger, chorus, phaser, dub delay, space, greyhole), 2 = tier 1 + the physical-model voices (pluck, e-guitar,
+- brass, flute, bowed). Switching tier is the only time a patch reloads a binary.
+- '32bars', '1/16': phrase-long or synced mod
+- savi 11-29 (mrmustard: "make the voices it sheds cheaper, uni2_a first"): parabolic sine for the slow mod sines, Pade tanh in the voice's saturators; -37 dB from exact, 21% cheaper
+- the post fx sit after every lane is summed, so only the free-running sources reach them (xlfo1-3, chaos, steps);
+- a note-bound source (env, vel, key, lfo1/2 per lane) reads 0 here
+- savi 12-06 (mrmustard: "optimise the math"): osc2 and its fm envelope run only while osc2 is in the mix; a lead with osc2_mix 0 paid a whole fm operator per voice for silence
+- savi 12-06 (mrmustard: "optimise the math"): the svf modes and the formant bank run one trig-free TPT state-variable core;
+- tan comes from its [3/2] Pade (0.2% to 0.4 SR), so no tan or division chain runs per sample per filter
+- savi 12-06 (mrmustard: "optimise the math"): mid/side. L and R differ only by the unison spread, so the full chain runs once on the mid;
+- the side runs the filter alone, at the drive's small-signal gain, and only while unison is on: a voice without unison pays one chain, not two
+- savi 12-06 (merkaba.yml "smeared bass mids"): only the band above the split is smeared by an allpass disperser and mixed back low; the band under it stays clean
+- wet 0 adds exact silence
+- savi 11-27 (mrmustard "fix the relative volumes of everything"): the slow leveller. c_lv = this voice's target RMS (0 = off);
+- a 4 s power follower, held while the voice is silent so a rest never pumps it up, eased over 3 s, clamped to +-12 dB
