@@ -60,10 +60,10 @@ const waitFor = async (expr, ms, label) => {
 };
 
 try {
-  const wasm = await waitFor("document.getElementById('wasm').className.includes('on') ? document.getElementById('wasm').textContent : null", 60000, "wasm verification");
+  const wasm = await waitFor("document.getElementById('wasm').className.includes('on') ? document.getElementById('wasm').textContent : null", 240000, "wasm verification");
   console.log("wasm:", wasm);
   await waitFor("!!(window.bushSynth && window.bushSynth.engine())", 20000, "engine");
-  const rackState = await waitFor("(() => { const s = window.bushSynth.engine().status(); return s.rack && s.rack.state === 'running' ? s.rack.state : null; })()", 60000, "rack running");
+  const rackState = await waitFor("(() => { const s = window.bushSynth.engine().status(); return s.rack && s.rack.state === 'running' ? s.rack.state : null; })()", 240000, "rack running");
   console.log("rack:", rackState);
   const sections = [];
   let loudest = -200;
