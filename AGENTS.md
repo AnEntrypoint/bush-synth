@@ -35,6 +35,10 @@ No comments in code or data files. Say it in names and structure. What code cann
 ## Bus knobs
 - rack.py's busSet writes every numeric key the page sends to the Faust bus whose name matches a bus UI control; dubSet spreads kit.bus into the message. The page sends cm, cthr, dub_hi, dub_lo, lead_db, lead_hi, lead_lo, air, fb and dt. Changing the bus knob list needs a rack rebuild.
 
+## Build policy
+- Pages does not build, so every change that reaches the rack or the voices is built here before it is pushed: studio/wasm.py (voices, preview.program.js), studio/rack.py (rack-next.program.js), then scripts/build-wasm.mjs (dist/rack.wasm, dist/rack.json).
+- The build runs on Kaggle (kaggle/run.py, kernel admincoas/bush-synth-dawdreamer) from a fresh bush-synth-src dataset version, or locally with the Python 3.11 DawDreamer build. The Kaggle build of commit 1287418's sources gave rack-next.program.js and voices.json byte-identical to the local build; preview.program.js differs only in its WASM blobs.
+
 ## Regenerating the rack
 - studio/rack.py rebuilds scripts/live/rack-next.program.js and wasm.py rebuilds scripts/preview.program.js; both import DawDreamer 0.9.0.
 - Local rebuild (verified 12-06, ~150 s): download dawdreamer-0.9.0-cp311-cp311-manylinux_2_34_x86_64.whl from PyPI, rename it to its standard name, extract it into a directory, then run `PYTHONPATH=<dir> python3 studio/rack.py`. The Python used must be 3.11 for that wheel; the Kaggle wheel is cp313.
