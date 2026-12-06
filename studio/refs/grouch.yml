@@ -1,0 +1,183 @@
+# Grouch (Auckland NZ psy-prog; Zenon, Iboga, Merkaba, Digital Psionics) + Grouch In Dub.
+# Measured = numpy on 30 s public Deezer previews (8 tracks, audio deleted after); sourced = Deezer/Beatport/Bandcamp metadata,
+# interviews; inferred = reasoned from previews + genre structure (full tracks were not available to measure).
+# Band shares: 20-60/60-150/150-500/500-2k/2k-6k/6k-16k Hz, power share. Sections in previews were classed by low-band share
+# (<.3 = break, >=.85 of track max = peak, else groove). Profile medians run over all 8 measured previews.
+artist: Grouch
+tracks:
+  - title: Soul Provider
+    year: null
+    bpm: 132
+    bpm_src: inferred        # preview autocorr said 145.6 (unstable: rolling bass, no clear 4/4 in the window)
+    key: null
+    length_s: 442
+    length_src: sourced      # Deezer 1773240457
+    measured: true           # preview: groove 2 chunks then an 8-bar kick/bass-out break (lowmid .62 mid .37)
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 58,  bars: 64, energy: 0.70 }
+      - { name: break,  start_s: 175, bars: 16, energy: 0.30 }
+      - { name: build,  start_s: 204, bars: 16, energy: 0.60 }
+      - { name: peak,   start_s: 233, bars: 64, energy: 0.95 }
+      - { name: outro,  start_s: 349, bars: 51, energy: 0.40 }
+  - title: Distance (Original Mix)
+    year: null
+    bpm: 125.2
+    bpm_src: measured
+    key: null
+    length_s: 481
+    length_src: sourced      # Deezer 1406873672
+    measured: true           # kick-bass K.bb, hat swing .37, top width .65 (widest of the set)
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.40 }
+      - { name: groove, start_s: 61,  bars: 64, energy: 0.70 }
+      - { name: break,  start_s: 184, bars: 24, energy: 0.30 }
+      - { name: build,  start_s: 230, bars: 16, energy: 0.60 }
+      - { name: peak,   start_s: 261, bars: 64, energy: 0.95 }
+      - { name: outro,  start_s: 384, bars: 51, energy: 0.40 }
+  - title: Quantumplation (Grouch Mix)
+    year: null
+    bpm: 128
+    bpm_src: sourced         # Deezer bpm field
+    key: null
+    length_s: 542
+    length_src: sourced      # Deezer 139006325
+    measured: true           # kick-bass K..b, hat swing .41, LUFS -8.5 (loudest), centroid 2.1 kHz groove -> 144 Hz peak
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.40 }
+      - { name: groove, start_s: 60,  bars: 64, energy: 0.70 }
+      - { name: break,  start_s: 180, bars: 32, energy: 0.30 }
+      - { name: build,  start_s: 240, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 270, bars: 80, energy: 1.00 }
+      - { name: outro,  start_s: 420, bars: 65, energy: 0.40 }
+  - title: Orientation Station
+    year: null
+    bpm: 132.94
+    bpm_src: sourced         # Deezer bpm field; preview agrees
+    key: null
+    length_s: 535
+    length_src: sourced      # Deezer 127169445
+    measured: true           # Kbbb with a long kick tail, hat swing .22, crest 15.4 dB
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.40 }
+      - { name: groove, start_s: 58,  bars: 64, energy: 0.70 }
+      - { name: break,  start_s: 173, bars: 32, energy: 0.30 }
+      - { name: build,  start_s: 231, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 260, bars: 96, energy: 1.00 }
+      - { name: outro,  start_s: 433, bars: 56, energy: 0.40 }
+  - title: Lumination (Grouch Version)
+    year: null
+    bpm: 135.11
+    bpm_src: sourced         # Deezer bpm field
+    key: null
+    length_s: 446
+    length_src: sourced      # Deezer 127169439
+    measured: true           # break chunk then 3 peak chunks: Kbbb, straight (swing ~0), sub .38 bass .53 at peak
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 57,  bars: 64, energy: 0.70 }
+      - { name: break,  start_s: 170, bars: 16, energy: 0.30 }
+      - { name: build,  start_s: 199, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 227, bars: 80, energy: 1.00 }
+      - { name: outro,  start_s: 369, bars: 43, energy: 0.40 }
+  - title: Lower Doses (Grouch In Dub)
+    year: null
+    bpm: 80
+    bpm_src: measured        # dub face; reads 160 double-time on the hats
+    key: null
+    length_s: 493
+    length_src: sourced      # Deezer 2558641042
+    measured: true           # sub on 16ths 1 and 3 of each beat-pair, hat swing .13, LUFS -11.9, crest 14.3
+    sections:
+      - { name: intro,  start_s: 0,   bars: 8,  energy: 0.35 }
+      - { name: groove, start_s: 24,  bars: 64, energy: 0.65 }
+      - { name: break,  start_s: 216, bars: 16, energy: 0.35 }
+      - { name: build,  start_s: 264, bars: 8,  energy: 0.55 }
+      - { name: peak,   start_s: 288, bars: 48, energy: 0.85 }
+      - { name: outro,  start_s: 432, bars: 20, energy: 0.35 }
+# also measured, not listed above (contract caps 6): Chamelion 135.1 bpm K.bb straight; Mayan Toolkit 132.9 bpm K.bb swing .48
+profile:
+  lufs_integrated: -11.35
+  lufs_integrated_src: measured     # median of 8 previews; range -18.2 .. -8.5
+  lufs_peak_section: -9.5
+  lufs_peak_section_src: measured   # median of per-preview max 3 s short-term
+  crest_db: 13.65
+  crest_db_src: measured            # peak-to-RMS; range 11.4 .. 21
+  ceiling_db: -1.5
+  ceiling_db_src: inferred          # previews peak at 0.845 lin (-1.46 dBFS) median
+  bands:
+    groove: { sub: 0.211, bass: 0.419, lowmid: 0.220, mid: 0.085, himid: 0.043, air: 0.022 }
+    break:  { sub: 0.000, bass: 0.007, lowmid: 0.617, mid: 0.364, himid: 0.011, air: 0.001 }
+    peak:   { sub: 0.378, bass: 0.527, lowmid: 0.062, mid: 0.014, himid: 0.011, air: 0.008 }
+  bands_src: measured               # groove n=19 chunks, break n=3, peak n=6 (7.5 s chunks)
+  width: { low: 0.005, mid: 0.115, high: 0.146 }
+  width_src: measured               # S/M power; high ranges .055 .. 1.197 (Quantumplation mix is wide, most are near-mono up top)
+  onsets_per_bar: { low: 19.7, mid: 17.0, high: 10.6 }
+  onsets_per_bar_src: measured      # spectral-flux peaks per bar, per register
+  swing: 0.18
+  swing_src: measured               # odd-16th hat delay, median; bimodal: 3 tracks straight (0), 4 at .22-.48
+  kick_bass: "K.bbK.bbK.bbK.bb"
+  kick_bass_src: measured           # beat-folded sub vs bass envelope: K.bb in 4/8, Kbbb in 2/8, K..b 1/8
+  section_bars: { intro: 32, groove: 64, break: 24, build: 16, peak: 72, outro: 48 }
+  section_bars_src: inferred        # lengths 442-542 s at 125-135 bpm = 230-290 bars; DJ intros/outros 32
+  change_every_bars: 8
+  change_every_bars_src: inferred   # preview windows (~16 bars) show a layer/filter move each 8
+  brightness_curve: [450, 513, 523, 700, 217, 400]
+  brightness_curve_src: "groove 513 / break 523 / peak 217 measured (median centroid Hz); intro 450, build 700, outro 400 inferred"
+signatures:
+  - sound: crispy gallop bass
+    role: bass
+    what_it_does: "the engine: short, dry, tight-gated bass on the two 16ths after each kick (K.bb), pitch nearly static, filter breathing per bar; owns 60-150 Hz (42% of groove energy)"
+    recipe: { inst: synth.synth, params: { preset: psy_rolling_bass, pattern_16: "K.bb", cutoff: 900, envmod: 2.5, fd: 0.09, d: 0.11, s: 0, reso: 0.35, drive: 0.25, lfo1_rate: '2bars', lfo1_cutoff: 0.8, mono: true, width: 0.5, duck: 0.75 } }
+    evidence: "measured K.bb in 4/8 previews; bass band .42 groove .53 peak; low width .005"
+  - sound: short round prog kick with tail
+    role: kick
+    what_it_does: "felt more than heard; sub share .21 groove .38 peak, crest 13-15 dB so the transient stays alive"
+    recipe: { inst: kit.drum, params: { preset: kick_psy_prog, tune: 48, decay: 0.32, click: 0.45, sub: 0.35, pitch_env: 4, pitch_time: 0.03, drive: 0.1 } }
+    evidence: "measured sub band, Orientation Station long kick tail; crest median 13.65 dB"
+  - sound: talky squelch lead
+    role: lead / hook
+    what_it_does: "the 'voice' of Grouch: a mid-register line that speaks via formant motion, 1-3 pitches, answers the bass in bars 4 and 8"
+    recipe: { inst: voice.talkbox, params: { preset: grouch_gurgle, glide: 0.06, shift: 0, sharp: 0.6, delay_time: '3/16', delay_wet: 0.25, gain: 0.7 } }
+    evidence: "refs.md 3.1, taste A1; preview mids .085 groove with formant-like centroid swings 300-2000 Hz"
+  - sound: bubbling FM squiggle
+    role: texture / cross-rhythm
+    what_it_does: "the 'futuristic crispy' blips: short FM bursts on a 3-step cell, panned, high index at peaks only"
+    recipe: { inst: synth.synth, params: { preset: bubbling_fm_texture, osc1_index: 4, fm_decay: 0.08, lfo2_shape: 's&h', lfo2_rate: '1/16', lfo2_pan: 0.8, delay_time: '3/16', delay_wet: 0.3, cell: "x..x..x..x..x..x" } }
+    evidence: "sourced descriptions ('futuristic crispy', S1/S2); high onset 10.6/bar measured"
+  - sound: lazy hand drums
+    role: perc
+    what_it_does: "conga/bongo call-response with ghosts, swung where hats are swung, 5-15 ms late"
+    recipe: { inst: kit.drum, params: { preset: conga_house_lo, humanize_ms: 8, humanize_vel: 0.12, room: 0.12, pan_spread: 0.4, pattern: "..x. o.x. ..xo x.o." } }
+    evidence: "taste A1, refs.md 3.1; mid onsets 17/bar measured; hat swing .22-.48 on 4/8"
+  - sound: shuffled open hat
+    role: top
+    what_it_does: "offbeat open hat, dark (air only 2% of groove), swing on the hats alone"
+    recipe: { inst: kit.drum, params: { preset: hat_psy_open_shuffle, tone: 0.35, decay: 0.12, lpf: 9000, choke: true, swing: 0.2 } }
+    evidence: "measured air .022 groove, swing median .18 bimodal"
+  - sound: wooden psy pluck
+    role: answer / colour
+    what_it_does: "organic knock that answers the lead; tuned to the root, 1-2 notes"
+    recipe: { inst: voice.organic_pluck, params: { preset: psy_wood, delay_time: '1/8d', delay_wet: 0.3, gain: 0.5 } }
+    evidence: "inferred from preview timbre; Iboga/Zenon organic palette"
+  - sound: break = bass gone, lowmids bloom
+    role: arrangement
+    what_it_does: "break keeps no sub (0.0) and almost no bass (.007): lowmid pad .62 + mid .36, 8-16 bars, then kick returns on bar 1"
+    recipe: { inst: synth.synth, params: { preset: dub_chord_wash, cutoff: 1400, reverb_wet: 0.45, reverb_size: 0.8, delay_wet: 0.4, hpf: 160, width: 1.3 } }
+    evidence: "measured Soul Provider + Lumination break chunks"
+  - sound: gate stutter fill
+    role: phrase end
+    what_it_does: "bar-16 edit: the groove chops for a beat instead of a riser"
+    recipe: { inst: fx.gate_stutter, params: { bars: 0.25, filter: lp, tone: 0.4 } }
+    evidence: "inferred from glitch-edit style (S1 interview on edits)"
+  - sound: dub skank and sub (Grouch In Dub)
+    role: dub face
+    what_it_does: "80 bpm half-time: sub808 on beat 1 and the 'and' of 2, dub stab on offbeats into long echo"
+    recipe: { inst: synth.synth, params: { preset: dub_stab, delay_time: '3/8', delay_fb: 0.55, delay_wet: 0.45, cutoff: 1800, reverb_wet: 0.25 } }
+    evidence: "measured Lower Doses 80 bpm, sub on 16ths 1/3, LUFS -11.9"
+not_us:
+  - "we write melodies: Grouch puts 85%+ of groove energy under 500 Hz and lets timbre (formant, FM index, filter) be the melody; our sections read 'synth-pop bright melodic' (critique tonal .5-.9)"
+  - "we master to -9 LUFS: Grouch previews median -11.35 integrated, crest 13.7 dB; transients breathe"
+  - "we run Kbbb rolling everywhere: Grouch mostly gallops K.bb (4/8) and switches pattern per track"
+  - "we keep sub/bass in the break: Grouch breaks have zero sub and ~1% bass for 8-16 bars"
+  - "we put air/sparkle on top: Grouch air is 1-2% of energy; the top is dark and narrow, width comes from a few FX/perc"

@@ -1,0 +1,185 @@
+# Daft Punk (Paris; Homework 1997, Discovery 2001, Human After All 2005): French filter house.
+# Measured = numpy/scipy on 30 s public Deezer previews (7 tracks, audio deleted after; loudness = custom BS.1770-style K-weighted
+# gating, no pyloudnorm). Sourced = Deezer/Tunebat/Audiokeychain metadata, interviews and gear articles linked in daft-punk.md.
+# Inferred = reasoned from previews + well-known arrangements (full tracks were not measured).
+# Band shares: 20-60/60-150/150-500/500-2k/2k-6k/6k-16k Hz, power share. Preview chunks classed by low-band share
+# (<.3 = break, >=.85 of track max = peak, else groove). Profile medians over all 7 measured previews.
+artist: Daft Punk
+tracks:
+  - title: Around the World
+    year: 1997
+    bpm: 121.3
+    bpm_src: measured        # Deezer 3129775 preview autocorr; widely listed 121
+    key: E minor (A dorian riff)
+    key_src: sourced         # daftpunk.fandom / gearspace theory thread
+    length_s: 429
+    length_src: sourced      # album version, Deezer
+    measured: true           # one 4-bar loop for 7 min; centroid 710->741 Hz: the change is filtering, not new parts
+    sections:
+      - { name: intro,  start_s: 0,   bars: 16, energy: 0.40 }
+      - { name: groove, start_s: 32,  bars: 32, energy: 0.65 }
+      - { name: peak,   start_s: 95,  bars: 64, energy: 0.85 }
+      - { name: break,  start_s: 222, bars: 16, energy: 0.45 }
+      - { name: peak,   start_s: 253, bars: 64, energy: 0.90 }
+      - { name: outro,  start_s: 380, bars: 24, energy: 0.40 }
+  - title: Da Funk
+    year: 1995
+    bpm: 111.1
+    bpm_src: measured        # preview; listed 111-112
+    key: C minor
+    key_src: inferred        # by ear of the measured preview's bass root; sources disagree
+    length_s: 328
+    length_src: sourced
+    measured: true           # darkest centroid of the set (507->561 Hz), heavy compressed drum loop + one distorted 303-ish lead
+    sections:
+      - { name: intro,  start_s: 0,   bars: 16, energy: 0.45 }
+      - { name: groove, start_s: 35,  bars: 32, energy: 0.70 }
+      - { name: peak,   start_s: 104, bars: 48, energy: 0.85 }
+      - { name: break,  start_s: 208, bars: 8,  energy: 0.45 }
+      - { name: peak,   start_s: 225, bars: 32, energy: 0.85 }
+      - { name: outro,  start_s: 294, bars: 16, energy: 0.40 }
+  - title: One More Time
+    year: 2000
+    bpm: 122.7
+    bpm_src: measured        # listed 123
+    key: D major (F# minor feel)
+    key_src: inferred
+    length_s: 320
+    length_src: sourced
+    measured: true           # horn-loop filter opens 640->935 Hz; the famous long beatless break is ~1:53 of the 5:20
+    sections:
+      - { name: intro,  start_s: 0,   bars: 16, energy: 0.60 }
+      - { name: groove, start_s: 31,  bars: 32, energy: 0.80 }
+      - { name: break,  start_s: 94,  bars: 56, energy: 0.30 }
+      - { name: build,  start_s: 204, bars: 8,  energy: 0.55 }
+      - { name: peak,   start_s: 219, bars: 40, energy: 0.95 }
+      - { name: outro,  start_s: 297, bars: 12, energy: 0.50 }
+  - title: Harder, Better, Faster, Stronger
+    year: 2001
+    bpm: 123.4
+    bpm_src: measured        # Tunebat 123, F# minor
+    key: F# minor
+    key_src: sourced         # tunebat, audiokeychain 11A
+    length_s: 226
+    length_src: sourced
+    measured: true           # quietest master (-13.2 LUFS preview), widest top; vocoder phrase is the hook
+    sections:
+      - { name: intro,  start_s: 0,   bars: 8,  energy: 0.40 }
+      - { name: groove, start_s: 16,  bars: 32, energy: 0.70 }
+      - { name: break,  start_s: 78,  bars: 16, energy: 0.45 }
+      - { name: peak,   start_s: 109, bars: 48, energy: 0.90 }
+      - { name: outro,  start_s: 203, bars: 12, energy: 0.40 }
+  - title: Robot Rock
+    year: 2005
+    bpm: 112
+    bpm_src: sourced         # tunebat/acapellas.eu/audiokeychain: 112, G major
+    key: G major
+    key_src: sourced
+    length_s: 287
+    length_src: sourced      # album version (edit 187 s was measured)
+    measured: true           # loudest (-7.2 LUFS), riff sample in mono-ish wall; kick doubles (KK) under riff
+    sections:
+      - { name: intro,  start_s: 0,   bars: 8,  energy: 0.60 }
+      - { name: groove, start_s: 17,  bars: 32, energy: 0.85 }
+      - { name: break,  start_s: 86,  bars: 16, energy: 0.50 }
+      - { name: peak,   start_s: 120, bars: 64, energy: 0.95 }
+      - { name: outro,  start_s: 257, bars: 14, energy: 0.40 }
+  - title: Aerodynamic
+    year: 2001
+    bpm: 123
+    bpm_src: sourced
+    key: F# minor
+    key_src: inferred
+    length_s: 212
+    length_src: sourced
+    measured: true           # guitar-arpeggio break: kick out, centroid jumps 897->1910 Hz (band shares lowmid .22 mid .48 himid .27)
+    sections:
+      - { name: intro,  start_s: 0,   bars: 16, energy: 0.70 }
+      - { name: break,  start_s: 31,  bars: 32, energy: 0.40 }
+      - { name: peak,   start_s: 94,  bars: 32, energy: 0.90 }
+      - { name: outro,  start_s: 156, bars: 28, energy: 0.50 }
+profile:
+  lufs_integrated: -11.15
+  lufs_integrated_src: measured      # range -13.2 (HBFS) .. -7.2 (Robot Rock)
+  lufs_peak_section: -10.33
+  lufs_peak_section_src: measured    # median of max 3 s short-term
+  crest_db: 15.6
+  crest_db_src: measured             # 13.2..18.3: kicks still punch through the "compressed loop" sound
+  ceiling_db: -0.1
+  ceiling_db_src: inferred           # decoded previews peak +0.8..+3.4 dBFS: clipped masters; we keep -0.1 true-peak and get the density from drum-bus clipping instead
+  bands:
+    groove: { sub: 0.092, bass: 0.444, lowmid: 0.180, mid: 0.182, himid: 0.067, air: 0.035 }
+    break:  { sub: 0.000, bass: 0.000, lowmid: 0.219, mid: 0.476, himid: 0.266, air: 0.039 }
+    peak:   { sub: 0.068, bass: 0.594, lowmid: 0.185, mid: 0.069, himid: 0.048, air: 0.036 }
+  bands_src: measured                # groove n=12 chunks, break n=3, peak n=11. Note: NOT sub-heavy; energy lives at 60-150 Hz
+  width: { low: 0.014, mid: 0.051, high: 0.149 }
+  width_src: measured                # near-mono: sampled loops + mono drum loop; only HBFS/R909 tops open wide
+  onsets_per_bar: { low: 8.4, mid: 7.2, high: 8.0 }
+  onsets_per_bar_src: measured       # half Grouch's density (19.7/17/10.6): few parts, each fat
+  swing: 0.12
+  swing_src: measured                # per-track .02 (ATW) .05 (RR) .20 (OMT) .33 (Aero); median .12 — sits low in R3's .14-.22 band
+  kick_bass: "K.b.K.b.K.bbK.b."
+  kick_bass_src: measured            # Around the World folded; bass on the off-8ths between kicks; OMT/HBFS K...K... with sustained sample bass
+  section_bars: { intro: 16, groove: 32, break: 16, build: 8, peak: 48, outro: 16 }
+  section_bars_src: inferred         # from listed track lengths and the 8/16-bar loop grammar; OMT break is 56
+  change_every_bars: 8
+  change_every_bars_src: inferred    # a filter step, mute or drum drop every 8 bars; new MATERIAL only every 32+
+  brightness_curve: [710, 741, 507, 561, 640, 935, 705, 863, 529, 991, 897, 1910, 897]
+  brightness_curve_src: measured     # per-chunk centroid Hz, track order ATW DF OMT HBFS RR Aero(intro,break,peak)
+signatures:
+  - sound: filtered disco chord loop
+    role: harmony + groove engine (One More Time horns, Music Sounds Better-style, Revolution 909)
+    what_it_does: one 1-2 bar chopped chord sample looped for minutes; a resonant low-pass opens over 16-32 bars and slams shut into breaks; phaser on top
+    recipe: { inst: synth.synth, params: { preset: daft_filter_chords, cutoff: 500, lfo1_rate: '16bars', lfo1_cutoff: 1.4, reso: 0.45, phaser: 0.6, phaser_rate: '2bars', phaser_fb: 0.5, drive: 0.3, chorus: 0.2, width: 0.3, duck: 0.6 } }
+    evidence: measured centroid OMT 640->935 Hz in 30 s with no new parts; Bangalter/Alesis 3630 + filter gear in MusicRadar Homework gear list
+  - sound: compressed pumping kick (the 3630 sound)
+    role: drum loop spine
+    what_it_does: kick hard into a cheap compressor so the whole loop breathes; everything else dips on each kick
+    recipe: { inst: kit.drum, params: { preset: kick_daft_compressed, tune: 50, decay: 0.3, click: 0.3, drive: 0.65, bitcrush: 0.08, lpf: 7000 } }
+    evidence: sourced Alesis 3630 "pumping" on Homework (MusicRadar, Equipboard 2001 quote); measured crest 15.6 dB despite loud masters
+  - sound: rubber funk bass on the offbeats
+    role: bass (Around the World)
+    what_it_does: short plucky saw bass between the kicks (K.b.K.b.), octave jumps, slides; sits 60-150 Hz not in the sub
+    recipe: { inst: synth.synth, params: { preset: funk_bass, cutoff: 700, envmod: 2.0, fd: 0.12, d: 0.14, s: 0.1, glide: 0.04, mono: true, width: 0, duck: 0.5 } }
+    evidence: measured bass band .44 groove/.59 peak vs sub .07-.09; kick_bass fold of ATW; attackmagazine Daft Punk basslines guide
+  - sound: talkbox lead
+    role: hook voice (Around the World chant, Digital Love solo)
+    what_it_does: a monophonic synth line pushed through a mouth, wah vowels, robot phrasing, one phrase repeated
+    recipe: { inst: voice.talkbox, params: { preset: robot, words: "a-round the world", glide: 0.05, shift: 0.95, consonant: 0.8, gain: 0.7 } }
+    evidence: sourced talkbox on ATW (daftpunk.fandom Around_the_World); bjango Daft Punk vocal effects article
+  - sound: vocoder / DigiTech Talker phrase
+    role: rhythmic vocal hook (Harder Better Faster Stronger)
+    what_it_does: 4 words on 4 pitches chopped to the grid, the order recombined each 8 bars
+    recipe: { inst: voice.vocal_chop, params: { words: "work it make it do it makes us", vowel_rate: '1/8', shift: 1.0, gain: 0.6 } }
+    evidence: sourced DigiTech Talker on HBFS (bjango.com/articles/daftpunkvocaleffects)
+  - sound: auto-tuned compressed human vocal
+    role: anthem line (One More Time)
+    what_it_does: a real voice pitch-quantised hard and phased, sung over a beatless filtered loop in the long break
+    recipe: { inst: voice.talkbox, params: { preset: speak, glide: 0.01, shift: 1.0, consonant: 1.0, gain: 0.7 } }
+    evidence: sourced Romanthony vocal, heavy Auto-Tune + compression (songfacts One More Time)
+  - sound: distorted mono riff wall
+    role: lead/riff (Robot Rock, Da Funk)
+    what_it_does: one 1-bar riff, saturated, nearly mono, repeated 60+ bars; variation by mutes not notes
+    recipe: { inst: synth.synth, params: { preset: talkbox_lead, cutoff: 1800, envmod: 1.5, drive: 0.7, reso: 0.3, width: 0.1, vowel_env: 0.6 } }
+    evidence: measured Robot Rock -7.2 LUFS, width mid .47 is the outlier only by guitar double; Da Funk centroid 507 Hz
+  - sound: tight disco hats + clap on 2/4
+    role: top groove
+    what_it_does: open hat on every offbeat 8th, dry clap/snare, little else up top (air only 3.5%)
+    recipe: { inst: kit.drum, params: { preset: hat_house_open, decay: 0.1, tone: 0.5, swing: 0.12, choke: true } }
+    evidence: measured high onsets 8.0/bar (= 8 offbeat-ish hits), air share .035
+  - sound: filter-sweep gate into the drop
+    role: transition
+    what_it_does: last bar before a section the loop is stuttered/low-passed, then everything returns at once
+    recipe: { inst: fx.gate_stutter, params: { bars: 0.5, filter: lp, tone: 0.3 } }
+    evidence: inferred from OMT and ATW drop entries; previews show full-band return within one bar
+  - sound: beatless break with the filtered loop alone
+    role: arrangement move (One More Time 56-bar break, Aerodynamic guitar break)
+    what_it_does: kick and bass leave for 16-56 bars, mids carry it; return is the peak
+    recipe: { inst: fx.downlifter, params: { bars: 2, tone: 0.4 } }
+    evidence: measured break bands sub 0 bass 0 mid .48 himid .27; Aerodynamic centroid 897->1910 Hz
+not_us:
+  - we layer 12-15 tracks with constantly changing parts; Daft Punk run 3-5 fat parts and one loop for minutes (onsets/bar 8/7/8 vs our ~20)
+  - we put weight in the 20-60 Hz sub and keep tops wide; they live at 60-150 Hz and are near-mono (width .01/.05/.15)
+  - we vary by writing new notes; they vary by filter cutoff, mutes and drum drops every 8 bars
+  - we swing everything at .16+; their grids are straighter (.02-.12) except shuffled disco hats/guitars
+  - we treat vocals as texture; they make one repeated vocal/talkbox phrase the hook of the whole track

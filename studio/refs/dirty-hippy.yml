@@ -1,0 +1,183 @@
+# Dirty Hippy (Zenon Records, dark progressive psy). Album "Section 12" (Zenon, 2019-12-12).
+# measured = numpy on Zenon's public SoundCloud album preview (https://soundcloud.com/zenon-records/dirty-hippy-section-12-album-preview),
+#   ~24 min AAC 96k stream, ~1.5-2.5 min of each of 11 tracks, cut by tempo segmentation; audio deleted after the numbers were written.
+# sourced = Bandcamp album page (track lengths, release date), studio/refs.md 3 (S5, S6). inferred = reasoned from previews + genre form.
+# Bands 20-60/60-150/150-500/500-2k/2k-6k/6k-16k Hz, POWER share (not loudness-weighted), so sub dominates; AAC 96k dulls >12 kHz,
+# so air is a floor. Excerpt 8 s windows classed groove/peak/break by low-band share. Profile medians run over all 11 excerpts.
+# BPM = onset autocorrelation on the excerpt, grid checked by a clean 4-on-floor kick profile at that tempo (no store tempo reachable).
+artist: Dirty Hippy
+tracks:
+  - title: Section 12
+    year: 2019
+    bpm: 120.0
+    bpm_src: measured
+    key: D minor
+    key_src: measured        # chroma conf .50; bass pitch-class read E (phrygian-ish ambiguity)
+    length_s: 452
+    length_src: sourced      # Bandcamp 7:32
+    measured: true
+    sections:                # excerpt seen: groove/peak only; full form inferred
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 64,  bars: 64, energy: 0.75 }
+      - { name: break,  start_s: 192, bars: 32, energy: 0.35 }
+      - { name: build,  start_s: 256, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 288, bars: 64, energy: 0.95 }
+      - { name: outro,  start_s: 416, bars: 18, energy: 0.40 }
+  - title: Xi Draconis
+    year: 2019
+    bpm: 130.0
+    bpm_src: measured
+    key: C minor
+    key_src: measured        # conf .43
+    length_s: 468
+    length_src: sourced
+    measured: true           # excerpt holds a kick/bass-out break: mid .74 of power, centroid 1453 Hz
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 59,  bars: 64, energy: 0.75 }
+      - { name: break,  start_s: 177, bars: 32, energy: 0.25 }
+      - { name: build,  start_s: 236, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 266, bars: 80, energy: 1.00 }
+      - { name: outro,  start_s: 413, bars: 29, energy: 0.40 }
+  - title: "Draco's Labyrinth"
+    year: 2019
+    bpm: 132.9
+    bpm_src: measured
+    key: D minor
+    key_src: measured        # conf .39; bass pitch class D
+    length_s: 465
+    length_src: sourced
+    measured: true           # excerpt ends in a 3-window break with the sub thinned (.24) but bass kept (.58)
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 58,  bars: 64, energy: 0.75 }
+      - { name: break,  start_s: 173, bars: 32, energy: 0.40 }
+      - { name: build,  start_s: 231, bars: 16, energy: 0.70 }
+      - { name: peak,   start_s: 260, bars: 80, energy: 0.95 }
+      - { name: outro,  start_s: 405, bars: 33, energy: 0.40 }
+  - title: Escape Serpent
+    year: 2019
+    bpm: 132.1
+    bpm_src: measured
+    key: E minor
+    key_src: measured        # conf .55; bass E
+    length_s: 454
+    length_src: sourced
+    measured: true
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 58,  bars: 64, energy: 0.75 }
+      - { name: break,  start_s: 174, bars: 32, energy: 0.35 }
+      - { name: build,  start_s: 233, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 262, bars: 80, energy: 0.95 }
+      - { name: outro,  start_s: 407, bars: 26, energy: 0.40 }
+  - title: Pleiadian Rain
+    year: 2019
+    bpm: 120.0
+    bpm_src: measured
+    key: E minor
+    key_src: measured        # conf .72
+    length_s: 420
+    length_src: sourced
+    measured: true           # brightest groove of the album (centroid 223 Hz), widest mids (.39)
+    sections:
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 64,  bars: 64, energy: 0.75 }
+      - { name: break,  start_s: 192, bars: 32, energy: 0.40 }
+      - { name: build,  start_s: 256, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 288, bars: 48, energy: 0.90 }
+      - { name: outro,  start_s: 384, bars: 18, energy: 0.40 }
+  - title: Astral Funk Clusters
+    year: null
+    bpm: 135
+    bpm_src: sourced         # studio/refs.md S6 (Beatport)
+    key: null
+    length_s: null
+    measured: false
+    sections:                # inferred: same 32/64/32/16/64/32 form
+      - { name: intro,  start_s: 0,   bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 57,  bars: 64, energy: 0.75 }
+      - { name: break,  start_s: 171, bars: 32, energy: 0.35 }
+      - { name: build,  start_s: 228, bars: 16, energy: 0.65 }
+      - { name: peak,   start_s: 256, bars: 64, energy: 0.95 }
+      - { name: outro,  start_s: 370, bars: 32, energy: 0.40 }
+profile:
+  lufs_integrated: -9.7          # 11 excerpts: -11.0 .. -8.5
+  lufs_integrated_src: measured
+  lufs_peak_section: -8.7        # loudest 3 s short-term, median; -9.9 .. -7.6
+  lufs_peak_section_src: measured
+  crest_db: 9.5                  # 7.9 .. 11.4
+  crest_db_src: measured
+  ceiling_db: -0.3               # preview decodes peak at 0.0 dBFS (normalised stream); -0.3 true-peak is the Zenon master norm
+  ceiling_db_src: inferred
+  bands:
+    groove: { sub: 0.535, bass: 0.366, lowmid: 0.072, mid: 0.015, himid: 0.005, air: 0.007 }   # 11 tracks
+    break:  { sub: 0.461, bass: 0.321, lowmid: 0.135, mid: 0.055, himid: 0.015, air: 0.013 }   # 4 tracks with a break in the excerpt
+    peak:   { sub: 0.552, bass: 0.360, lowmid: 0.066, mid: 0.012, himid: 0.005, air: 0.005 }   # 11 tracks
+  bands_src: measured
+  width: { low: 0.001, mid: 0.16, high: 0.25 }    # side/mid power; <150 Hz is dead mono, highs only quarter-wide
+  width_src: measured
+  onsets_per_bar: { low: 20.6, mid: 19.3, high: 16.3 }   # every register runs 16ths; low > 16 = kick + 3 bass hits per beat
+  onsets_per_bar_src: measured
+  swing: 0.03                     # median of onset microtiming over 10 excerpts (-0.6 .. 0.66, scattered): straight 16ths
+  swing_src: measured
+  kick_bass: "KbbbKbbbKbbbKbbb"   # 60-150 Hz step profile: kick 1.0, steps 2-4 .45-.8 in 7/11; Draco/Xi lean on step 4 (K..b)
+  kick_bass_src: measured
+  section_bars: { intro: 32, groove: 64, break: 32, build: 16, peak: 64, outro: 32 }
+  section_bars_src: inferred      # from 7:00-8:12 lengths at 120-133 bpm (210-257 bars) + excerpt break lengths 8-16 bars
+  change_every_bars: 8            # groove/peak class flips in the 8 s windows run 1-2 windows (4-8 bars)
+  change_every_bars_src: measured
+  brightness_curve: [140, 171, 251, 200, 162, 140]   # intro, groove, break, build, peak, outro; power-weighted centroid Hz
+  brightness_curve_src: measured  # groove/break/peak measured medians; intro/build/outro inferred
+signatures:
+  - sound: rolling mono sub-bass
+    role: the track itself; 90% of all power
+    what_it_does: three 16th bass hits after every kick, dead mono, short and dark; the low filter breathes over 2 bars and the note stays on the root for 16-32 bars
+    recipe: { inst: synth.synth, params: { preset: psy_rolling_bass, pattern_16: "Kbbb", cutoff: 420, envmod: 1.6, reso: 0.25, d: 0.09, s: 0, drive: 0.15, mono: true, width: 0, duck: 0.8, lfo1_rate: '2bars', lfo1_cutoff: 0.35, explore: { seed: 12, amount: 0.15 } } }
+    evidence: "measured: sub+bass .90 groove share, low width .001, low onsets 20.6/bar, kick_bass profile"
+  - sound: soft-click prog kick
+    role: pulse
+    what_it_does: short round kick tuned to the root, little click, leaves 60-150 Hz to the bass between beats
+    recipe: { inst: kit.drum, params: { preset: kick_psy_prog, tune: 50, decay: 0.26, click: 0.3, sub: 0.35, drive: 0.1, room: 0 } }
+    evidence: "measured: low-band step profile 1.0 on beats, .2-.5 on the 16th after (bass, not kick tail)"
+  - sound: morphing squelch line
+    role: the hypnotic lead; one riff that mutates instead of changing
+    what_it_does: one 1-2 bar acid/FM phrase whose filter, resonance and timbre are re-rolled every 8 bars and melt from acid to bubbling FM over 32 bars
+    recipe: { inst: synth.synth, params: { preset: squelch_acid_psy, morph: [squelch_acid_psy, bubbling_fm_texture, 0], sweeps: { peak: { morph: [0, 1] } }, explore: { seed: 8, amount: 0.3 }, cutoff: 900, reso: 0.6, envmod: 2.2, delay_time: '3/16', delay_fb: 0.45, delay_wet: 0.25, gain: 0.5 } }
+    evidence: "measured: mid share only .015 yet 19 onsets/bar in mids (quiet, busy); sourced: refs.md 3 probability/randomisation note; inferred: morph pairing"
+  - sound: dark break atmosphere
+    role: the twilight; breaks only
+    what_it_does: kick and sub thin, a wide dark pad plus long reverb lifts mids 4x and lowmids 2x
+    recipe: { inst: synth.synth, params: { preset: dark_pad, space: 0.85, reverb_size: 0.9, reverb_wet: 0.45, cutoff: 1400, lfo1_rate: '8bars', lfo1_cutoff: 0.4, lfo2_rate: '4bars', lfo2_pan: 0.5, width: 0.9 } }
+    evidence: "measured: break mid .055 vs groove .015, lowmid .135 vs .072; Xi Draconis break centroid 1453 Hz, mid .74"
+  - sound: granular voice cloud
+    role: psychedelic air in breaks and under peaks
+    what_it_does: smeared vocal/noise grains, no words, low and far
+    recipe: { inst: voice.granular, params: { preset: vox_cloud, gain: 0.3 } }
+    evidence: "inferred from break air .013 and the Zenon atmosphere style; not isolated in the measurement"
+  - sound: straight 16th open-hat shuffle
+    role: top-end motion, deliberately quiet
+    what_it_does: offbeat open hat plus 16th ticks, straight, humanised a hair, sitting far under the bass
+    recipe: { inst: kit.drum, params: { preset: hat_psy_open_shuffle, humanize_ms: 2, decay: 0.12, tone: 0.45, pan_spread: 0.3, gain: 0.45 } }
+    evidence: "measured: high onsets 16.3/bar, air .005-.007 power, swing .03, high width .25"
+  - sound: metallic probability perc
+    role: the randomised ear-candy layer
+    what_it_does: metal ticks and bubbles whose step positions change by variant every 8 bars, thrown into a 3/16 delay
+    recipe: { inst: kit.drum, params: { preset: perc_metal_psy, variants: 4, delay: '3/16', delay_fb: 0.4, delay_wet: 0.3, pan_spread: 0.6, humanize_ms: 3 } }
+    evidence: "measured: change_every_bars 8; inferred: perc is the element changing (mids barely move in power)"
+  - sound: zap / bubble accents
+    role: phrase punctuation every 8/16 bars
+    what_it_does: single FM zaps and bubbles on the last beat of an 8-bar phrase
+    recipe: { inst: kit.drum, params: { preset: fx_zap_psy, tune: 62, delay: '1/8d', delay_wet: 0.3, pan_spread: 0.5 } }
+    evidence: "inferred from 8-bar change rhythm; genre staple"
+  - sound: filtered noise sweep
+    role: transitions instead of drops
+    what_it_does: long low-pass noise sweeps over 16-32 bars into and out of breaks, no impact hits
+    recipe: { inst: fx.sweep, params: { gain: 0.35 } }
+    evidence: "measured: break centroid 251 vs groove 171 Hz, transitions gradual in 8 s windows"
+not_us:
+  - "swing 0.16 funk shuffle: Dirty Hippy runs straight 16ths (measured swing .03)"
+  - "96-bar ~3-minute arrangements: his tracks are 7-8 min, 210-257 bars, 64-bar grooves and peaks"
+  - "mid/high-heavy busy toplines and stacked leads: >90% of his power is below 150 Hz, mids 1.5%"
+  - "anything wide below 150 Hz: his low end is dead mono (width .001), highs only .25"
+  - "changing parts at section switches: he mutates one element every 8 bars and morphs timbre over 32"

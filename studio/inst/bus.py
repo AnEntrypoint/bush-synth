@@ -1,0 +1,49 @@
+"""studio/inst/bus.py: the rack's mix bus as one Faust DSP, run once per 128-sample block after the parts are summed.
+inputs (10): kit dry L/R, kit room send L/R, kit dub send L/R, melodic dry L/R, melodic verb send L/R. outputs (2).
+knobs written by the rack: kg, fb, dt, air. knobs held at their defaults: lead_lo, lead_hi, lead_db, dub_lo, dub_hi. no saturation, glue, clipper or limiter (creator 11-27)."""
+ROOM_G = 0.7129
+VERB_G = 2.1954
+def code(room_g=None, verb_g=None):
+    rg = ROOM_G if room_g is None else room_g; vg = VERB_G if verb_g is None else verb_g
+    return f'''import("stdfaust.lib");
+kg = nentry("kg", 1, 0, 4, 0.001) : si.smooth(ba.tau2pole(0.1));
+fb = nentry("fb", 0.45, 0, 0.95, 0.001) : si.smooth(ba.tau2pole(0.4));
+dt = nentry("dt", 0.35, 0.01, 1.9, 0.0001) : si.smooth(ba.tau2pole(0.6));
+air = nentry("air", 0, -1, 1, 0.001) : si.smooth(ba.tau2pole(2.5));
+lead_lo = nentry("lead_lo", 800, 200, 4000, 1);
+lead_hi = nentry("lead_hi", 4000, 1000, 12000, 1);
+lead_db = nentry("lead_db", -3, -24, 0, 0.1);
+dub_lo = nentry("dub_lo", 280, 40, 2000, 1);
+dub_hi = nentry("dub_hi", 2900, 800, 12000, 1);
+sc(n) = int(n * ma.SR / 48000);
+cmb(n, g) = (+ : de.delay(8192, sc(n))) ~ (fi.lowpass(1, 2400) : *(g));
+ap(n) = fi.allpass_comb(2048, sc(n), 0.6);
+mix(a, b, c, d) = ((a + b - c - d) * 0.5 : ap(225) : ap(556)), ((a - b + c - d) * 0.5 : ap(341) : ap(441));
+tank(x) = x <: cmb(1557, 0.86), cmb(1617, 0.855), cmb(1491, 0.865), cmb(1422, 0.87) : mix;
+tap(n, g) = de.delay(4096, sc(n)) : *(g);
+roomL = _ <: tap(336, 0.62), tap(528, 0.5), tap(816, 0.4), tap(1104, 0.31), tap(1392, 0.24) :> ap(173);
+roomR = _ <: tap(432, 0.6), tap(624, 0.48), tap(912, 0.38), tap(1248, 0.3), tap(1488, 0.23) :> ap(199);
+room(rl, rr) = (rl + rr) * 0.5 * kg * {rg} : fi.highpass(1, 300) : fi.lowpass(1, 6000) <: roomL, roomR;
+far = fi.highpass(1, 280) : fi.lowpass(1, 2600) : de.delay(4096, sc(1200));
+horizon(vl, vr) = ({vg} * (vl + vr)) * 0.5 : far : tank;
+lead(ml, mr) = (ml + mr) * 0.5 : fi.highpass(1, lead_lo) : fi.lowpass(1, lead_hi) : abs : an.amp_follower_ar(0.005, 0.25);
+yield(ml, mr) = 1 - (1 - ba.db2linear(lead_db)) * min(1, 4 * lead(ml, mr));
+dub(x) = (fi.highpass(1, dub_lo, x) + _ : de.delay(131072, int(min(131000, dt * ma.SR))) : fi.lowpass(1, dub_hi)) ~ *(fb) : *(1.65 * kg);
+cm = nentry("cm", 0.16, 0, 1, 0.001);
+cthr = nentry("cthr", -30, -60, 0, 0.1);
+crushpar(l, r) = l + cm * l * gr, r + cm * r * gr with {{ q = (abs(l) + abs(r)) * 0.5; e = q : (max ~ *(exp(-1 / (0.06 * ma.SR)))); gr = ba.db2linear(min(0, (cthr - ba.linear2db(e + 0.000001)) * 0.9) + 18); }};
+lows(l, r) = (l + r) * 0.5 : fi.lowpass(2, 115);
+duck(kl, kr) = 1 - 0.75 * min(1, 2.5 * ((abs(kl) + abs(kr)) * 0.5 : an.amp_follower_ar(0.001, 0.09)));
+mel(kl, kr, ml, mr) = ml - s * (1 - g), mr - s * (1 - g) with {{ s = lows(ml, mr); g = duck(kl, kr); }};
+back(vl, vr, dl, dr, ml, mr) = (horizon(vl, vr), ((dl + dr) * 0.5 : dub <: _, _) :> _, _) : par(c, 2, *(y)) with {{ y = yield(ml, mr); }};
+proc(kl, kr, rl, rr, dl, dr, ml, mr, vl, vr) = (kl, kr : crushpar : par(c, 2, *(kg))), room(rl, rr), back(vl, vr, dl, dr, ml, mr), mel(kl, kr, ml, mr) :> _, _;
+band(lo, x) = x : fi.highpass(1, lo) : abs : an.amp_follower_ar(0.01, 0.6);
+body(x) = x : abs : an.amp_follower_ar(0.01, 0.6);
+share(h, b) = r / (r + 0.15) with {{ r = h / (b + 0.0001); }};
+lift(kl, kr, ml, mr) = max(-0.45, min(0.45, 0.3 * air - 0.2 + 0.3 * share(band(6000, k), body(k)) + 0.35 * share(band(4000, m), body(m)))) : si.smooth(ba.tau2pole(0.25)) with {{ k = (kl + kr) * 0.5; m = (ml + mr) * 0.5; }};
+top(t, l, r) = l + t * fi.highpass(1, 5500, l), r + t * fi.highpass(1, 5500, r);
+monolow(l, r) = l - s, r + s with {{ s = (l - r) * 0.5 : fi.lowpass(4, 115); }};
+lift10(kl, kr, rl, rr, dl, dr, ml, mr, vl, vr) = lift(kl, kr, ml, mr);
+top3(l, r, t) = top(t, l, r);
+process = hgroup("s0", _, _, _, _, _, _, _, _, _, _ <: (proc : monolow), lift10 : top3 : par(c, 2, fi.highpass(2, 28)));
+'''

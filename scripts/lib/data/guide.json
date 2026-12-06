@@ -1,0 +1,1017 @@
+{
+  "on": true,
+  "now": {
+    "arc_stretch": 0.35,
+    "arc_bars": [
+      216,
+      280
+    ],
+    "mood_blend": 0.5,
+    "moods": {
+      "grouch": {
+        "bpm": 132,
+        "swing": 0.45,
+        "pocket_ms": -6,
+        "root_hz": 49,
+        "scale": [
+          0,
+          2,
+          3,
+          5,
+          7,
+          8,
+          10
+        ],
+        "mix": {
+          "kit": 0.32,
+          "bass": 0.85,
+          "parts": 2.07
+        },
+        "rhythm": {
+          "kick_clear": 0.9,
+          "patch": {
+            "hat": {
+              "tone": 0.25,
+              "decay": 0.02
+            },
+            "ride": {
+              "tone": 0.3
+            },
+            "shaker": {
+              "tone": 0.2
+            },
+            "clap": {
+              "tone": 0.3
+            },
+            "kick": {
+              "root_hz": 50,
+              "tune": 50,
+              "decay": 0.17,
+              "pitch_env": 3,
+              "pitch_time": 0.008,
+              "knock": 0.3,
+              "click": 0.05,
+              "click_ms": 0.6,
+              "tone": 0.4
+            }
+          },
+          "ghost": 1.3,
+          "kit": "song13"
+        },
+        "melody": {
+          "brightness": 0.85,
+          "squelch": 0.8,
+          "space": 1.15,
+          "sections": {
+            "default": {
+              "parts": {
+                "bubble": 1.3,
+                "midbass": 1.25,
+                "screech": 0.4,
+                "acid": 0.7,
+                "zapfx": 0.8
+              }
+            }
+          },
+          "parts": {
+            "acid": {
+              "cell_degrees": [
+                0,
+                3,
+                4,
+                6,
+                4
+              ],
+              "cell_size": 3,
+              "hits": 5,
+              "euclid": 0.5,
+              "hold_steps": 1.8,
+              "slide": 0.12,
+              "leap": 0.05,
+              "delay_steps": 6,
+              "lfo1_steps": 32,
+              "cutoff_low": 760,
+              "cutoff_high": 2090,
+              "patch": {
+                "width": 1.7,
+                "spread": 1,
+                "delay_pp": 1,
+                "osc1_wave": 6,
+                "osc1_ratio": 1,
+                "osc1_index": 2.2,
+                "fm_env": 1.1,
+                "fm_decay": 0.08,
+                "formant": 0.55,
+                "vowel_env": 0.7,
+                "lfo1_vowel": 0.6,
+                "lfo1_pitch": 0,
+                "lfo1_cutoff": 0.25,
+                "lfo2_shape": 0,
+                "lfo2_rate": 0.11,
+                "lfo2_pan": 0.55,
+                "chorus": 0.3,
+                "delay_wet": 0.26,
+                "hpf": 300,
+                "uni1": 0.4,
+                "post_lpf": 7000,
+                "envmod": 0.5
+              },
+              "octave": 3,
+              "gain": 0.17,
+              "reso_low": 0.12,
+              "reso_high": 0.28
+            }
+          },
+          "mutate_events": 2
+        },
+        "track": {
+          "style_weights": {
+            "zenonesque": 1.6,
+            "bush-prog": 1.8,
+            "swamp-dub": 1,
+            "halftime": 0.6,
+            "tech-funk": 1,
+            "psybreaks": 0.8,
+            "glitch-hop": 0.5,
+            "goa": 0
+          }
+        },
+        "balance": {
+          "trim_db": {
+            "bass": 7.3,
+            "hat": 10.6,
+            "zapfx": 3.8
+          },
+          "bass_timbre_db": {
+            "zenonesque:square-pocket": 8.9,
+            "swamp-dub:pulse-hollow": 0.8,
+            "swamp-dub:rubber-sub": 6.1,
+            "halftime:rubber-sub": 6,
+            "goa:tri-roll": 2.1,
+            "zenonesque:sine-sub": -1.1,
+            "goa:pulse-hollow": 0.9,
+            "zenonesque:pulse-hollow": 8.2,
+            "bush-prog:square-pocket": 2.7,
+            "bush-prog:saw-filtered": 3.4
+          }
+        },
+        "character": {
+          "melody": {
+            "step": 0.7,
+            "leap": 0.5,
+            "hold": 1.4,
+            "hits": 0.8,
+            "offbeat": 0.5,
+            "lean": [
+              0,
+              4,
+              6
+            ]
+          },
+          "rhythm": {
+            "scatter": 0.8,
+            "mutate": 0.7,
+            "ghost_steps": [
+              3,
+              11
+            ]
+          },
+          "psy": {
+            "kinds": {
+              "throw": 1.8,
+              "swell": 1.5,
+              "filter": 1.2,
+              "bubble": 1.3,
+              "hole": 1,
+              "gate": 0.6,
+              "stutter": 0.4
+            },
+            "fx": {
+              "tape-doppler": 2.2,
+              "string-bounce": 1.6,
+              "formant-talk": 1,
+              "allpass-drop": 0.8,
+              "filter-rip": 0.6,
+              "fm-zap": 0.4
+            },
+            "echo_fb": 0.68,
+            "throw_wet": 0.45,
+            "stutter_steps": [
+              3,
+              6
+            ]
+          },
+          "arrange": {
+            "break": {
+              "kit_keep": [
+                "rim",
+                "shaker"
+              ],
+              "bass": "half",
+              "parts_max": 2,
+              "parts_keep": [
+                "bubble",
+                "bed"
+              ]
+            },
+            "drop": {
+              "pre": 4,
+              "crash": 0
+            },
+            "riser": 0
+          }
+        }
+      },
+      "dirty-hippy": {
+        "bpm": 136,
+        "swing": 0.2,
+        "pocket_ms": -3,
+        "root_hz": 41.2,
+        "scale": [
+          0,
+          1,
+          3,
+          5,
+          7,
+          8,
+          10
+        ],
+        "rhythm": {
+          "patch": {
+            "kick": {
+              "root_hz": 46,
+              "tune": 46,
+              "decay": 0.16,
+              "pitch_env": 8
+            }
+          }
+        },
+        "melody": {
+          "brightness": 0.7,
+          "fm": 1.15,
+          "sections": {
+            "default": {
+              "parts": {
+                "midbass": 1.3,
+                "zapfx": 1.25,
+                "screech": 0.7
+              }
+            }
+          },
+          "parts": {
+            "acid": {
+              "cell_degrees": [
+                0,
+                2,
+                4,
+                6,
+                7,
+                4
+              ],
+              "cell_size": 2,
+              "hits": 7,
+              "euclid": 0.35,
+              "hold_steps": 0.9,
+              "slide": 0.12,
+              "leap": 0.12,
+              "accent": 0.35,
+              "delay_steps": 3,
+              "lfo1_steps": 16,
+              "cutoff_low": 1200,
+              "cutoff_high": 3520,
+              "reso_low": 0.12,
+              "reso_high": 0.28,
+              "patch": {
+                "width": 1.7,
+                "spread": 1,
+                "delay_pp": 1,
+                "osc1_wave": 3,
+                "osc2_wave": 2,
+                "osc2_mix": 0.25,
+                "osc2_semi": 7,
+                "envmod": 0.5,
+                "fd": 0.18,
+                "d": 0.16,
+                "s": 0.1,
+                "pluck_damp": 0.35,
+                "lfo1_pitch": 0,
+                "lfo1_cutoff": 0.35,
+                "lfo2_shape": 1,
+                "lfo2_rate": 0.23,
+                "lfo2_pan": 0.7,
+                "phaser": 0.25,
+                "delay_wet": 0.22,
+                "hpf": 300,
+                "uni1": 0.35,
+                "chorus": 0.35,
+                "post_lpf": 7000
+              },
+              "octave": 3,
+              "gain": 0.119
+            }
+          },
+          "mutate_events": 3
+        },
+        "track": {
+          "style_weights": {
+            "zenonesque": 1.2,
+            "bush-prog": 1.6,
+            "swamp-dub": 1,
+            "halftime": 0.6,
+            "tech-funk": 1.4,
+            "psybreaks": 0.8,
+            "glitch-hop": 0.7,
+            "goa": 0
+          }
+        },
+        "balance": {
+          "trim_db": {
+            "zapfx": -4.4
+          }
+        },
+        "character": {
+          "melody": {
+            "step": 0.3,
+            "leap": 1.3,
+            "hold": 0.8,
+            "hits": 1.15,
+            "offbeat": 0.8,
+            "lean": [
+              2,
+              4,
+              6
+            ]
+          },
+          "rhythm": {
+            "scatter": 1.2,
+            "mutate": 1.2,
+            "ghost_steps": [
+              7,
+              10,
+              15
+            ]
+          },
+          "psy": {
+            "kinds": {
+              "gate": 1.6,
+              "filter": 1.4,
+              "stutter": 1.3,
+              "hole": 1.3,
+              "throw": 1,
+              "bubble": 0.8,
+              "swell": 0.6
+            },
+            "fx": {
+              "formant-talk": 2.5,
+              "filter-rip": 1.6,
+              "string-bounce": 1.2,
+              "fm-zap": 0.8,
+              "tape-doppler": 0.6,
+              "allpass-drop": 0.5
+            },
+            "echo_fb": 0.5,
+            "throw_wet": 0.3,
+            "stutter_steps": [
+              2,
+              3,
+              6
+            ]
+          },
+          "arrange": {
+            "break": {
+              "kit_keep": [
+                "clap",
+                "hat",
+                "rim"
+              ],
+              "bass": "keep",
+              "parts_max": 1,
+              "parts_keep": [
+                "midbass",
+                "midbass_ans"
+              ]
+            },
+            "drop": {
+              "pre": 2,
+              "crash": 1
+            },
+            "riser": 0
+          }
+        }
+      },
+      "nervasystem": {
+        "bpm": 140,
+        "swing": 0.12,
+        "pocket_ms": 0,
+        "root_hz": 43.65,
+        "scale": [
+          0,
+          1,
+          4,
+          5,
+          7,
+          8,
+          10
+        ],
+        "variety": 0.6,
+        "melody": {
+          "brightness": 1.05,
+          "squelch": 1.2,
+          "conversation": 1.3,
+          "space": 1.1,
+          "sections": {
+            "default": {
+              "parts": {
+                "acid": 1.25,
+                "screech": 1.4,
+                "bubble": 1.2,
+                "midbass": 0.8
+              }
+            }
+          },
+          "bed": {},
+          "parts": {
+            "acid": {
+              "cell_degrees": [
+                0,
+                1,
+                3,
+                4,
+                6,
+                1
+              ],
+              "cell_size": 4,
+              "hits": 9,
+              "euclid": 0.85,
+              "hold_steps": 1.0,
+              "slide": 0.12,
+              "leap": 0.1,
+              "accent": 0.25,
+              "delay_steps": 3,
+              "lfo1_steps": 64,
+              "cutoff_low": 1000,
+              "cutoff_high": 3080,
+              "reso_low": 0.12,
+              "reso_high": 0.28,
+              "patch": {
+                "width": 1.7,
+                "spread": 1,
+                "delay_pp": 1,
+                "osc1_wave": 1,
+                "osc2_wave": 3,
+                "osc2_mix": 0.4,
+                "osc2_semi": 0,
+                "osc2_cents": 12,
+                "envmod": 0.5,
+                "fd": 0.3,
+                "lfo1_pitch": 0,
+                "lfo1_cutoff": 0.45,
+                "lfo2_shape": 2,
+                "lfo2_rate": 0.06,
+                "lfo2_pan": 0.8,
+                "delay_wet": 0.3,
+                "delay_fb": 0.42,
+                "hpf": 300,
+                "uni1": 0.5,
+                "chorus": 0.25,
+                "post_lpf": 7000
+              },
+              "octave": 3,
+              "gain": 0.107
+            }
+          },
+          "mutate_events": 3
+        },
+        "rhythm": {
+          "ghost": 0.8,
+          "patch": {
+            "kick": {
+              "root_hz": 43.65,
+              "tune": 43.65,
+              "decay": 0.13,
+              "pitch_env": 9,
+              "pitch_time": 0.01,
+              "knock": 0.4,
+              "click": 0.3,
+              "tone": 0.25
+            },
+            "hat": {
+              "tone": 0.25,
+              "decay": 0.02
+            },
+            "ride": {
+              "tone": 0.3
+            },
+            "shaker": {
+              "tone": 0.2
+            },
+            "clap": {
+              "tone": 0.3
+            }
+          }
+        },
+        "mix": {
+          "kit": 0.42,
+          "bass": 1.5,
+          "parts": 1.9
+        },
+        "track": {
+          "style_weights": {
+            "goa": 3,
+            "zenonesque": 1.2,
+            "bush-prog": 0.5,
+            "psybreaks": 0.4,
+            "swamp-dub": 0,
+            "halftime": 0
+          }
+        },
+        "balance": {
+          "hat_decay_ref": 0.025,
+          "trim_db": {
+            "shaker": 12.3,
+            "zapfx": -6.5
+          }
+        },
+        "character": {
+          "melody": {
+            "step": 0.6,
+            "leap": 1.0,
+            "hold": 0.6,
+            "hits": 1.3,
+            "offbeat": 0.1,
+            "lean": [
+              1,
+              2
+            ]
+          },
+          "rhythm": {
+            "scatter": 1.0,
+            "mutate": 0.6,
+            "ghost_steps": [
+              2,
+              6,
+              10,
+              14
+            ]
+          },
+          "psy": {
+            "kinds": {
+              "filter": 1.8,
+              "bubble": 1.5,
+              "stutter": 1.2,
+              "gate": 1,
+              "swell": 0.8,
+              "hole": 0.7,
+              "throw": 0.5
+            },
+            "fx": {
+              "fm-zap": 2.2,
+              "allpass-drop": 1.6,
+              "filter-rip": 1.2,
+              "string-bounce": 0.6,
+              "formant-talk": 0.4,
+              "tape-doppler": 0.3
+            },
+            "echo_fb": 0.45,
+            "throw_wet": 0.25,
+            "stutter_steps": [
+              4,
+              8
+            ]
+          },
+          "arrange": {
+            "break": {
+              "kit_keep": [
+                "kick"
+              ],
+              "bass": "out",
+              "parts_max": 1,
+              "parts_keep": [
+                "acid",
+                "screech"
+              ]
+            },
+            "drop": {
+              "pre": 8,
+              "crash": 1
+            },
+            "riser": 0
+          }
+        }
+      },
+      "electrypnose": {
+        "bpm": 138,
+        "swing": 0.18,
+        "pocket_ms": -2,
+        "root_hz": 41.2,
+        "scale": [
+          0,
+          1,
+          3,
+          5,
+          6,
+          8,
+          10
+        ],
+        "rhythm": {
+          "density": 1.1,
+          "ghost": 1.1,
+          "patch": {
+            "kick": {
+              "root_hz": 41.2,
+              "tune": 41.2,
+              "decay": 0.11,
+              "pitch_env": 6,
+              "pitch_time": 0.007,
+              "knock": 0.2,
+              "click": 0.3,
+              "tone": 0.55
+            }
+          }
+        },
+        "melody": {
+          "brightness": 0.7,
+          "fm": 1.35,
+          "space": 1.3,
+          "density": 0.9,
+          "sections": {
+            "default": {
+              "parts": {
+                "zapfx": 1.5,
+                "bubble": 1.3,
+                "sweep": 1.3,
+                "acid": 0.8
+              }
+            }
+          },
+          "parts": {
+            "acid": {
+              "cell_degrees": [
+                0,
+                1,
+                4,
+                7,
+                5
+              ],
+              "cell_size": 2,
+              "hits": 6,
+              "euclid": 0.25,
+              "hold_steps": 0.8,
+              "slide": 0.12,
+              "leap": 0.3,
+              "accent": 0.3,
+              "delay_steps": 5,
+              "lfo1_steps": 12,
+              "cutoff_low": 1400,
+              "cutoff_high": 4840,
+              "patch": {
+                "width": 1.7,
+                "spread": 1,
+                "delay_pp": 1,
+                "osc1_wave": 6,
+                "osc1_ratio": 3.5,
+                "osc1_index": 3.2,
+                "fm_env": 1.4,
+                "fm_decay": 0.05,
+                "fm_fb": 0.45,
+                "pitch_env": 5,
+                "pitch_time": 0.03,
+                "lfo1_pitch": 0,
+                "lfo1_cutoff": 0.3,
+                "lfo2_shape": 4,
+                "lfo2_rate": 1.7,
+                "lfo2_pan": 0.75,
+                "delay_wet": 0.28,
+                "hpf": 300,
+                "uni1": 0.4,
+                "chorus": 0.3,
+                "post_lpf": 7000,
+                "envmod": 0.5
+              },
+              "octave": 3,
+              "gain": 0.102,
+              "reso_low": 0.12,
+              "reso_high": 0.28
+            }
+          },
+          "mutate_events": 4
+        },
+        "track": {
+          "style_weights": {
+            "zenonesque": 1.4,
+            "bush-prog": 1,
+            "swamp-dub": 0.7,
+            "halftime": 0.5,
+            "goa": 0.5,
+            "tech-funk": 0.8,
+            "glitch-hop": 1,
+            "psybreaks": 0.8
+          }
+        },
+        "balance": {
+          "trim_db": {
+            "zapfx": 0.6,
+            "rim": 27.4,
+            "bed": 0.0,
+            "bass": 8.0,
+            "snare": 27.5,
+            "hat": 14.6
+          },
+          "section_db": {
+            "break": {
+              "hat": -6,
+              "ohat": -6,
+              "shaker": -6
+            },
+            "lock": {
+              "zapfx": -2.0
+            },
+            "groove": {
+              "zapfx": 6.9
+            }
+          }
+        },
+        "character": {
+          "melody": {
+            "step": 0.1,
+            "leap": 1.6,
+            "hold": 0.7,
+            "hits": 1.0,
+            "offbeat": 0.6,
+            "lean": [
+              1,
+              4
+            ]
+          },
+          "rhythm": {
+            "scatter": 1.4,
+            "mutate": 1.6,
+            "ghost_steps": [
+              5,
+              9,
+              13,
+              14
+            ]
+          },
+          "psy": {
+            "kinds": {
+              "stutter": 2.2,
+              "gate": 1.6,
+              "hole": 1.4,
+              "bubble": 1.2,
+              "filter": 1,
+              "throw": 0.8,
+              "swell": 0.5
+            },
+            "fx": {
+              "fm-zap": 1.8,
+              "string-bounce": 1.6,
+              "allpass-drop": 1.4,
+              "filter-rip": 1,
+              "formant-talk": 0.8,
+              "tape-doppler": 0.8
+            },
+            "echo_fb": 0.55,
+            "throw_wet": 0.35,
+            "stutter_steps": [
+              3,
+              6,
+              8
+            ]
+          },
+          "arrange": {
+            "break": {
+              "kit_keep": [
+                "rim",
+                "wood",
+                "wood_a",
+                "wood_b",
+                "congahi",
+                "bongo"
+              ],
+              "bass": "out",
+              "parts_max": 2,
+              "parts_keep": [
+                "zapfx",
+                "bubble"
+              ]
+            },
+            "drop": {
+              "pre": 3,
+              "crash": 0
+            },
+            "riser": 0
+          }
+        }
+      },
+      "dawn": {
+        "bpm": 134,
+        "swing": 0.3,
+        "pocket_ms": -4,
+        "root_hz": 46.25,
+        "scale": [
+          0,
+          2,
+          3,
+          5,
+          7,
+          8,
+          11
+        ],
+        "melody": {
+          "brightness": 1.1,
+          "space": 1.2,
+          "squelch": 0.9,
+          "sections": {
+            "default": {
+              "parts": {
+                "sweep": 1.4,
+                "acid": 1.1,
+                "screech": 0.8
+              }
+            }
+          },
+          "parts": {
+            "acid": {
+              "cell_degrees": [
+                0,
+                2,
+                4,
+                7,
+                9,
+                4
+              ],
+              "cell_size": 3,
+              "hits": 4,
+              "euclid": 0.4,
+              "hold_steps": 3.2,
+              "slide": 0.12,
+              "slide_reach": 6,
+              "leap": 0.12,
+              "delay_steps": 6,
+              "lfo1_steps": 48,
+              "cutoff_low": 900,
+              "cutoff_high": 2860,
+              "reso_low": 0.12,
+              "reso_high": 0.28,
+              "patch": {
+                "width": 1.7,
+                "spread": 1,
+                "delay_pp": 1,
+                "osc1_wave": 4,
+                "osc2_wave": 5,
+                "osc2_mix": 0.45,
+                "osc2_cents": 14,
+                "detune": 28,
+                "a": 0.03,
+                "s": 0.7,
+                "r": 0.5,
+                "lfo1_pitch": 4,
+                "lfo1_cutoff": 0.2,
+                "lfo2_shape": 0,
+                "lfo2_rate": 0.08,
+                "lfo2_pan": 0.6,
+                "chorus": 0.5,
+                "delay_wet": 0.3,
+                "reverb_wet": 0.25,
+                "hpf": 300,
+                "uni1": 0.6,
+                "post_lpf": 7000,
+                "envmod": 0.5
+              },
+              "octave": 3,
+              "gain": 0.065
+            }
+          },
+          "mutate_events": 2
+        },
+        "rhythm": {
+          "ghost": 1.1,
+          "patch": {
+            "kick": {
+              "root_hz": 46.25,
+              "tune": 46.25,
+              "decay": 0.19,
+              "pitch_env": 5,
+              "pitch_time": 0.014,
+              "knock": 0.15,
+              "sub": 0.6,
+              "tone": 0.35
+            }
+          },
+          "kit": "song13"
+        },
+        "track": {
+          "style_weights": {
+            "swamp-dub": 2,
+            "halftime": 1.2,
+            "bush-prog": 1,
+            "zenonesque": 0.4,
+            "psybreaks": 0.8,
+            "tech-funk": 0.6,
+            "goa": 0
+          }
+        },
+        "balance": {
+          "trim_db": {
+            "zapfx": -7.8
+          },
+          "section_db": {
+            "break": {
+              "hat": -6,
+              "ohat": -6,
+              "shaker": -6
+            },
+            "groove": {
+              "zapfx": -3.6
+            }
+          }
+        },
+        "character": {
+          "melody": {
+            "step": 0.45,
+            "leap": 0.8,
+            "hold": 1.6,
+            "hits": 0.7,
+            "offbeat": 0.3,
+            "lean": [
+              2,
+              4
+            ]
+          },
+          "rhythm": {
+            "scatter": 0.7,
+            "mutate": 0.5,
+            "ghost_steps": [
+              10
+            ]
+          },
+          "psy": {
+            "kinds": {
+              "swell": 2,
+              "throw": 1.4,
+              "bubble": 1,
+              "filter": 1,
+              "hole": 0.6,
+              "gate": 0.4,
+              "stutter": 0.3
+            },
+            "fx": {
+              "tape-doppler": 1.8,
+              "allpass-drop": 1.4,
+              "string-bounce": 1,
+              "formant-talk": 0.6,
+              "filter-rip": 0.5,
+              "fm-zap": 0.4
+            },
+            "echo_fb": 0.72,
+            "throw_wet": 0.5,
+            "stutter_steps": [
+              4
+            ]
+          },
+          "arrange": {
+            "break": {
+              "kit_keep": [],
+              "bass": "out",
+              "parts_max": 2,
+              "parts_keep": [
+                "bed",
+                "sweep"
+              ]
+            },
+            "drop": {
+              "pre": 6,
+              "crash": 0
+            },
+            "riser": 0
+          }
+        }
+      }
+    },
+    "mix": {
+      "kit": 0.42,
+      "bass": 0.85,
+      "parts": 2.1
+    },
+    "psy": {
+      "rate": 1.8,
+      "bubble": {
+        "weight": 1.1
+      },
+      "swell": {
+        "weight": 0
+      }
+    },
+    "melody": {
+      "parts": {
+        "bubble": {
+          "odds": 0.75
+        },
+        "zapfx": {
+          "odds": 0
+        }
+      }
+    }
+  }
+}

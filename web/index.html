@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bush synth</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">bush <span>synth</span></div>
+  <div class="chips">
+    <span id="wasm" class="chip">wasm: checking</span>
+    <span id="state" class="chip idle">stopped</span>
+  </div>
+</header>
+<main>
+  <section class="transport panel">
+    <button id="play" class="play" aria-pressed="false">Play</button>
+    <div class="now">
+      <div class="label">now</div>
+      <div id="section" class="big">—</div>
+      <div id="meta" class="muted">press play to start the endless set</div>
+    </div>
+    <div class="clock">
+      <div class="label">elapsed</div>
+      <div id="elapsed" class="mono">00:00</div>
+      <div class="label">bpm</div>
+      <div id="bpm" class="mono">—</div>
+    </div>
+    <div class="next">
+      <div class="label">next</div>
+      <div id="next" class="big small">—</div>
+      <div class="energy"><div id="energy-bar"></div></div>
+      <div class="label">energy</div>
+    </div>
+  </section>
+
+  <section class="scope panel">
+    <canvas id="wave" width="640" height="160" aria-label="waveform"></canvas>
+    <canvas id="spectrum" width="640" height="160" aria-label="spectrum"></canvas>
+  </section>
+
+  <section class="steer panel">
+    <h2>steer</h2>
+    <label>mood
+      <select id="mood"></select>
+    </label>
+    <label>mood blend <output id="mood_blend_v"></output>
+      <input id="mood_blend" type="range" min="0" max="1" step="0.01">
+    </label>
+    <label>arc stretch <output id="arc_stretch_v"></output>
+      <input id="arc_stretch" type="range" min="0" max="1" step="0.01">
+    </label>
+    <p class="muted small">Steering changes apply at the next section boundary, the set never restarts.</p>
+  </section>
+
+  <section class="mixer panel">
+    <h2>mixer</h2>
+    <div class="strip" data-strip="kit">
+      <span class="name">kit</span>
+      <input type="range" min="0" max="2" step="0.01" value="1" aria-label="kit level">
+      <output>1.00</output>
+      <button class="mute" aria-pressed="false">mute</button>
+    </div>
+    <div class="strip" data-strip="bass">
+      <span class="name">bass</span>
+      <input type="range" min="0" max="2" step="0.01" value="1" aria-label="bass level">
+      <output>1.00</output>
+      <button class="mute" aria-pressed="false">mute</button>
+    </div>
+    <div id="parts"></div>
+  </section>
+
+  <section class="live panel">
+    <h2>live</h2>
+    <dl id="live"></dl>
+  </section>
+
+  <section class="rack panel">
+    <h2>rack</h2>
+    <dl id="rack"></dl>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

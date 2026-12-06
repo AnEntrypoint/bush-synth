@@ -1,0 +1,9 @@
+bpm: 136
+swing: 0.2
+pocket_ms: -3
+root_hz: 41.2
+rhythm:
+  patch:
+    kick: {root_hz: 46, tune: 46, decay: 0.16, pitch_env: 8, tone: 0.5}
+melody:
+  brightness: 0.7

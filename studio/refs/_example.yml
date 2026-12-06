@@ -1,0 +1,35 @@
+# STUB profile so studio/refmatch.py runs before the artist lanes land. Not an artist: rough psy-prog medians.
+# python3 studio/refmatch.py --song song2 --ref _example
+artist: Example (stub)
+tracks: []
+profile:
+  lufs_integrated: -9.5
+  lufs_integrated_src: inferred
+  lufs_peak_section: -7.5
+  lufs_peak_section_src: inferred
+  crest_db: 11.0
+  crest_db_src: inferred
+  ceiling_db: -1.0
+  ceiling_db_src: inferred
+  bands:
+    groove: { sub: 0.22, bass: 0.40, lowmid: 0.20, mid: 0.10, himid: 0.05, air: 0.03 }
+    break:  { sub: 0.03, bass: 0.10, lowmid: 0.45, mid: 0.30, himid: 0.08, air: 0.04 }
+    peak:   { sub: 0.30, bass: 0.42, lowmid: 0.14, mid: 0.08, himid: 0.04, air: 0.02 }
+  bands_src: inferred
+  width: { low: 0.01, mid: 0.15, high: 0.30 }
+  width_src: inferred
+  onsets_per_bar: { low: 16, mid: 14, high: 12 }
+  onsets_per_bar_src: inferred
+  swing: 0.15
+  swing_src: inferred
+  kick_bass: "K.bbK.bbK.bbK.bb"
+  kick_bass_src: inferred
+  section_bars: { intro: 32, groove: 64, break: 32, build: 16, peak: 64, outro: 32 }
+  section_bars_src: inferred
+  change_every_bars: 8
+  change_every_bars_src: inferred
+  brightness_curve: [400, 500, 650, 800, 450, 380]
+  brightness_curve_src: inferred
+signatures: []
+not_us:
+  - "stub: replace with an artist's profile (studio/refs/<slug>.yml)"

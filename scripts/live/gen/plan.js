@@ -1,0 +1,333 @@
+import { hashOf as hash, seeded as rng, isObj, merge } from "./seed.js";
+export { hash, rng, isObj, merge };
+import { RHYTHM, BASS, MELODY, PSY } from "./defaults.js";
+import { PALETTE } from "./palette.js";
+export const BASE = {
+  seed: 1, bpm: 132, root_hz: 43.65, scale: [0, 1, 3, 5, 7, 8, 10], steps: 16, swing: 0.38, pocket_ms: 5,
+  energy: 1, variety: 0.5, mutate_bars: 16, voices: 3, axes: { density: 0.5, weather: 0.5, mutate: 0.5, pulse: 0.5, lowend: 0.5, material: 0.5, harmony: 0.5 },
+  mix: { kit: 0.42, bass: 0.85, parts: 2.8 },
+  arc: [
+    { name: "intro", bars: 32, energy: 0.3 }, { name: "lock", bars: 32, energy: 0.5 },
+    { name: "groove", bars: 80, energy: 0.6 }, { name: "break", bars: 16, energy: 0.3 },
+    { name: "peak", bars: 64, energy: 0.85 }, { name: "outro", bars: 32, energy: 0.35 },
+  ],
+
+  harmony: {
+    span_bars: 8, move: 0.45, degrees: [3, 5, 6, 4, 1], weights: [1, 0.9, 0.8, 0.45, 0.3], repeat: 0.25, home_first: 1, home_last: 1,
+    sections: { default: { move: 1 }, intro: { move: 0 }, lock: { move: 0.5 }, break: { move: 1.3 }, outro: { move: 0.35 } },
+  },
+
+  arc_minutes: [2, 10],
+
+  subtract: { sections: ["outro"], hold_bars: 8, phrase_bars: 8, order: ["parts", "tops", "hands", "bass"],
+    tops: ["ride", "ohat", "clap", "snare", "hat", "shaker"], hands: ["congahi", "congalo", "bongo", "rim", "skank", "wood", "wood_g", "wood_a", "wood_b"] },
+  rhythm: RHYTHM, bass: BASS, melody: MELODY, psy: PSY,
+};
+BASE.track = {};
+
+BASE.motion = { on: 1, parts: ["acid", "screech", "bed", "midbass", "bubble", "zapfx"], level_cap: { bed: 0.1 }, recipes: {
+  talk: { weight: 3, slots: [{ src: "drift", beats: 0.5, cut: 0.6 }, { src: "sine", bars: 8, to: "0.depth", depth: 0.8 }] },
+  chatter: { weight: 2, slots: [{ src: "sh", beats: 0.25, cut: 0.7 }, { src: "tri", bars: 4, to: "0.depth", depth: 0.9 }] },
+  breathe: { weight: 2, slots: [{ src: "sine", bars: 1, level: 0.25 }, { src: "tri", bars: 4, cut: 0.4 }] },
+  spiral: { weight: 1.5, slots: [{ src: "saw", bars: 2, cut: 0.5 }, { src: "sine", bars: 16, to: "0.rate", depth: 0.7 }] },
+  still: { weight: 2, slots: [] } } };
+
+BASE.washes = { on: 1, kinds: {
+  "band-riser": { weight: 2, where: "end", bars: [4, 8], patch: { noise: 0.7, osc2_mix: 0.1, a: 0.3, r: 0.4, reverb_wet: 0.3, delay_wet: 0.1, hpf: 300 }, sweep: { cutoff: [0.3, 3], curve: 2 } },
+  "fm-rise": { weight: 1.5, where: "end", bars: [2, 4], patch: { osc1_wave: 6, osc1_index: 3, osc1_ratio: 1.414, noise: 0, a: 0.1, r: 0.3, delay_wet: 0.3, hpf: 400 }, sweep: { transpose: [0, 12], curve: 2 } },
+  "ring-drone": { weight: 1.2, where: "start", bars: [8, 16], patch: { osc1_ratio: 1.414, osc1_index: 4, osc2_ratio: 3.53, osc2_index: 1.5, noise: 0, phaser: 0.4, a: 1, r: 3, reverb_wet: 0.4, hpf: 250 }, sweep: { cutoff: [1, 0.4], curve: 1 } },
+  "reverse-swell": { weight: 1.2, where: "end", bars: [1, 2], patch: { noise: 0.2, r: 0.05, reverb_wet: 0.6, hpf: 300 }, swell: 1, sweep: { cutoff: [0.4, 2], curve: 3 } },
+  "tape-fall": { weight: 1, where: "start", bars: [4, 8], patch: { tape: 0.7, phaser: 0.3, delay_wet: 0.4, noise: 0.15, a: 0.05, r: 3, hpf: 300 }, sweep: { cutoff: [2, 0.3], curve: 0.6 } },
+  "vowel-breath": { weight: 1, where: "end", bars: [4, 8], patch: { formant: 0.8, vowel_env: 0, noise: 0.3, a: 0.8, r: 1, reverb_wet: 0.35, hpf: 250 }, sweep: { vowel: [0, 4], curve: 1 } },
+  none: { weight: 1.2 } } };
+
+BASE.perc = { on: 1, keep_bar_shape: 1, lanes: {
+  hat: { offbeat: 3, wave: 0.5, sparse: 2, tick: 1 },
+  ohat: { offbeat: 3, accent: 2, phrase_end: 1 }, ride: { offbeat: 1, wave: 1, tick: 1 }, shaker: { wave: 3, tick: 2, sparse: 2 },
+  clap: { backbeat: 3, accent: 2, phrase_end: 2 }, snare: { backbeat: 2, accent: 2, phrase_end: 2, sparse: 1 }, rim: { accent: 3, tick: 3, pair: 1, phrase_end: 2 }, skank: { offbeat: 2, pair: 1, accent: 1 },
+  default: { accent: 3, tick: 3, phrase_end: 2, pair: 1, sparse: 1 } },
+  accent_steps: [3, 6, 7, 10, 11, 14], tick_lengths: [5, 7, 9, 11, 13], quiet: { intro: ["accent", "tick", "sparse"], break: ["accent", "tick"], outro: ["accent", "tick", "offbeat"] } };
+
+BASE.balance = { trim_db: { bass: 0, hat: 11.5, ohat: 11.5, ride: 6, shaker: 5, clap: 7.5, snare: 26.5, rim: 17, skank: 5, wood: 7, wood_g: 22, wood_a: 15, wood_b: 17, congahi: 6, congalo: 10.5, bongo: 18,
+  bed: 2, acid: 18, screech: 0, bubble: 2, zapfx: 14.6, sweep: -2, midbass: 10, midbass_ans: 4 } };
+
+BASE.turn = { kick_drop: { every: 8, odds: 0.7, two_beat_odds: 0.25, sections: ["lock", "groove", "peak"] }, fake_out: { bars: 2, odds: 0.75, sections: ["peak"], keep: ["kick", "rim", "wood", "wood_b"], min_bars: 16 } };
+
+BASE.breath = { on: 1, phrase_bars: 8, stagger: 1, max_together: 2, rest: 0.3, max_rest: 2, silence: 0.12, keep: ["bed", "wall"],
+  hands_rest: 0.45, hands: ["congahi", "congalo", "bongo", "rim", "wood", "wood_g", "wood_a", "wood_b", "skank", "shaker", "snare", "clap", "ohat", "ride"], sections: { intro: 0.6, break: 0.6, outro: 0 } };
+
+export const mix = (a, b, p, key) => {
+  if (b === undefined) return a;
+  if (typeof a === "number" && typeof b === "number") return Math.round((a + (b - a) * p) * 1e4) / 1e4;
+  if (isObj(a) && isObj(b)) { const o = { ...a }; for (const k in b) o[k] = mix(a[k], b[k], p, key + "." + k); return o; }
+  if (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => typeof x === "number")) return a.map((x, i) => mix(x, b[i], p, key));
+  return p > (hash("switch", key) % 1000) / 1000 ? b : a;
+};
+
+export const resolve = (file, live) => { const g = merge(file ?? {}, live ?? {}); return { ...g, now: merge(BASE, g.now ?? {}) }; };
+export const morphAt = (guide, bar) => { const m = guide.morph; if (!guide.toward || !m) return 0; return Math.max(0, Math.min(1, (bar - (m.from_bar ?? 0)) / Math.max(1, m.bars ?? 64))); };
+export const settingsAt = (guide, bar) => mix(guide.now, guide.toward ?? {}, morphAt(guide, bar), "g");
+
+export function moodAt(g, cycle) {
+  const names = (g.mood_order ?? Object.keys(g.moods ?? {})).filter((k) => g.moods?.[k]);
+  if (!names.length) return null;
+  if (g.mood && g.moods[g.mood]) return g.mood;
+  const n = names.length, c = Math.max(0, Math.floor(cycle));
+  let k = Math.floor(rng(g.seed, "mood", 0)() * n) % n;
+  for (let i = 1; i <= Math.min(c, 20000); i++) k = (k + 1 + (n > 1 ? Math.floor(rng(g.seed, "mood", i)() * (n - 1)) : 0)) % n;
+  return names[k];
+}
+export const withMood = (base, idx, n) => {
+  const cycle = Math.floor(idx / n), cur = moodAt(base, cycle);
+  const { moods, ...rest } = base;
+  if (!cur) return rest;
+  const A = { ...merge(rest, moods[cur]), arc: rest.arc, mood: cur }, blend = Math.max(0, Math.min(1, base.mood_blend ?? 0.5));
+  if (((idx % n) + n) % n !== n - 1 || !blend) return A;
+  const nx = moodAt(base, cycle + 1);
+  if (!nx || nx === cur) return A;
+  return { ...mix(A, { ...merge(rest, moods[nx]), arc: rest.arc }, blend, "mood"), arc: rest.arc, scale: A.scale, root_hz: A.root_hz, mood: cur, toward_mood: nx };
+};
+
+export const SCALES = {
+  "minor-pentatonic": [0, 3, 5, 7, 10], blues: [0, 3, 5, 6, 7, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10], aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10], locrian: [0, 1, 3, 5, 6, 8, 10],
+  "harmonic-minor": [0, 2, 3, 5, 7, 8, 11], "phrygian-dominant": [0, 1, 4, 5, 7, 8, 10], "double-harmonic": [0, 1, 4, 5, 7, 8, 11],
+};
+
+export const STYLES = {
+  "swamp-dub": { weight: 1, bpm: [124, 130], scales: ["minor-pentatonic", "dorian", "aeolian"], axes: { density: 0.25, weather: 0.78, lowend: 0.22, pulse: 0.45, material: 0.3, harmony: 0.2 }, snare_ms: [12, 16],
+    roles: ["bed", "motion"], set: { perc_echo: 1, psy: { throw: { weight: 2.5 } }, rhythm: { kick_contours_pin: "knock" }, melody: { bed: { odds: 1 } } } },
+  "bush-prog": { weight: 1, bpm: [130, 135], scales: ["dorian", "blues", "mixolydian", "aeolian"], axes: { density: 0.52, weather: 0.25, lowend: 0.75, pulse: 0.7, material: 0.45, harmony: 0.55 }, snare_ms: [15, 20],
+    roles: ["hook", "motion"], set: { rhythm: { drums: { kick: { steps: [0, 4, 8, 12, 15], accents: [0, 4, 8, 12] } }, kick_contours_pin: "knock" }, bass: {} } },
+  zenonesque: { weight: 1, bpm: [128, 136], scales: ["phrygian", "locrian", "harmonic-minor"], axes: { density: 0.5, weather: 0.55, lowend: 0.88, pulse: 0.8, material: 0.7, harmony: 0.15 }, snare_ms: [5, 10],
+    roles: ["hook", "motion", "bed"], set: { rhythm: { kick_contours_pin: "tech" } } },
+  halftime: { weight: 0.5, bpm: [86, 110], scales: ["dorian", "aeolian", "phrygian-dominant"], axes: { density: 0.32, weather: 0.82, lowend: 0.12, pulse: 0.5, material: 0.35, harmony: 0.85 }, snare_ms: [18, 25],
+    roles: ["bed", "motion"], set: { rhythm: { drums: { kick: { steps: [0, 10], accents: [0] }, snare: { steps: [8], accents: [8], ring: [16, 16, 0, 0], level: 1, energy_in: 0.3 }, clap: { energy_in: 9 } }, kick_contours_pin: "knock" }, bass: { hold: 0.7 }, balance: { trim_db: { snare: 11.5, bed: -5.5, bass: -4, acid: 17.5, screech: 6.5 } } } },
+  goa: { weight: 0, bpm: [132, 138], scales: ["phrygian-dominant", "harmonic-minor", "double-harmonic"], axes: { density: 0.62, weather: 0.6, lowend: 1, pulse: 0.92, material: 0.6, harmony: 0.4 }, snare_ms: [2, 5],
+    roles: ["hook", "motion", "bed"], answer_odds: 0.8, set: { rhythm: { kick_contours_pin: "tech" } } },
+  "tech-funk": { weight: 0.8, bpm: [125, 129], scales: ["dorian", "mixolydian", "blues"], axes: { density: 0.5, weather: 0.35, lowend: 0.7, pulse: 0.75, material: 0.4, harmony: 0.5 }, snare_ms: [12, 16],
+    roles: ["hook", "motion"], set: { rhythm: { kick_contours_pin: "knock" } } },
+  "glitch-hop": { weight: 0.3, bpm: [100, 110], scales: ["minor-pentatonic", "dorian", "phrygian"], axes: { density: 0.4, weather: 0.5, lowend: 0.6, pulse: 0.55, material: 0.75, harmony: 0.35 }, snare_ms: [10, 14],
+    roles: ["hook", "motion"], set: { psy: { rate: 1.8, stutter: { weight: 4 }, gate: { weight: 2 }, throw: { weight: 0.4 }, hole: { weight: 0.5 } }, rhythm: { drums: { kick: { steps: [0, 3, 10], accents: [0, 10] }, snare: { steps: [8], accents: [8], ring: [16, 16, 0, 0], level: 1, energy_in: 0.3 }, clap: { energy_in: 9 } }, kick_contours_pin: "knock" } } },
+  psybreaks: { weight: 0.12, bpm: [102, 112], scales: ["aeolian", "dorian", "phrygian"], axes: { density: 0.45, weather: 0.6, lowend: 0.5, pulse: 0.6, material: 0.5, harmony: 0.4 }, snare_ms: [14, 20],
+    roles: ["motion", "bed"], set: { rhythm: { drums: { kick: { steps: [0, 6, 10], accents: [0, 10] }, snare: { steps: [4, 12], accents: [4, 12], ring: [16, 16, 0, 0], level: 1, energy_in: 0.3 } }, kick_contours_pin: "knock" } } },
+};
+
+export const NOTES = {
+  "swamp-dub": { acid: { cell_degrees: [0, 2, 6], cell_size: 2, leap: 0.03 }, screech: { cell_degrees: [0, 6], cell_size: 2, leap: 0 }, bubble: { cell_degrees: [0, 2, 4], cell_size: 2, sample_hold: 0.1, leap: 0.05 }, zapfx: { cell_degrees: [0, 4], cell_size: 1, sample_hold: 0.1, leap: 0.1 } },
+  "bush-prog": { acid: { cell_degrees: [0, 0, 2, 6, 5], cell_size: 3, leap: 0.06 }, screech: { cell_degrees: [0, 2, 6], cell_size: 2, leap: 0.04 }, bubble: { cell_degrees: [0, 2, 4, 6], cell_size: 2, sample_hold: 0.15, leap: 0.1 }, zapfx: { cell_degrees: [0, 4, 6], cell_size: 2, sample_hold: 0.15, leap: 0.15 } },
+  zenonesque: { acid: { cell_degrees: [0, 0, 1, 4], cell_size: 2, leap: 0.03 }, screech: { cell_degrees: [0, 1, 4], cell_size: 2, leap: 0.03 }, bubble: { cell_degrees: [0, 1, 4, 6], cell_size: 2, sample_hold: 0.12, leap: 0.08 }, zapfx: { cell_degrees: [0, 4], cell_size: 1, sample_hold: 0.1, leap: 0.2 } },
+  halftime: { acid: { cell_degrees: [0, 2, 4], cell_size: 2, leap: 0.02 }, screech: { cell_degrees: [0, 4], cell_size: 1, leap: 0 }, bubble: { cell_degrees: [0, 2, 4, 6], cell_size: 2, sample_hold: 0.08, leap: 0.05 }, zapfx: { cell_degrees: [0, 4], cell_size: 1, sample_hold: 0.05, leap: 0.1 } },
+  "tech-funk": { acid: { cell_degrees: [0, 2, 4, 6, 5], cell_size: 3, leap: 0.08 }, screech: { cell_degrees: [0, 4, 6], cell_size: 2, leap: 0.04 }, bubble: { cell_degrees: [0, 2, 4], cell_size: 2, sample_hold: 0.15, leap: 0.08 } },
+  "glitch-hop": { acid: { cell_degrees: [0, 3, 4], cell_size: 2, leap: 0.05 }, screech: { cell_degrees: [0, 4], cell_size: 1, leap: 0 }, bubble: { cell_degrees: [0, 2, 4], cell_size: 2, sample_hold: 0.3, leap: 0.1 } },
+  psybreaks: { acid: { cell_degrees: [0, 1, 4], cell_size: 2, leap: 0.04 }, screech: { cell_degrees: [0, 4], cell_size: 2, leap: 0 }, bubble: { cell_degrees: [0, 2, 4, 6], cell_size: 2, sample_hold: 0.1, leap: 0.06 } },
+  goa: { acid: { cell_degrees: [0, 0, 1, 2, 4, 5, 7], cell_size: 4, leap: 0.1 }, screech: { cell_degrees: [0, 4, 2, 6, 1, 7], cell_size: 3, leap: 0.08 }, bubble: { cell_degrees: [0, 2, 4, 6, 7], cell_size: 3, sample_hold: 0.4, leap: 0.2 } },
+};
+export const BASS_NOTES = { "swamp-dub": { octave_jump: 0.04, colour_degrees: [6, 2, 4], colour: 0.08, riff_weights: { dub: 4, offbeat: 1.5, triplet: 1, free: 1 } },
+  "bush-prog": { octave_jump: 0.2, colour_degrees: [2, 6, 1], colour: 0.16, riff_weights: { funk: 3, offbeat: 2, triplet: 2, gallop: 1.5, rolling: 1, free: 1 } },
+  zenonesque: { octave_jump: 0.05, colour_degrees: [1, 6, 4], colour: 0.1, riff_weights: { rolling: 4, gallop: 2, triplet: 1, free: 1 } },
+  halftime: { octave_jump: 0.03, colour_degrees: [6, 4, 2], colour: 0.12, riff_weights: { dub: 3, triplet: 1, free: 1 } },
+  goa: { octave_jump: 0.14, colour_degrees: [1, 6, 4], colour: 0.1, riff_weights: { rolling: 6, gallop: 1 }  },
+  "tech-funk": { octave_jump: 0.18, colour_degrees: [2, 6, 3], colour: 0.18, riff_weights: { funk: 4, pocket: 2, skip: 1.5, offbeat: 1 } },
+  "glitch-hop": { octave_jump: 0.12, colour_degrees: [3, 4, 6], colour: 0.14, riff_weights: { funk: 3, skip: 2, pocket: 1.5 } },
+  psybreaks: { octave_jump: 0.06, colour_degrees: [6, 2, 4], colour: 0.1, riff_weights: { dub: 2, skip: 2, dotted: 1.5 } } };
+
+export const HARMONY_MOVE = { "swamp-dub": 0.1, "bush-prog": 0.06, zenonesque: 0, halftime: 0.08, goa: 0.15, "tech-funk": 0.12, psybreaks: 0.1, "glitch-hop": 0.08 };
+for (const k in NOTES) { const st = STYLES[k]; st.set = { harmony: { move: HARMONY_MOVE[k] }, ...(st.set ?? {}), melody: { ...(st.set?.melody ?? {}), parts: NOTES[k] }, bass: { ...BASS_NOTES[k], ...(st.set?.bass ?? {}) } }; }
+export const TRACK = {
+  on: 1, spread: 1, styles: STYLES, style_weights: {}, style_spread: 0.5,
+  bpm: [-5, 4], bpm_max: 138,
+  root_semitones: [0, 0, -3, -2, -1, 1, 2, 3], sub_hz: [40, 55],
+  scales: [
+    { name: "own", weight: 2 }, { name: "phrygian", steps: [0, 1, 3, 5, 7, 8, 10], weight: 1 }, { name: "aeolian", steps: [0, 2, 3, 5, 7, 8, 10], weight: 1 },
+    { name: "dorian", steps: [0, 2, 3, 5, 7, 9, 10], weight: 0.8 }, { name: "phrygian-dominant", steps: [0, 1, 4, 5, 7, 8, 10], weight: 0.6 }, { name: "harmonic-minor", steps: [0, 2, 3, 5, 7, 8, 11], weight: 0.4 },
+  ],
+  axes: { density: 0.3, pulse: 0.12, lowend: 0.3, material: 0.35, harmony: 0.45, weather: 0.3 },
+  body: [2, 3], body_pool: ["acid", "screech", "bed"],
+  roles: { hook: ["acid"], motion: [], bed: ["bed"] }, answer: ["screech"], answer_odds: 0.5, both_odds: 0.25,
+  edge: [1, 2], edge_pool: ["sweep", "midbass"], own_odds: 0.92,
+
+  backbone: { id: "snare", odds: 0.85, drum: { ring: [16, 16, 0, 0], steps: [4, 12], accents: [4, 12], level: 1, ghost: 0.25, energy_in: 0.3, drop_rest: 0, alt_every: 0, mutate: 0 } },
+  tops: {
+    zenonesque: { hat: { steps: [2, 6, 10, 14], accents: [6, 14], ghost: 0.12, level: 0.9 }, shaker: { euclid: [1, 4], ghost: 0.2, level: 0.7 }, ohat: { steps: [14], accents: [14], energy_in: 0.75 } },
+    "bush-prog": { hat: { steps: [1, 3, 5, 7, 9, 11, 13, 15], accents: [3, 11], ghost: 0.1, level: 0.8 }, shaker: { euclid: [3, 8], ghost: 0.35, level: 0.85 }, ohat: { steps: [6], accents: [6], energy_in: 0.6 } },
+    "swamp-dub": { hat: { steps: [2, 10], accents: [10], ghost: 0.2, level: 0.75 }, shaker: { euclid: [5, 16], ghost: 0.6, level: 0.95 }, ohat: { energy_in: 0.85 } },
+    halftime: { hat: { steps: [6, 14], accents: [14], ghost: 0.15, level: 0.75 }, shaker: { euclid: [3, 8], ghost: 0.5, level: 0.9 } },
+    goa: { hat: { steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], accents: [2, 6, 10, 14], ghost: 0.5, level: 0.85 }, ohat: { steps: [2, 6, 10, 14], energy_in: 0.6 }  },
+    "tech-funk": { hat: { steps: [2, 6, 10, 14], accents: [6, 14], ghost: 0.25, level: 0.8 }, shaker: { euclid: [5, 8], ghost: 0.4, level: 0.85 }, ohat: { steps: [14], accents: [14], energy_in: 0.7 } },
+    "glitch-hop": { hat: { steps: [2, 5, 6, 10, 13, 14], accents: [6, 14], ghost: 0.3, level: 0.75 }, shaker: { euclid: [5, 16], ghost: 0.4, level: 0.8 } },
+    psybreaks: { hat: { steps: [2, 6, 10, 14], accents: [10], ghost: 0.3, level: 0.75 }, shaker: { euclid: [3, 8], ghost: 0.5, level: 0.85 } } },
+  perc: [1, 3], lane_pool: ["shaker", "rim", "snare", "clap", "ohat", "ride", "skank"], perc_weights: { shaker: 1.2, rim: 1.2, snare: 1, clap: 0.8, ohat: 1, ride: 0.5, skank: 0.6 }, shaker_ring: [0.1, 0.22],
+
+  hands: { congas: ["congahi", "congalo", "bongo"], woods: ["wood", "wood_g", "wood_a", "wood_b"], pair: ["congahi", "congalo"], mixed: ["bongo", "wood_g"] }, hand_pick: [{ name: "none", weight: 4 }, { name: "wood-one", weight: 2, family: "woods", keep: 1 }, { name: "conga-one", weight: 1.2, family: "congas", keep: 1 }, { name: "conga-pair", weight: 1.6, family: "pair", talk: 1 }, { name: "bongo-wood", weight: 1, family: "mixed", talk: 1 }],
+  hand_solo: { phrase_mask: [1], mirror: 0, share: "" },
+  shapes: [
+    { name: "classic", weight: 2 },
+    { name: "slow-burn", weight: 1, bars: { intro: 1.5, lock: 1.5, peak: 0.75 }, energy: { peak: -0.12 } },
+    { name: "no-break", weight: 1, bars: { break: 0.5 }, energy: { break: 0.25 } },
+    { name: "deep", weight: 1.2, bars: { groove: 1.5, peak: 0.6 }, energy: { peak: -0.2, groove: -0.06 } },
+    { name: "late-peak", weight: 1, bars: { groove: 0.75, break: 1.25, peak: 1.25 }, energy: { lock: -0.08 } },
+    { name: "ascetic", weight: 0.8, bars: { lock: 1.25 }, energy: { lock: -0.1, groove: -0.12, peak: -0.25 } },
+  ],
+};
+export const pickW = (r, rows) => { const tot = rows.reduce((t, x) => t + Math.max(0, x.weight ?? 1), 0); let x = r() * tot; for (const row of rows) if ((x -= Math.max(0, row.weight ?? 1)) < 0) return row; return rows[rows.length - 1]; };
+export const drawN = (r, pool, lo, hi) => { const n = Math.max(0, Math.min(pool.length, Math.round(lo + (hi - lo) * r()))), p = [...pool], out = []; while (out.length < n && p.length) out.push(p.splice(Math.floor(r() * p.length), 1)[0]); return out; };
+export function withTrack(g, cycle) {
+  const T = merge(TRACK, g.track ?? {});
+  if (!T.on) return g;
+  const r = rng(g.seed, "track", g.mood ?? "", cycle), sp = Math.max(0, T.spread ?? 1), c01 = (v) => Math.max(0, Math.min(1, v));
+  const styleRows = Object.entries(T.styles ?? {}).map(([name, row]) => ({ ...row, name, weight: T.style_weights?.[name] ?? row.weight ?? 0 })).filter((x) => x.weight > 0);
+  const style = styleRows.length ? pickW(r, styleRows) : null, inStyle = style ? merge(g, style.set ?? {}) : g;
+  const out = { ...inStyle }, info = { style: style?.name ?? null };
+  g = inStyle;
+  if (style) {
+    out.bpm = Math.min(T.bpm_max ?? 999, Math.round(style.bpm[0] + (style.bpm[1] - style.bpm[0]) * r() + Math.max(-4, Math.min(4, (g.bpm ?? 132) - (T.bpm_ref ?? 132)))));
+    const F = { ...(g.rhythm?.feel ?? {}) }; for (const id of ["snare", "rim"]) F[id] = { ...(F[id] ?? {}), nu: style.snare_ms };
+    const pin = g.rhythm?.kick_contours_pin, KC = g.rhythm?.kick_contours ?? {};
+    out.rhythm = { ...g.rhythm, feel: F, ...(pin && KC[pin] ? { kick_contours: { [pin]: KC[pin] } } : {}) }; g = { ...g, rhythm: out.rhythm };
+    out.axes = { ...(g.axes ?? {}) }; for (const k in style.axes ?? {}) out.axes[k] = c01(style.axes[k] + (typeof g.axes?.[k] === "number" ? (g.axes[k] - 0.5) * 2 : 0)); g = { ...g, axes: out.axes };
+  } else out.bpm = Math.min(T.bpm_max ?? 999, Math.round((g.bpm ?? 132) + (T.bpm[0] + (T.bpm[1] - T.bpm[0]) * r()) * sp));
+  info.bpm = out.bpm;
+  const semis = (T.root_semitones ?? [0]).filter((st) => { const hz = (g.root_hz ?? 43.65) * Math.pow(2, st / 12); return hz >= T.sub_hz[0] && hz <= T.sub_hz[1]; });
+  const st = sp > 0 && semis.length ? semis[Math.floor(r() * semis.length)] : 0, ratio = Math.pow(2, st / 12);
+  out.root_hz = Math.round((g.root_hz ?? 43.65) * ratio * 100) / 100; info.key = st;
+  const kp = g.rhythm?.patch?.kick;
+  if (kp && st) out.rhythm = { ...g.rhythm, patch: { ...g.rhythm.patch, kick: { ...kp, ...(kp.tune != null ? { tune: Math.round(kp.tune * ratio * 100) / 100 } : {}), ...(kp.root_hz != null ? { root_hz: Math.round(kp.root_hz * ratio * 100) / 100 } : {}) } } };
+  const sc = style?.scales?.length ? { name: style.scales[Math.floor(r() * style.scales.length)] } : pickW(r, T.scales ?? [{ name: "own" }]); const steps = sc.steps ?? SCALES[sc.name]; if (steps && sp > 0) out.scale = steps; info.scale = sc.name;
+  const ax = { ...(g.axes ?? {}) }; for (const k in T.axes ?? {}) ax[k] = Math.round(c01((ax[k] ?? 0.5) + (r() * 2 - 1) * T.axes[k] * sp * (style ? T.style_spread ?? 0.5 : 1)) * 1000) / 1000;
+  if (typeof ax.harmony === "number" && (T.harmony_poles ?? 1)) { const h = ax.harmony; ax.harmony = Math.round((h < 0.45 ? h * 0.4 : h > 0.58 ? Math.min(1, 0.82 + (h - 0.58) * 0.6) : h) * 1000) / 1000; }
+  if (typeof ax.pulse === "number" && (T.pulse_poles ?? 1)) { const q = ax.pulse; ax.pulse = Math.round((q < 0.58 ? Math.round(q * 0.4 * 1000) / 1000 : q > 0.85 ? 1 : q) * 1000) / 1000; }
+  if (typeof ax.material === "number" && (T.material_poles ?? 1)) { const q = ax.material; ax.material_pal = q; ax.material = Math.round((q < 0.42 ? q * 0.35 : q > 0.58 ? Math.min(1, 0.85 + (q - 0.58) * 0.5) : q) * 1000) / 1000; }
+  if (typeof ax.density === "number" && (T.density_poles ?? 1)) { const d = ax.density; ax.density = Math.round((d < 0.45 ? d * 0.25 : d > 0.55 ? Math.min(1, 0.9 + (d - 0.55) * 0.3) : d) * 1000) / 1000; }
+  if (typeof ax.weather === "number" && (T.space_poles ?? 1)) { const q = ax.weather; ax.weather = Math.round((q < 0.45 ? q * 0.3 : q > 0.6 ? Math.min(1, 0.84 + (q - 0.6) * 0.5) : q) * 1000) / 1000; }
+  out.axes = ax;
+  const rolePool = Object.keys(T.roles ?? {}), lead = (style?.roles ?? []).filter((x) => rolePool.includes(x)), nRoles = Math.max(1, Math.min(rolePool.length, Math.round((T.body?.[0] ?? 1) + ((T.body?.[1] ?? 3) - (T.body?.[0] ?? 1)) * r())));
+  const roles = [...lead.slice(0, nRoles), ...drawN(r, rolePool.filter((x) => !lead.includes(x)), Math.max(0, nRoles - lead.length), Math.max(0, nRoles - lead.length))], body = [];
+  for (const role of roles) { const ids = T.roles[role] ?? []; if (!ids.length) continue; const both = r() < (T.both_odds ?? 0), k = Math.floor(r() * ids.length); body.push(...(both ? ids : [ids[k]])); if (role === "hook" && r() < (style?.answer_odds ?? T.answer_odds ?? 0)) body.push(...(T.answer ?? [])); }
+  const edge = drawN(r, T.edge_pool ?? [], T.edge?.[0] ?? 1, T.edge?.[1] ?? 2), own = new Set([...body, ...edge]);
+  const M = { ...(out.melody ?? {}) }, P = { ...(M.parts ?? {}) };
+  for (const id of [...(T.body_pool ?? []), ...(T.edge_pool ?? [])]) { const o = own.has(id) ? Math.max(T.own_odds ?? 0, id === "bed" ? M.bed?.odds ?? 0.7 : P[id]?.odds ?? 0) : 0; if (id === "bed") M.bed = { ...(M.bed ?? {}), odds: o }; else if (P[id]) P[id] = { ...P[id], odds: o }; }
+
+  const PAL = T.palette === 0 ? null : PALETTE, wander = T.palette_wander ?? 1, mat = c01(ax.material_pal ?? ax.material ?? 0.5), sounds = {};
+  const near = (rowsP) => { const n = rowsP.length; return rowsP[Math.max(0, Math.min(n - 1, Math.round(mat * (n - 1) + (r() * 2 - 1) * wander)))]; };
+  if (PAL) {
+    for (const id of own) { const rowsP = PAL.parts?.[id]; if (!rowsP?.length || !P[id]) continue; const v = near(rowsP); P[id] = { ...P[id], gain: Math.round((P[id].gain ?? 0.3) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P[id].patch ?? {}), ...v.patch } }; sounds[id] = v.name; }
+    if (PAL.bass?.length) { const v = near(PAL.bass); out.bass = { ...(out.bass ?? {}), gain: Math.round((out.bass?.gain ?? 0.33) * Math.min(1.6, v.gain ?? 1) * 1000) / 1000, patch_extra: { ...(out.bass?.patch_extra ?? {}), ...v.patch } }; sounds.bass = v.name; }
+  }
+  out.melody = { ...M, parts: P }; info.voices = [...own];
+  const R0 = out.rhythm ?? {}, D = { ...(R0.drums ?? {}) }, rest = [];
+  const hp = pickW(r, T.hand_pick ?? [{ name: "none" }]), fam = hp.family ?? hp.name, famIds = T.hands?.[fam] ?? [], keepIds = hp.keep ? drawN(r, famIds, hp.keep, hp.keep) : famIds;
+  for (const ids of Object.values(T.hands ?? {})) for (const id of ids) if (!keepIds.includes(id)) rest.push(id);
+  for (const id of keepIds) D[id] = { ...(D[id] ?? R0.drums?.[id] ?? {}), ...(hp.talk ? {} : T.hand_solo ?? {}) };
+  const percPool = [...(T.lane_pool ?? []).filter((id) => D[id]?.energy_in !== 9), ...keepIds], nPerc = Math.max(0, Math.min(percPool.length, Math.round((T.perc?.[0] ?? 1) + ((T.perc?.[1] ?? 3) - (T.perc?.[0] ?? 1)) * r()))), ownPerc = [];
+  for (const id of keepIds.slice(0, hp.talk ? keepIds.length : 1)) ownPerc.push(id);
+  const bag = percPool.filter((id) => !ownPerc.includes(id)).map((id) => ({ id, weight: T.perc_weights?.[id] ?? 1 }));
+  while (ownPerc.length < nPerc && bag.length) { const pk = pickW(r, bag); ownPerc.push(pk.id); bag.splice(bag.indexOf(pk), 1); }
+  for (const id of percPool) if (!ownPerc.includes(id)) rest.push(id);
+  if (T.shaker_ring && D.shaker?.ring) D.shaker = { ...D.shaker, ring: [D.shaker.ring[0], D.shaker.ring[1], T.shaker_ring[0], T.shaker_ring[1]] };
+
+  const BB = T.backbone ?? {};
+  if (BB.id && r() < (BB.odds ?? 0)) { if (!ownPerc.includes(BB.id)) ownPerc.push(BB.id); const i = rest.indexOf(BB.id); if (i >= 0) rest.splice(i, 1);
+    if (!(style?.set?.rhythm?.drums?.[BB.id]?.steps)) D[BB.id] = { ...(D[BB.id] ?? R0.drums?.[BB.id] ?? {}), ...(BB.drum ?? {}) }; info.backbone = BB.id; }
+  info.perc = ownPerc;
+  info.hands = hp.name;
+  for (const id of rest) D[id] = { ...(D[id] ?? {}), energy_in: 9 };
+  const KP = { ...(R0.patch ?? {}) };
+  if (PAL) {
+    if (PAL.kick?.length) { const v = near(PAL.kick), keep = {}; for (const k of ["tune", "root_hz"]) if (KP.kick?.[k] != null) keep[k] = KP.kick[k]; KP.kick = { ...(KP.kick ?? {}), ...v.patch, ...keep }; sounds.kick = v.name; }
+    if (KP.kick && typeof KP.kick.click === "number") KP.kick.click = Math.min(KP.kick.click, T.kick_click_max ?? 0.2);
+    if (PAL.tops?.length) { const v = near(PAL.tops); for (const id in v.patch ?? {}) { KP[id] = { ...(KP[id] ?? {}), ...v.patch[id] }; const gn = typeof v.gain === "object" ? v.gain[id] : null; if (gn && D[id]?.energy_in !== 9) D[id] = { ...(D[id] ?? {}), level: Math.round((D[id]?.level ?? R0.drums?.[id]?.level ?? 1) * gn * 100) / 100 }; } sounds.tops = v.name; }
+  }
+  info.sounds = sounds;
+
+  const TOPS = T.tops?.[info.style];
+  if (TOPS) for (const [id, row] of Object.entries(TOPS)) if (D[id] && D[id].energy_in !== 9) D[id] = { ...D[id], ...row };
+  info.tops = TOPS ? info.style : null;
+  out.rhythm = { ...R0, drums: D, patch: KP }; info.rest = rest;
+  const sh = pickW(r, T.shapes ?? [{ name: "classic" }]); info.shape = sh.name;
+  out.arc = (g.arc ?? BASE.arc).map((a) => ({ ...a, bars: a.bars * (sh.bars?.[a.name] ?? 1), energy: Math.max(0.1, Math.min(1, a.energy + (sh.energy?.[a.name] ?? 0) * sp)) }));
+  if (out.mood === "nervasystem" || g.mood === "nervasystem" || info.style === "goa") { const RS = out.rhythm.sections ?? R0.sections ?? {}; out.rhythm = { ...out.rhythm, sections: { ...RS, break: { ...(RS.break ?? {}), drop_span: [0, 0] } }, drums: { ...out.rhythm.drums, kick: { ...(out.rhythm.drums?.kick ?? {}), energy_in: 0 } } }; }
+  { const rh = rng(g.seed, "habit", g.mood ?? "", cycle), A = out.axes ?? {}, en = c01(((A.density ?? 0.5) + (A.pulse ?? 0.5)) / 2), reg = c01(((out.root_hz ?? 43.65) - T.sub_hz[0]) / Math.max(1, T.sub_hz[1] - T.sub_hz[0])), one = (a) => a[Math.floor(rh() * a.length)];
+    const VO = ["close", "spread", "drop2", "shell", "open"], vw = [0.5 + en, 0.3 + (1 - en), 0.7, 0.2 + en, 0.2 + (1 - en)]; let x = rh() * vw.reduce((a, b) => a + b, 0), vo = VO[0]; for (let i = 0; i < VO.length; i++) if ((x -= vw[i]) < 0) { vo = VO[i]; break; }
+    info.habit = { energy: Math.round(en * 100) / 100, register: Math.round(reg * 100) / 100, voicing: vo, inv: Math.floor(rh() * 3), oct: reg > 0.66 ? -12 : reg < 0.33 ? 12 : 0, comp: [Math.floor(rh() * 7), Math.floor(rh() * 7)],
+      hat_answer: one(en > 0.5 ? [7, 11, 13, 15] : [3, 5, 9, 13]), hat_pick: one([13, 15, 14, 10]), ghost: one([14, 15, 11, 13, 7]), lift: one([10, 6, 14, 2]), every: en > 0.6 ? 4 : rh() < 0.5 ? 8 : 4,
+      fill_len: Math.round((0.5 + en) * 100) / 100, fill_end: one(en > 0.5 ? [15, 14, 15, 11] : [11, 14, 7, 15]), fill_odds: Math.round((0.35 + 0.6 * en) * 100) / 100, dset: Math.floor(rh() * 8) }; }
+  out.track_info = info;
+  return out;
+}
+
+export function applyAxes(g) {
+  const ax = g.axes ?? {}, out = { ...g };
+  if (typeof ax.density === "number") {
+    const d = Math.max(0, Math.min(1, ax.density));
+    out.voices = Math.max(1, Math.min(6, Math.round((g.voices ?? 3) * (0.33 + 1.34 * d))));
+    out.rhythm = { ...g.rhythm, density: (g.rhythm?.density ?? 1) * (0.35 + 1.3 * d), ghost: (g.rhythm?.ghost ?? 1) * 2.4 * d };
+    out.melody = { ...g.melody, space: (g.melody?.space ?? 1) * (1.45 - 0.9 * d) };
+  }
+
+  if (typeof ax.weather === "number") {
+    const w = Math.max(0, Math.min(1, ax.weather)), M = out.melody ?? {}, Rh = out.rhythm ?? {};
+    out.melody = { ...M, space: (M.space ?? 1) * 2 * w, feedback: (M.feedback ?? 1) * (0.5 + w), reverb: Math.max(M.reverb ?? 0, Math.max(0, w - 0.5) * 0.8) };
+    out.rhythm = { ...Rh, dub_amount: (Rh.dub_amount ?? 1) * 2 * w, dub_feedback_max: Math.min(0.95, (Rh.dub_feedback_max ?? 0.9) * (0.7 + 0.6 * w)) };
+  }
+
+  if (typeof ax.mutate === "number") {
+    const m = Math.max(0, Math.min(1, ax.mutate));
+    out.variety = (g.variety ?? 0.5) * 2 * m;
+    out.mutate_bars = Math.max(4, Math.min(256, Math.round((g.mutate_bars ?? 16) * Math.pow(2, 4 - 8 * m))));
+  }
+  if (ax.seed !== undefined) out.seed = ax.seed;
+  const k = (v) => Math.max(0, Math.min(1, v)), cl = (v) => Math.max(0, Math.min(1, v));
+
+  if (typeof ax.pulse === "number") {
+    const p = k(ax.pulse), R = out.rhythm ?? {}, kick = R.drums?.kick ?? {};
+    out.swing = Math.min(0.6, (out.swing ?? 0.38) * (1.6 - 1.2 * p));
+    const steps = p < 0.4 ? [0] : kick.steps;
+    out.rhythm = { ...R, ...(p < 0.4 ? { kick_contours_pin: "knock" } : {}), hm_scale: Math.round((p < 0.3 ? 1 + (0.3 - p) * 8 : p > 0.9 ? 0.25 : 1) * 100) / 100, drums: { ...R.drums, kick: { ...kick, steps, accents: steps } } };
+  }
+
+  if (typeof ax.lowend === "number") {
+    const l = k(ax.lowend), B = out.bass ?? {};
+    out.bass = { ...B, notes_per_bar: (B.notes_per_bar ?? 4) * (0.4 + 1.2 * l), roll: (B.roll ?? 0.12) * 2 * l, ghost: (B.ghost ?? 0.12) * 2 * l, hold: Math.max(B.hold ?? 0, (0.5 - l) * 1.2) };
+  }
+
+  if (typeof ax.material === "number") {
+    const m = k(ax.material), R = out.rhythm ?? {}, P = { ...(R.patch ?? {}) };
+    for (const id of ["hat", "ride", "shaker", "clap", "ohat", "rim"]) P[id] = { ...(P[id] ?? {}), tone: cl((P[id]?.tone ?? 0.4) + (m - 0.5) * 0.7) };
+    out.rhythm = { ...R, patch: P };
+    out.melody = { ...out.melody, brightness: (out.melody?.brightness ?? 1) * (0.7 + 0.6 * m) };
+  }
+
+  if (typeof ax.harmony === "number") {
+    const h = k(ax.harmony), H = out.harmony ?? {};
+    out.harmony = { ...H, move: (H.move ?? 0.45) * 2 * h };
+    out.bass = { ...out.bass, colour: (out.bass?.colour ?? 0.1) * 2 * h };
+    if (h >= 0.8 || h <= 0.1) out.melody = { ...(out.melody ?? {}), bed: { ...(out.melody?.bed ?? {}), odds: h >= 0.8 ? 1 : 0, ...(h >= 0.8 ? { level: Math.round((out.melody?.bed?.level ?? 0.45) * 2.8 * 1000) / 1000 } : {}) } };
+  }
+  return out;
+}
+
+export function arcOf(g, cycle) {
+  const m = Array.isArray(g.arc_minutes) ? g.arc_minutes : null, nb = Array.isArray(g.arc_bars) ? g.arc_bars : null, raw = g.arc ?? BASE.arc;
+  if (!nb && (!m || !(m[1] > 0))) return g.track_info?.style === "zenonesque" ? raw.map((a) => (a.name === "break" ? { ...a, bars: g.dub_break_bars ?? 32 } : a)) : raw;
+  const L = nb ?? m, lo = Math.max(1, Math.min(L[0], L[1])), hi = Math.max(lo, L[1]), u = lo + (hi - lo) * rng(g.seed, "length", cycle)();
+  const want = nb ? u : (u * (g.bpm || 132)) / 4, have = raw.reduce((t, a) => t + a.bars, 0), f = want / Math.max(1, have);
+  const dub = g.track_info?.style === "zenonesque" ? (g.dub_break_bars ?? 32) : 0;
+  const span = g.arc_stretch ?? 0, rs = rng(g.seed, "stretch", cycle), jit = raw.map((a) => { const j = span > 0 ? Math.exp((rs() * 2 - 1) * span) : 1; return a.name === "break" ? 1 : j; });
+  const kf = raw.reduce((t, a) => t + a.bars, 0) / Math.max(1, raw.reduce((t, a, i) => t + a.bars * jit[i], 0)), floor = span > 0 ? { groove: 16, peak: 16 } : {};
+  const out = raw.map((a, i) => ({ ...a, bars: a.name === "break" && dub ? dub : Math.max(floor[a.name] ?? 8, Math.round((a.bars * f * jit[i] * kf) / 8) * 8) }));
+  return nb ? fitTotal(out, Math.ceil(lo / 8) * 8, Math.floor(hi / 8) * 8, floor) : out;
+}
+const fitTotal = (arc, lo, hi, floor) => {
+  const sum = () => arc.reduce((t, a) => t + a.bars, 0), body = arc.filter((a) => a.name !== "break");
+  for (let n = 0; sum() < lo && n < 64; n++) body.reduce((x, y) => (y.bars < x.bars ? y : x)).bars += 8;
+  for (let n = 0; sum() > hi && n < 64; n++) { const c = body.filter((a) => a.bars - 8 >= (floor[a.name] ?? 8)); if (!c.length) break; c.reduce((x, y) => (y.bars > x.bars ? y : x)).bars -= 8; }
+  return arc;
+};
+export function plan(guide, idx, bar0) {
+  const base = settingsAt(guide, bar0), n = base.arc.length, cycle = Math.floor(idx / n), g0 = applyAxes(withTrack(withMood(base, idx, n), Math.floor(idx / n))), own = g0.toward_mood ? applyAxes(withTrack(withMood({ ...base, mood_blend: 0 }, idx, n), Math.floor(idx / n))) : g0, ok = own.rhythm?.patch?.kick, g = { ...g0, arc: arcOf(g0, cycle), own_weather: own.axes?.weather, ...(g0.toward_mood && ok ? { rhythm: { ...g0.rhythm, patch: { ...g0.rhythm?.patch, kick: { ...g0.rhythm?.patch?.kick, ...(ok.tune != null ? { tune: ok.tune } : {}), ...(ok.root_hz != null ? { root_hz: ok.root_hz } : {}) } } } } : {}) }, arc = g.arc, a = arc[((idx % n) + n) % n];
+  const r = rng(g.seed, "arc", cycle, idx % n), wob = (r() - 0.5) * 0.3 * g.variety;
+  const k = ((idx % n) + n) % n; let at = 0; for (let j = 0; j < k; j++) at += arc[j].bars;
+  return { idx, cycle, at, track: g.track_info ?? null, mood: g.mood ?? null, toward_mood: g.toward_mood ?? null, name: a.name, bars: a.bars, bar0, energy: Math.max(0.05, Math.min(1, (a.energy + wob) * g.energy)), bpm: g.bpm, g };
+}
+

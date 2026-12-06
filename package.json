@@ -1,0 +1,23 @@
+{
+  "name": "bush-synth",
+  "version": "0.2.0",
+  "private": false,
+  "type": "module",
+  "description": "The endless generative set of bush-doof as a standalone browser synth: Faust rack in WebAssembly, seeded section generator, and a control surface.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "wasm": "node scripts/build-wasm.mjs",
+    "plan": "node -e \"import('./scripts/live/gen/index.js').then(async (g) => { const p = await import('./scripts/live/gen/plan.js'); const fs = await import('fs'); const guide = JSON.parse(fs.readFileSync('scripts/lib/data/guide.json', 'utf8')); console.log(JSON.stringify(g.section(g.plan(p.resolve(guide, {}), 0, 0))).slice(0, 400)); })\"",
+    "serve": "python3 -m http.server 8080",
+    "test": "node tests/director.test.mjs && node tests/render.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "rack:check": "node -e \"import('./scripts/live/rack-next.program.js').then(() => console.log('rack-next.program.js loads'))\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}

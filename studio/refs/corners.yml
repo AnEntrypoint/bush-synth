@@ -1,0 +1,4 @@
+grouch: scripts/lib/data/guides/grouch.yml
+dirty-hippy: scripts/lib/data/guides/dirty-hippy.yml
+proof: studio/refs/proof.yml
+run: GEN_PROOF_SPANS=sections STUDIO_WORKERS=2 python3 studio/gen_proof.py --corners --corner-sections 2 4 --seconds 58.5

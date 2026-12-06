@@ -1,0 +1,453 @@
+excerpt: gen_proof --corners, sections 2 (groove) and 4 (peak), bars 16+32, guides scripts/lib/data/guides/grouch.yml and dirty-hippy.yml
+keys:
+  bpm:
+    controls: guide bpm
+    grouch_span:
+    - 127.9
+    - 135.0
+    dirty-hippy_span:
+    - 131.8
+    - 138.0
+    default:
+      2: 131.9
+      4: 132.0
+    default_in_grouch: true
+    grouch:
+      2: 132.0
+      4: 132.0
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: 136.0
+      4: 135.9
+    dirty-hippy_in: true
+  kick_f0:
+    controls: rhythm.patch.kick tune/root_hz, decay, pitch_env, pitch_time (offline only; live kit kick fixed in kit bank)
+    grouch_span:
+    - 48.4
+    - 70.9
+    dirty-hippy_span:
+    - 34.3
+    - 120.0
+    default:
+      2: 150.3
+      4: 141.2
+    default_in_grouch: false
+    grouch:
+      2: 50.1
+      4: 50.1
+    grouch_in: true
+    default_in_dirty-hippy: false
+    dirty-hippy:
+      2: 49.9
+      4: 50.0
+    dirty-hippy_in: true
+  kick_knock_hz:
+    controls: rhythm.patch.kick tone, knock (knockHz=95*(0.4+tone))
+    grouch_span:
+    - 54.2
+    - 83.1
+    dirty-hippy_span:
+    - 45.3
+    - 89.1
+    default:
+      2: 83.6
+      4: 83.7
+    default_in_grouch: false
+    grouch:
+      2: 71.9
+      4: 71.9
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: 85.5
+      4: 85.8
+    dirty-hippy_in: true
+  kick_tail_ms_-20dB:
+    controls: rhythm.patch.kick decay, sub
+    grouch_span:
+    - 27.0
+    - 225.0
+    dirty-hippy_span:
+    - 21.0
+    - 250.0
+    default:
+      2: 80.0
+      4: 80.0
+    default_in_grouch: true
+    grouch:
+      2: 224.0
+      4: 224.0
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: 196.0
+      4: 197.0
+    dirty-hippy_in: true
+  kick_click_db:
+    controls: rhythm.patch.kick click/click_ms/tone; kit hits stacked on kick steps (shaker/rim/wood/clap) dominate
+    grouch_span:
+    - -24.9
+    - -8.2
+    dirty-hippy_span:
+    - -24.5
+    - -6.5
+    default:
+      2: -11.3
+      4: -13.3
+    default_in_grouch: true
+    grouch:
+      2: -7.8
+      4: -5.4
+    grouch_in: false
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -9.8
+      4: -7.0
+    dirty-hippy_in: true
+  16th_late_ms_odd:
+    controls: swing, rhythm.swing_scale/swing_offset
+    grouch_span:
+    - -45.1
+    - 51.6
+    dirty-hippy_span:
+    - -54.0
+    - 50.3
+    default:
+      2: -12.4
+      4: -11.0
+    default_in_grouch: true
+    grouch:
+      2: -1.2
+      4: 0.1
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -15.2
+      4: -15.1
+    dirty-hippy_in: true
+  16th_late_ms_even:
+    controls: pocket_ms, swing
+    grouch_span:
+    - -45.5
+    - -4.7
+    dirty-hippy_span:
+    - -51.3
+    - 58.5
+    default:
+      2: -22.9
+      4: -22.0
+    default_in_grouch: true
+    grouch:
+      2: -13.5
+      4: -10.1
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -23.3
+      4: -22.2
+    dirty-hippy_in: true
+  offbeat_hat_late_ms:
+    controls: pocket_ms, swing
+    grouch_span:
+    - -46.1
+    - -0.9
+    dirty-hippy_span:
+    - -51.5
+    - 79.2
+    default:
+      2: -22.5
+      4: -22.0
+    default_in_grouch: true
+    grouch:
+      2: -12.4
+      4: -10.0
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -23.1
+      4: -22.2
+    dirty-hippy_in: true
+  bass_off_vs_on_db:
+    controls: bass pattern/gaps, mix.bass
+    grouch_span:
+    - -12.4
+    - 4.3
+    dirty-hippy_span:
+    - -14.2
+    - 5.0
+    default:
+      2: -7.6
+      4: -7.5
+    default_in_grouch: true
+    grouch:
+      2: -8.2
+      4: -8.9
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -10.2
+      4: -10.4
+    dirty-hippy_in: true
+  centroid_hz:
+    controls: mix.parts, mix.kit, part patch cutoff
+    grouch_span:
+    - 85.0
+    - 1479.0
+    dirty-hippy_span:
+    - 83.0
+    - 1266.0
+    default:
+      2: 633.0
+      4: 701.0
+    default_in_grouch: true
+    grouch:
+      2: 327.0
+      4: 364.0
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: 374.0
+      4: 403.0
+    dirty-hippy_in: true
+  band_20_60:
+    controls: root_hz, kick tune, mix.bass
+    grouch_span:
+    - -41.5
+    - -1.4
+    dirty-hippy_span:
+    - -40.2
+    - -0.7
+    default:
+      2: -9.100000381469727
+      4: -9.600000381469727
+    default_in_grouch: true
+    grouch:
+      2: -2.0999999046325684
+      4: -2.200000047683716
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -4.0
+      4: -4.199999809265137
+    dirty-hippy_in: true
+  band_60_130:
+    controls: root_hz, mix.bass, kick knock
+    grouch_span:
+    - -34.4
+    - -2.8
+    dirty-hippy_span:
+    - -26.0
+    - -2.0
+    default:
+      2: -3.299999952316284
+      4: -3.4000000953674316
+    default_in_grouch: true
+    grouch:
+      2: -6.800000190734863
+      4: -7.0
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -4.599999904632568
+      4: -4.5
+    dirty-hippy_in: true
+  band_130_400:
+    controls: mix.parts, bass cutoff
+    grouch_span:
+    - -15.0
+    - -3.9
+    dirty-hippy_span:
+    - -17.5
+    - -1.9
+    default:
+      2: -6.5
+      4: -6.199999809265137
+    default_in_grouch: true
+    grouch:
+      2: -10.699999809265137
+      4: -9.899999618530273
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -8.100000381469727
+      4: -7.900000095367432
+    dirty-hippy_in: true
+  band_400_2500:
+    controls: mix.parts, part patches
+    grouch_span:
+    - -22.5
+    - -2.3
+    dirty-hippy_span:
+    - -22.5
+    - -1.5
+    default:
+      2: -9.100000381469727
+      4: -9.300000190734863
+    default_in_grouch: true
+    grouch:
+      2: -12.300000190734863
+      4: -12.399999618530273
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -11.899999618530273
+      4: -12.0
+    dirty-hippy_in: true
+  band_2500_8000:
+    controls: mix.kit hats/shaker, part patches
+    grouch_span:
+    - -30.5
+    - -6.0
+    dirty-hippy_span:
+    - -29.1
+    - -9.5
+    default:
+      2: -13.100000381469727
+      4: -12.399999618530273
+    default_in_grouch: true
+    grouch:
+      2: -16.200000762939453
+      4: -15.399999618530273
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -15.800000190734863
+      4: -15.300000190734863
+    dirty-hippy_in: true
+  band_8000_20000:
+    controls: hat/ride tone, mix.kit
+    grouch_span:
+    - -32.8
+    - -13.8
+    dirty-hippy_span:
+    - -50.5
+    - -14.4
+    default:
+      2: -19.0
+      4: -18.299999237060547
+    default_in_grouch: true
+    grouch:
+      2: -22.200000762939453
+      4: -21.600000381469727
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -21.5
+      4: -20.899999618530273
+    dirty-hippy_in: true
+  side_20_130_db:
+    controls: kick stereo, bass width (bass width does not reach <130 Hz)
+    grouch_span:
+    - -38.6
+    - 1.6
+    dirty-hippy_span:
+    - -54.3
+    - -10.5
+    default:
+      2: -33.3
+      4: -37.2
+    default_in_grouch: true
+    grouch:
+      2: -35.9
+      4: -39.7
+    grouch_in: false
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -37.8
+      4: -41.0
+    dirty-hippy_in: true
+  side_130_1000_db:
+    controls: part pan/width
+    grouch_span:
+    - -16.4
+    - 1.4
+    dirty-hippy_span:
+    - -17.7
+    - 2.1
+    default:
+      2: -11.3
+      4: -11.5
+    default_in_grouch: true
+    grouch:
+      2: -10.1
+      4: -10.8
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -12.6
+      4: -12.9
+    dirty-hippy_in: true
+  side_1000_5000_db:
+    controls: part pan/width, kit pan_spread
+    grouch_span:
+    - -12.0
+    - 0.4
+    dirty-hippy_span:
+    - -12.6
+    - 0.9
+    default:
+      2: -4.3
+      4: -4.5
+    default_in_grouch: true
+    grouch:
+      2: -4.4
+      4: -4.6
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -4.4
+      4: -4.5
+    dirty-hippy_in: true
+  side_5000_20000_db:
+    controls: hat/shaker pan_spread
+    grouch_span:
+    - -18.0
+    - -0.1
+    dirty-hippy_span:
+    - -16.5
+    - 0.6
+    default:
+      2: -3.0
+      4: -3.0
+    default_in_grouch: true
+    grouch:
+      2: -3.4
+      4: -3.3
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: -3.1
+      4: -3.1
+    dirty-hippy_in: true
+  crest_db:
+    controls: mix.kit vs mix.parts, bus
+    grouch_span:
+    - 7.5
+    - 21.3
+    dirty-hippy_span:
+    - 8.1
+    - 21.4
+    default:
+      2: 10.199999809265137
+      4: 10.300000190734863
+    default_in_grouch: true
+    grouch:
+      2: 8.600000381469727
+      4: 8.800000190734863
+    grouch_in: true
+    default_in_dirty-hippy: true
+    dirty-hippy:
+      2: 9.199999809265137
+      4: 9.300000190734863
+    dirty-hippy_in: true
+inside_count:
+  grouch: 19/21
+  dirty-hippy: 21/21
+default_inside:
+  grouch: 19/21
+  dirty-hippy: 20/21
+causes:
+  kick_click_db: 'grouch: kit hits on kick steps set the 2.5 kHz+ onset level; kick click/tone moved it under 1 dB; missing control: per-track kit level or onset duck in the guide'
+  side_20_130_db: 'grouch peak: bass width does not reach below 130 Hz and kit kick is mono-summed; missing control: low stereo width on bass/kick voices'
+  kick_f0: 'default: kit bank kick_psy_prog decay 0.07 pitch_env 10.2 reads 141-150 Hz; guide rhythm.patch fixes it offline but gen-band.js passes no kit patch live; missing control: live kit patch path'

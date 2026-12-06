@@ -1,0 +1,17 @@
+process.env.RACK ??= "next";
+const H = await import("./harness.mjs");
+import fs from "fs";
+const S = JSON.parse(fs.readFileSync("./cap-steel.json")), W = JSON.parse(fs.readFileSync("./cap-wood.json"));
+H.setRoom0(S.kit.A.origin + 2000);
+const A = H.startRack(S, "A");
+const pr = () => A.node?.proc; let t = 0, mx = 0, wrapped = null;
+const wrap = () => { const p = pr(); if (!p || wrapped === p) return; wrapped = p; const f = p.process.bind(p); p.process = (i, o, x) => { const t0 = performance.now(); const r = f(i, o, x); const d = performance.now() - t0; t += d; if (d > mx) mx = d; return r; }; };
+const row = [];
+const sec = (label) => () => { wrap(); const k = pr()?.kit; row.push(`${label} ${(t / 10).toFixed(0)}% max ${(mx / 2.667 * 100).toFixed(0)}% baked ${k?.baked?.size ?? "?"}`); t = 0; mx = 0; };
+await H.run(25, sec("steel"));
+W.kit.A.origin = S.kit.A.origin; W.kit.B && S.kit.B && (W.kit.B.origin = S.kit.B.origin);
+A.api.update(W, false);
+await H.run(12, sec("wood "));
+A.api.update(S, false);
+await H.run(8, sec("steel"));
+console.log(row.join("\n"));

@@ -1,0 +1,228 @@
+# Electrypnose reference profile (studio/refmatch.py reads this). Every number has a <key>_src sibling.
+# measured = numpy/ffmpeg on 30 s Deezer/iTunes public previews (9 tracks, audio deleted after);
+# sourced = Deezer API metadata / interviews (links in electrypnose.md); inferred = derived, not measured.
+artist: Electrypnose
+tracks:
+  - title: "An Important One Sorted"
+    year: 2015
+    album: "Klungsum"
+    source: https://www.deezer.com/track/105717884
+    bpm: 132.09
+    bpm_src: measured   # onset autocorrelation on preview; Deezer agrees where it lists one
+    key: null
+    key_src: unknown       # no verified key found
+    length_s: 473
+    length_src: sourced
+    measured: true       # preview stats measured; sections below are INFERRED from length/bpm + genre norms
+    sections:
+      - { name: intro, start_s: 0.0, bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 58.1, bars: 64, energy: 0.7 }
+      - { name: break, start_s: 174.4, bars: 24, energy: 0.35 }
+      - { name: build, start_s: 218.0, bars: 16, energy: 0.6 }
+      - { name: peak, start_s: 247.1, bars: 64, energy: 0.95 }
+      - { name: outro, start_s: 363.4, bars: 58, energy: 0.5 }
+  - title: "Deep Zenonesque"
+    year: 2015
+    album: "Klungsum"
+    source: https://www.deezer.com/track/105717890
+    bpm: 138.05
+    bpm_src: measured   # onset autocorrelation on preview; Deezer agrees where it lists one
+    key: null
+    key_src: unknown       # no verified key found
+    length_s: 576
+    length_src: sourced
+    measured: true       # preview stats measured; sections below are INFERRED from length/bpm + genre norms
+    sections:
+      - { name: intro, start_s: 0.0, bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 55.6, bars: 80, energy: 0.7 }
+      - { name: break, start_s: 194.7, bars: 32, energy: 0.3 }
+      - { name: build, start_s: 250.3, bars: 16, energy: 0.6 }
+      - { name: peak, start_s: 278.2, bars: 96, energy: 0.95 }
+      - { name: outro, start_s: 445.1, bars: 75, energy: 0.5 }
+  - title: "The Sun Winking at the Moon"
+    year: 2021
+    album: "Crooked House"
+    source: https://www.deezer.com/track/1360103132
+    bpm: 126.05
+    bpm_src: measured   # onset autocorrelation on preview; Deezer agrees where it lists one
+    key: null
+    key_src: unknown       # no verified key found
+    length_s: 554
+    length_src: sourced
+    measured: true       # preview stats measured; sections below are INFERRED from length/bpm + genre norms
+    sections:
+      - { name: intro, start_s: 0.0, bars: 32, energy: 0.4 }
+      - { name: groove, start_s: 60.9, bars: 64, energy: 0.65 }
+      - { name: break, start_s: 182.8, bars: 32, energy: 0.3 }
+      - { name: build, start_s: 243.7, bars: 16, energy: 0.55 }
+      - { name: peak, start_s: 274.2, bars: 64, energy: 0.9 }
+      - { name: outro, start_s: 396.0, bars: 82, energy: 0.5 }
+  - title: "Hypnotrip"
+    year: 2025
+    album: "Up above, down here and deep below"
+    source: https://www.deezer.com/track/3260536801
+    bpm: 134.65
+    bpm_src: measured   # onset autocorrelation on preview; Deezer agrees where it lists one
+    key: null
+    key_src: unknown       # no verified key found
+    length_s: 649
+    length_src: sourced
+    measured: true       # preview stats measured; sections below are INFERRED from length/bpm + genre norms
+    sections:
+      - { name: intro, start_s: 0.0, bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 57.0, bars: 96, energy: 0.7 }
+      - { name: break, start_s: 228.1, bars: 32, energy: 0.35 }
+      - { name: build, start_s: 285.2, bars: 16, energy: 0.6 }
+      - { name: peak, start_s: 313.7, bars: 96, energy: 0.95 }
+      - { name: outro, start_s: 484.8, bars: 92, energy: 0.5 }
+  - title: "Funny Faces"
+    year: 2014
+    album: "E7"
+    source: https://www.deezer.com/track/63127692
+    bpm: 128.0
+    bpm_src: measured   # onset autocorrelation on preview; Deezer agrees where it lists one
+    key: null
+    key_src: unknown       # no verified key found
+    length_s: 444
+    length_src: sourced
+    measured: true       # preview stats measured; sections below are INFERRED from length/bpm + genre norms
+    sections:
+      - { name: intro, start_s: 0.0, bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 60.0, bars: 64, energy: 0.7 }
+      - { name: break, start_s: 180.0, bars: 16, energy: 0.35 }
+      - { name: build, start_s: 210.0, bars: 16, energy: 0.6 }
+      - { name: peak, start_s: 240.0, bars: 64, energy: 0.9 }
+      - { name: outro, start_s: 360.0, bars: 44, energy: 0.5 }
+  - title: "Creative People"
+    year: 2019
+    album: "Creative People"
+    source: https://www.deezer.com/track/766870972
+    bpm: 126.05
+    bpm_src: measured   # onset autocorrelation on preview; Deezer agrees where it lists one
+    key: null
+    key_src: unknown       # no verified key found
+    length_s: 463
+    length_src: sourced
+    measured: true       # preview stats measured; sections below are INFERRED from length/bpm + genre norms
+    sections:
+      - { name: intro, start_s: 0.0, bars: 32, energy: 0.45 }
+      - { name: groove, start_s: 60.9, bars: 64, energy: 0.7 }
+      - { name: break, start_s: 182.8, bars: 24, energy: 0.3 }
+      - { name: build, start_s: 228.5, bars: 8, energy: 0.55 }
+      - { name: peak, start_s: 243.7, bars: 64, energy: 0.9 }
+      - { name: outro, start_s: 365.6, bars: 51, energy: 0.5 }
+  - title: "Hypnosis Is Mind Control"
+    year: null
+    bpm: 136.25
+    bpm_src: measured   # songbpm lists 136 [S10]
+    key: null
+    length_s: null
+    measured: true
+    sections: []   # preview only; no length/sections known
+  - title: "lunatic yowie"
+    year: 2008
+    album: "Funked Up"
+    bpm: 124.9
+    bpm_src: measured
+    key: null
+    length_s: 392
+    measured: true
+    sections: []   # 124.9 bpm psy-funk / housey side of the catalogue
+profile:
+  # medians over 9 measured previews (groove/peak material; previews rarely catch a break)
+  lufs_integrated: -11.6          # range -13.7..-9.0
+  lufs_integrated_src: measured
+  lufs_peak_section: -10.5        # loudest 10 s block median ~1 dB over the 30 s integrated
+  lufs_peak_section_src: measured
+  crest_db: 11.2                  # range 9.7..11.9 : NOT smashed
+  crest_db_src: measured
+  ceiling_db: -0.3                # decoded lossy previews overshoot to +1.0 dBTP; master ceiling inferred
+  ceiling_db_src: inferred
+  bands:
+    groove: { sub: 0.641, bass: 0.289, lowmid: 0.039, mid: 0.024, himid: 0.006, air: 0.001 }
+    groove_src: measured          # median shares, 9 previews; sub+bass = 0.93 of energy
+    break: { sub: 0.30, bass: 0.30, lowmid: 0.15, mid: 0.15, himid: 0.07, air: 0.03 }
+    break_src: inferred           # kick out (R32): energy moves to pad/acid mids
+    peak: { sub: 0.60, bass: 0.28, lowmid: 0.05, mid: 0.045, himid: 0.017, air: 0.008 }
+    peak_src: inferred            # groove + acid opened (Amalgam/Funny Faces peaks: mid 0.04, himid 0.014-0.018)
+  width: { low: 0.002, mid: 0.39, high: 0.38 }
+  width_src: measured             # side/mid energy; mid range 0.11..0.75 : the psychedelic layer lives WIDE in 500-6k
+  onsets_per_bar: { low: 14.1, mid: 9.6, high: 8.6 }
+  onsets_per_bar_src: measured    # low = rolling 16th bass; highs sparse (offbeat hat + few ticks)
+  swing: 0.04
+  swing_src: inferred             # onset microtiming on previews was unstable (-0.12..0.68, median 0.15); refs.md 3.3 + R3 straight psy; housey 126 tracks may take 0.08
+  kick_bass: "K.bbK.bbK.bbK.bb"
+  kick_bass_src: measured         # step energy, 4 of 9 previews gallop (bass on 3,4); Sun Winking = Kbbb rolling
+  section_bars: { intro: 32, groove: 64, break: 24, build: 16, peak: 64, outro: 48 }
+  section_bars_src: inferred      # tracks run 392-649 s (sourced) = 210-360 bars; sections inferred
+  change_every_bars: 16
+  change_every_bars_src: inferred # 30 s previews (16 bars) each show one layer/filter change; jam edits [S8]
+  brightness_curve: [1300, 1900, 2300, 2700, 2100, 1500]   # intro groove break build peak outro
+  brightness_curve_src: inferred  # anchored on measured preview centroids 820..3190 Hz, median ~1900 Hz
+  bpm_range: [124.9, 138.05]
+  bpm_range_src: measured         # interviews: works 120-145, up to 193 [S9]
+  ours_twilight_engine_measured:  # same code on our current mix (128 bpm), for refmatch deltas
+    lufs_integrated: -8.6
+    crest_db: 11.5
+    bands_groove: { sub: 0.47, bass: 0.14, lowmid: 0.248, mid: 0.03, himid: 0.03, air: 0.083 }
+    width: { low: 0.002, mid: 0.077, high: 0.51 }
+    onsets_per_bar: { low: 13.4, mid: 13.3, high: 12.6 }
+    centroid_hz: 4500
+    kick_bass: "KbbbKbbbKbbbKbbb"
+signatures:
+  - sound: gallop psy-prog bass
+    role: "bass engine"
+    what_it_does: "rests on the kick, then two 16ths (steps 3,4): the K.bb gallop that rolls without crowding the kick"
+    recipe: { inst: synth.synth, params: { preset: psy_rolling_bass, cutoff: 700, reso: 0.35, envmod: 2.5, fd: 0.09, drive: 0.25, character: 0.6, hpf: 35, width: 0.5 } }
+    evidence: "measured bass step energy on An Important One Sorted, Deep Zenonesque, lunatic yowie, Creative People"
+  - sound: played acid line
+    role: "hook / hypnosis"
+    what_it_does: "one 303 phrase looped for 32+ bars while cutoff, reso and decay are ridden by hand: the change is the knob, not the notes"
+    recipe: { inst: synth.synth, params: { preset: squelch_acid_psy, reso: 0.78, envmod: 3.5, accent: 0.7, slide: 0.07, motion: 0.7, character: 0.7, delay_time: '3/16', delay_wet: 0.2, sweeps: { groove: { cutoff: [350, 1400] }, peak: { cutoff: [900, 3200], reso: [0.7, 0.88] } } } }
+    evidence: "jam-first live controller recording [S8][S9]; peak previews carry the 500-2k bump"
+  - sound: tight psy-prog kick, sub-heavy
+    role: "floor"
+    what_it_does: "short punchy kick whose energy is mostly under 60 Hz; sub+bass = 93% of groove energy"
+    recipe: { inst: kit.drum, params: { preset: kick_psy_prog, sub: 0.5, click: 0.45, decay: 0.2, drive: 0.2 } }
+    evidence: "measured band shares, sub 0.64 median"
+  - sound: dark sparse offbeat hat
+    role: "lift"
+    what_it_does: "one open hat on the offbeat plus a few ghost ticks; no 16th fizz, highs barely 1% of energy"
+    recipe: { inst: kit.drum, params: { preset: hat_psy_open_shuffle, lpf: 8000, tone: 0.35, humanize_ms: 3, lift: 0, pan_spread: 0.4 } }
+    evidence: "measured high onsets 8.6/bar, air share 0.001, centroid ~1.9 kHz"
+  - sound: bubbling FM squiggles in stereo
+    role: "psychedelic layer"
+    what_it_does: "blips and zaps thrown wide with 3/16 echo; this is where the 0.39 mid width comes from"
+    recipe: { inst: synth.synth, params: { preset: bubbling_fm_texture, osc1_index: 4, motion: 0.8, delay_time: '3/16', delay_wet: 0.35, delay_pingpong: true, width: 1.45, gain: 0.5 } }
+    evidence: "measured mid width median 0.39 (ours 0.08); 'explore all sounds' [S9]"
+  - sound: echoing FM metal ticks
+    role: "cross-rhythm"
+    what_it_does: "a 3-step cell over the 16 on percussion (R10), reset every 4 bars"
+    recipe: { inst: kit.drum, params: { preset: perc_metal_psy, delay: { time: '3/16', fb: 0.45, wet: 0.35 }, pan_spread: 0.7, lpf: 9000 } }
+    evidence: "inferred from measured mid onsets 9.6/bar and wide mids"
+  - sound: rubbery funk bass (housey side)
+    role: "bass engine at 124-128 bpm"
+    what_it_does: "Funked Up / Creative People era: offbeat filter-env bass with swing, still sub-dominant"
+    recipe: { inst: synth.synth, params: { preset: funk_bass, cutoff: 600, envmod: 2, fd: 0.18, drive: 0.2, glide: 0.04 } }
+    evidence: "measured 124.9-128 bpm previews; album title Funked Up (sourced)"
+  - sound: dark wide pad bed
+    role: "break / glue"
+    what_it_does: "low, phased, wide chord bed that takes over when the kick leaves; mids widen"
+    recipe: { inst: synth.synth, params: { preset: dark_pad, tone: 0.3, phaser: 3, chorus: 0.5, width: 1.4, reverb_wet: 0.35, hpf: 180 } }
+    evidence: "inferred (break band shares), refs.md 3.3"
+  - sound: vocal gurgle / mangled voice
+    role: "weird hook"
+    what_it_does: "a vowel string stepped on 1/16 as an acid-voice, one-off in the peak"
+    recipe: { inst: voice.talkbox, params: { preset: yoi, vowel_rate: '1/16', gain: 0.4 } }
+    evidence: "inferred from genre-hop / glitch roots [S8]"
+  - sound: low washes, no EDM risers
+    role: "transition"
+    what_it_does: "builds are filter opens and dark noise washes, not white-noise risers and snare rolls"
+    recipe: { inst: fx.noise_wash, params: { bars: 16, cut_from: 200, cut_to: 4000, tone: 0.35, space: 0.5, width: 1.3 } }
+    evidence: "measured air share 0.001 and centroid 820-3190 Hz across previews"
+not_us:
+  - "our groove has 25% of energy in 150-500 Hz (mud) vs their 4%; their low end is sub+bass = 93%"
+  - "our mix is bright (centroid ~4.5 kHz, air 8%) with 16th fizz; theirs is dark (~1.9 kHz, air 0.1%), highs 8.6 onsets/bar not 12.6"
+  - "our mids are mono (width 0.08); theirs are wide psychedelic layers (0.39)"
+  - "our bass sits on every 16th incl. the kick (Kbbb); theirs mostly rests on the kick (K.bb gallop)"
+  - "we master to -8.6 LUFS; they sit at -11.6 with the same crest, so our loudness buys nothing and costs punch"

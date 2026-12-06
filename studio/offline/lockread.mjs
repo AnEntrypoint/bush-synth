@@ -1,0 +1,18 @@
+import { hatGap } from "../../scripts/lib/hatgap.js";
+process.env.RACK ??= "next";
+const H = await import("./harness.mjs");
+import fs from "fs";
+const S = JSON.parse(fs.readFileSync(process.argv[2] || "./cap-steel-lock.json"));
+H.setRoom0(S.kit.A.origin - 500);
+const A = H.startRack(S, "A");
+const rows = []; let hooked = null;
+const hook = () => { const p = A.node?.proc; if (!p || hooked === p) return; hooked = p; const f = p.kit.port.postMessage; p.kit.port.postMessage = (m) => { if (m.type === "level" && m.lanes) rows.push(m.lanes); return f(m); }; };
+const secs = S.kit.A.bars * 240 / S.kit.bpm;
+let busy = 0, mx = 0, nb = 0, wrapped = null;
+const wrapP = () => { hook(); const p = A.node?.proc; if (!p || wrapped === p) return; wrapped = p; const g = p.process.bind(p); p.process = (i, o, x) => { const t = performance.now(); const r = g(i, o, x); const d = performance.now() - t; busy += d; nb++; if (d > mx) mx = d; return r; }; };
+await H.run(secs + 0.5, wrapP);
+const db = (v) => 20 * Math.log10(Math.max(1e-6, v ?? 0));
+const kr = rows.map((r) => 20 * Math.log10(Math.max(1e-6, r?.kick ?? 0))).filter((v) => v > -40).sort((a, b) => a - b); const kref = kr.length ? Math.round(10 * kr[kr.length >> 1]) / 10 : undefined;
+const g = rows.map((r) => hatGap(r, kref)).map((r) => r?.gap).filter((x) => x != null).sort((a, b) => a - b);
+const med = g.length ? g[Math.floor(g.length / 2)] : null, avg = g.length ? g.reduce((a, b) => a + b, 0) / g.length : null;
+console.log(JSON.stringify({ secs: +secs.toFixed(1), reads: rows.length, both: g.length, median: med && +med.toFixed(1), average: avg && +avg.toFixed(1), min: g.length && +g[0].toFixed(1), max: g.length && +g[g.length - 1].toFixed(1), busyPct: +(100 * busy / (nb * 128 / 48)).toFixed(0), worstBlockPct: +(100 * mx / (128 / 48)).toFixed(0) }));

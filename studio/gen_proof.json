@@ -1,0 +1,309 @@
+{
+  "residual_floor_db": -60,
+  "sweep_spans": {
+    "seed": [
+      1,
+      7
+    ],
+    "bpm": [
+      95,
+      138
+    ],
+    "root_hz": [
+      36.7,
+      55
+    ],
+    "scale": [
+      [
+        0,
+        2,
+        3,
+        5,
+        7,
+        9,
+        10
+      ],
+      [
+        0,
+        1,
+        4,
+        5,
+        7,
+        8,
+        11
+      ]
+    ],
+    "steps": [
+      12,
+      16
+    ],
+    "swing": [
+      0,
+      0.6
+    ],
+    "pocket_ms": [
+      -20,
+      20
+    ],
+    "energy": [
+      0.4,
+      1.15
+    ],
+    "variety": [
+      0,
+      1
+    ],
+    "mutate_bars": [
+      2,
+      64
+    ],
+    "voices": [
+      0,
+      3
+    ],
+    "mix.kit": [
+      0.1,
+      0.8
+    ],
+    "mix.bass": [
+      0.2,
+      1.6
+    ],
+    "mix.parts": [
+      0.5,
+      7
+    ],
+    "rhythm.mutate_reach": [
+      1,
+      8
+    ],
+    "bass.hold_steps": [
+      1,
+      8
+    ],
+    "bass.drop_steps": [
+      1,
+      12
+    ],
+    "bass.fill_stride": [
+      1,
+      4
+    ],
+    "bass.fill_breath": [
+      0,
+      6
+    ],
+    "bass.ghost_energy_gain": [
+      0,
+      4
+    ],
+    "melody.parts_low_energy": [
+      0,
+      5
+    ],
+    "melody.conversation": [
+      0,
+      3
+    ],
+    "rhythm.kick_clear": [
+      0,
+      1
+    ],
+    "rhythm.patch.kick.tune": [
+      36,
+      78
+    ],
+    "rhythm.patch.kick.decay": [
+      0.05,
+      0.4
+    ],
+    "rhythm.patch.kick.click": [
+      0,
+      1
+    ],
+    "rhythm.patch.hat.tone": [
+      0.1,
+      0.9
+    ]
+  },
+  "corners": {
+    "default": {
+      "artist": null,
+      "guide_file": null,
+      "now": {}
+    },
+    "grouch-corner": {
+      "artist": "grouch",
+      "guide_file": "grouch",
+      "now": {
+        "bpm": 134,
+        "swing": 0.45,
+        "pocket_ms": 8,
+        "root_hz": 49,
+        "variety": 0.6,
+        "rhythm": {
+          "density": 0.8,
+          "ghost": 1.4,
+          "dub_amount": 1.3,
+          "drums": {
+            "kick": {
+              "alt_every": 0
+            },
+            "hat": {
+              "ghost": 0.5
+            },
+            "shaker": {
+              "level": 0.7
+            }
+          }
+        },
+        "bass": {
+          "notes_per_bar": 3,
+          "notes_energy_gain": 0.3,
+          "gap_after_kick": 2,
+          "roll": 0,
+          "slide": 0.5,
+          "hold": 0.15,
+          "octave_jump": 0.25,
+          "cutoff_low": 140,
+          "cutoff_high": 320
+        },
+        "melody": {
+          "density": 0.8,
+          "space": 1.4,
+          "brightness": 1.1,
+          "squelch": 1.2
+        }
+      }
+    },
+    "dirty-hippy-corner": {
+      "artist": "dirty-hippy",
+      "guide_file": "dirty-hippy",
+      "now": {
+        "bpm": 138,
+        "swing": 0.15,
+        "pocket_ms": -3,
+        "root_hz": 41.2,
+        "variety": 0.35,
+        "rhythm": {
+          "density": 1.25,
+          "ghost": 0.7,
+          "dub_amount": 0.6,
+          "drums": {
+            "hat": {
+              "level": 0.7
+            },
+            "ohat": {
+              "level": 0.6
+            },
+            "ride": {
+              "level": 0.6
+            }
+          }
+        },
+        "bass": {
+          "notes_per_bar": 11,
+          "notes_cap": 12,
+          "gap_after_kick": 1,
+          "roll": 0.6,
+          "slide": 0.05,
+          "octave_jump": 0.04,
+          "colour": 0.04,
+          "cutoff_low": 70,
+          "cutoff_high": 130,
+          "gain": 0.42
+        },
+        "melody": {
+          "density": 0.7,
+          "space": 0.6,
+          "brightness": 0.55,
+          "level": 0.7
+        }
+      }
+    },
+    "psydub-100": {
+      "artist": null,
+      "guide_file": "psydub-100",
+      "now": {
+        "bpm": 100,
+        "swing": 0.5,
+        "pocket_ms": 12,
+        "root_hz": 36.7,
+        "rhythm": {
+          "drums": {
+            "kick": {
+              "steps": [
+                0,
+                10
+              ],
+              "accents": [
+                0
+              ],
+              "alt_every": 0,
+              "fill_pickup": [
+                14
+              ]
+            },
+            "snare": {
+              "steps": [
+                8
+              ],
+              "accents": [
+                8
+              ],
+              "ghost": 0.2,
+              "energy_in": 0
+            },
+            "clap": {
+              "steps": [
+                8
+              ],
+              "energy_in": 0.3
+            },
+            "hat": {
+              "steps": [
+                2,
+                6,
+                10,
+                14
+              ],
+              "ghost": 0.5
+            }
+          },
+          "sections": {
+            "default": {
+              "dub": {
+                "fb": 0.75,
+                "time": 6
+              }
+            }
+          }
+        },
+        "bass": {
+          "notes_per_bar": 3,
+          "hold": 0.6,
+          "hold_steps": 4,
+          "roll": 0,
+          "gap_after_kick": 2,
+          "slide": 0.5
+        },
+        "melody": {
+          "space": 1.8,
+          "reverb": 0.4,
+          "density": 0.6,
+          "brightness": 0.8
+        }
+      }
+    },
+    "grouch": {
+      "artist": "grouch",
+      "guide_file": "grouch",
+      "now": {}
+    },
+    "dirty-hippy": {
+      "artist": "dirty-hippy",
+      "guide_file": "dirty-hippy",
+      "now": {}
+    }
+  }
+}

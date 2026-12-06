@@ -1,0 +1,19 @@
+# which sections of each song have the kick playing (1) or drop it (0), read off each song's kick track.
+# Derived: regenerate when a song's kick clips change (python snippet in scripts/stage/conductor.js header).
+song: {intro_a: 1, intro_b: 1, intro_c: 1, intro_d: 1, groove_a: 1, groove_b: 1, tension: 1,
+  peak_a: 1, drop_a: 1, drop_b: 1, peak_b: 1, release: 1, outro_a: 1, outro_b: 1,
+  outro_c: 1, outro_d: 1}
+song2: {dj_in: 1, bass_in: 1, filter_house: 1, opening: 1, talk_box: 1, acid_garden: 1,
+  peak_one: 1, drop: 1, peak_two: 1, ride_out: 1, dj_out: 1, last_beat: 1}
+song3: {dj_in: 1, dj_perc: 1, roll: 1, acid_in: 1, tease: 1, peak_one: 1, peak_one_b: 1,
+  breakdown: 0, build: 1, drop: 1, drop_b: 1, peak_two: 1, strip: 1, dj_out: 1}
+song4: {roll_in: 1, groove: 1, lift: 1, peak_one: 1, build: 1, drop: 1, peak_two: 1,
+  ride_out: 1}
+song5: {dj_in: 1, roll: 1, groove: 1, lift: 1, peak_one: 1, breakdown: 0, build: 1,
+  drop: 1, peak_two: 1, ride_out: 1, dj_out: 1}
+song6: {dj_in: 1, roll: 1, groove: 1, peak_one: 1, build: 1, drop: 1, peak_two: 1,
+  dj_out: 1}
+song7: {dj_in: 1, roll: 1, groove: 1, lift: 1, peak_one: 1, breakdown: 0, build: 1,
+  drop: 1, peak_two: 1, ride_out: 1, dj_out: 1}
+titles: {tidal glass: song7, twilight engine: song, night garden: song2, dorian jam one: songjam, mycelium tide: song4,
+  serpent ascension: song5, eye of the reef: song6}

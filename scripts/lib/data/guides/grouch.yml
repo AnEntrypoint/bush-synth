@@ -1,0 +1,15 @@
+bpm: 132
+swing: 0.45
+pocket_ms: -6
+root_hz: 49
+mix: {kit: 0.32, bass: 0.85, parts: 2.6}
+rhythm:
+  kick_clear: 0.9
+  patch:
+    hat: {tone: 0.25, decay: 0.02}
+    ride: {tone: 0.3}
+    shaker: {tone: 0.2}
+    clap: {tone: 0.3}
+    kick: {root_hz: 50, tune: 50, decay: 0.17, pitch_env: 3, pitch_time: 0.008, knock: 0.3, click: 0.05, click_ms: 0.6, stereo: 0.6, tone: 0.4}
+bass:
+  patch_extra: {width: 0.7}

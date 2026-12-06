@@ -1,0 +1,125 @@
+# Nervasystem = Mark Dressler, Bristol UK (not Australian, not Zenon): goa/twisted psy since the 1996 Discworld EP.
+# Labels: Phantasm, Process, Suntrip, Anjuna, Matsuri, Elektrik Orgasm, Voodoo Voltage. https://nervasystem.bandcamp.com
+# measured = numpy on 30 s public Deezer previews (8 tracks, audio deleted after analysis); sourced = page/interview;
+# inferred = from previews + genre convention. Preview chunks are classed groove/peak/break by low-band energy,
+# so 'break' rests on 2 chunks (Juddervision, Cyborg Cybin Shakedown). Section maps below are inferred from length + bpm.
+artist: Nervasystem
+tracks:
+  - { title: "LILA", year: 2026, bpm: 144, bpm_src: measured, key: unknown, length_s: 487, length_src: sourced, measured: true,
+      release: "Mysterium Tremendum",
+      sections: [ { name: intro, start_s: 0, bars: 32, energy: 0.5 }, { name: groove, start_s: 53, bars: 64, energy: 0.75 },
+                  { name: break, start_s: 160, bars: 32, energy: 0.35 }, { name: build, start_s: 213, bars: 16, energy: 0.7 },
+                  { name: peak, start_s: 240, bars: 96, energy: 0.95 }, { name: outro, start_s: 400, bars: 48, energy: 0.55 } ] }
+  - { title: "Interference Patterns II", year: 2026, bpm: 141, bpm_src: measured, key: unknown, length_s: 474, length_src: sourced, measured: true,
+      release: "Mysterium Tremendum",
+      sections: [ { name: intro, start_s: 0, bars: 32, energy: 0.5 }, { name: groove, start_s: 54, bars: 64, energy: 0.8 },
+                  { name: break, start_s: 163, bars: 24, energy: 0.35 }, { name: build, start_s: 204, bars: 16, energy: 0.7 },
+                  { name: peak, start_s: 231, bars: 96, energy: 1.0 }, { name: outro, start_s: 395, bars: 46, energy: 0.5 } ] }
+  - { title: "Mesh", year: 2026, bpm: 139, bpm_src: measured, key: unknown, length_s: 444, length_src: sourced, measured: true,
+      release: "Mysterium Tremendum",
+      sections: [ { name: intro, start_s: 0, bars: 32, energy: 0.45 }, { name: groove, start_s: 55, bars: 64, energy: 0.75 },
+                  { name: break, start_s: 166, bars: 24, energy: 0.3 }, { name: build, start_s: 207, bars: 16, energy: 0.7 },
+                  { name: peak, start_s: 235, bars: 80, energy: 0.9 }, { name: outro, start_s: 373, bars: 40, energy: 0.5 } ] }
+  - { title: "Hacking the Neuron", year: 2016, bpm: 138, bpm_src: measured, key: unknown, length_s: 475, length_src: sourced, measured: true,
+      release: "Brainradio (Phantasm)",
+      sections: [ { name: intro, start_s: 0, bars: 32, energy: 0.45 }, { name: groove, start_s: 56, bars: 64, energy: 0.75 },
+                  { name: break, start_s: 167, bars: 32, energy: 0.3 }, { name: build, start_s: 223, bars: 16, energy: 0.7 },
+                  { name: peak, start_s: 251, bars: 80, energy: 0.95 }, { name: outro, start_s: 390, bars: 48, energy: 0.5 } ] }
+  - { title: "Juddervision", year: 2013, bpm: 140, bpm_src: measured, key: unknown, length_s: 651, length_src: sourced, measured: true,
+      release: "Time Travel",
+      sections: [ { name: intro, start_s: 0, bars: 32, energy: 0.45 }, { name: groove, start_s: 55, bars: 96, energy: 0.75 },
+                  { name: break, start_s: 220, bars: 32, energy: 0.3 }, { name: build, start_s: 275, bars: 16, energy: 0.7 },
+                  { name: peak, start_s: 302, bars: 128, energy: 0.95 }, { name: outro, start_s: 522, bars: 72, energy: 0.5 } ] }
+  - { title: "Triple Edged Ektoplasmo' Funk", year: 1999, bpm: 136, bpm_src: measured, key: unknown, length_s: 433, length_src: sourced, measured: true,
+      release: "Mama Matrix",
+      sections: [ { name: intro, start_s: 0, bars: 32, energy: 0.45 }, { name: groove, start_s: 56, bars: 64, energy: 0.75 },
+                  { name: break, start_s: 169, bars: 24, energy: 0.3 }, { name: build, start_s: 212, bars: 16, energy: 0.7 },
+                  { name: peak, start_s: 240, bars: 72, energy: 0.9 }, { name: outro, start_s: 367, bars: 38, energy: 0.5 } ] }
+  # also measured, folded into the medians: Beyond the Brain (136 bpm, 550 s), Cyborg Cybin Shakedown (137 bpm, 450 s, 2023)
+profile:
+  lufs_integrated: -9.95
+  lufs_integrated_src: measured        # 8 previews, range -12.3 (1999/2023 tracks) .. -8.3 (2026)
+  lufs_peak_section: -8.8
+  lufs_peak_section_src: measured      # max short-term
+  crest_db: 10.3
+  crest_db_src: measured               # range 8.6 .. 14.8; new tracks squash harder
+  ceiling_db: -0.1
+  ceiling_db_src: measured
+  bands:
+    groove: { sub: 0.363, bass: 0.528, lowmid: 0.071, mid: 0.025, himid: 0.011, air: 0.002 }
+    break:  { sub: 0.004, bass: 0.123, lowmid: 0.149, mid: 0.412, himid: 0.236, air: 0.076 }
+    peak:   { sub: 0.481, bass: 0.441, lowmid: 0.050, mid: 0.014, himid: 0.009, air: 0.005 }
+  bands_src: measured
+  width: { low: 0.0, mid: 0.12, high: 0.21 }
+  width_src: measured                  # low is mono in all 8; LILA mid .53 high .68 = the wide outlier
+  onsets_per_bar: { low: 9.5, mid: 9.15, high: 8.7 }
+  onsets_per_bar_src: measured
+  swing: 0.0
+  swing_src: measured                  # onset microtiming -0.16..+0.07: straight 16ths (LILA reads .49 = 3-step cell, not shuffle)
+  kick_bass: "KbbbKbbbKbbbKbbb"
+  kick_bass_src: measured              # 5/8 rolling; Beyond the Brain K.bb, Triple Edged K.b., LILA Kb.b gallop variants
+  bpm: 139.5
+  bpm_src: measured                    # 136 .. 144
+  section_bars: { intro: 32, groove: 64, break: 28, build: 16, peak: 88, outro: 46 }
+  section_bars_src: inferred           # 7.5-11 min tracks at 136-144; previews show no section edge in 30 s
+  change_every_bars: 8
+  change_every_bars_src: inferred      # psynews/taste.md: entries land off the 16-grid; something morphs every 8
+  brightness_curve: [ 160, 188, 2009, 900, 192, 170 ]   # intro, groove, break, build, peak, outro centroid Hz
+  brightness_curve_src: measured groove/peak/break, inferred intro/build/outro
+signatures:
+  - sound: rolling acid-fed bassline
+    role: bass
+    what_it_does: "the engine: straight Kbbb 16ths, mono, bass band .44-.53 of all energy; the filter never stops creeping so the bassline itself is the melody"
+    recipe: { inst: synth.synth, params: { preset: psy_rolling_bass, pattern_16: "Kbbb", cutoff: 650, reso: 0.4, envmod: 2.8, fd: 0.08, d: 0.1, s: 0, drive: 0.3, character: 0.6, mono: true, width: 0.0, lfo1_rate: '4bars', lfo1_cutoff: 0.9, sweeps: { peak: { cutoff: [500, 1100] } } } }
+    evidence: "measured Kbbb in 5/8 previews, bass .53 groove, low width .000-.006"
+  - sound: tight heavy psy kick
+    role: kick
+    what_it_does: "short and sub-heavy (sub .36-.48 share) but clipped hard: crest only ~10 dB on newer tracks"
+    recipe: { inst: kit.drum, params: { preset: kick_psy_tight, tune: 47, decay: 0.16, click: 0.6, sub: 0.45, pitch_env: 5, drive: 0.3 } }
+    evidence: "measured sub band + crest 8.6-9.3 on 2026 tracks"
+  - sound: Hardfloor-school squelch acid
+    role: lead / hook
+    what_it_does: "TB-303 line with accents and slides, cutoff and resonance riding 8-16 bar sweeps; carries the 'twisted' tag every review uses"
+    recipe: { inst: synth.synth, params: { preset: squelch_acid_psy, reso: 0.85, envmod: 4, accent: 0.8, slide: 0.06, motion: 0.8, grit: 0.7, delay_time: '3/16', delay_wet: 0.25, hpf: 180, sweeps: { groove: { cutoff: [300, 1500] }, peak: { cutoff: [700, 3500], reso: [0.75, 0.92] } } } }
+    evidence: "sourced: psynews interview names Hardfloor/Drax/Harthouse 303 acid; Discogs/psynews Brainradio reviews 'twisted acid'"
+  - sound: glitched FM squiggle
+    role: texture / cross-rhythm
+    what_it_does: "short inharmonic FM blips on a 3-step cell over the straight 16ths, panned by s&h; Autechre/Aphex edge"
+    recipe: { inst: synth.synth, params: { preset: bubbling_fm_texture, osc1_index: 5, fm_decay: 0.06, lfo2_shape: 's&h', lfo2_rate: '1/16', lfo2_pan: 0.9, crush: 1.5, delay_time: '3/16', delay_wet: 0.3, hpf: 400, cell: "x..x..x..x..x..x" } }
+    evidence: "sourced: Aphex/Autechre/FSOL influences (interview); measured LILA 3-cell onset pattern (.49 'swing')"
+  - sound: metal FM percussion
+    role: perc
+    what_it_does: "bright metallic ticks thrown into 3/16 echoes instead of hand drums; the only highs in the groove (air .002)"
+    recipe: { inst: kit.drum, params: { preset: perc_metal_psy, delay: { time: '3/16', fb: 0.45, wet: 0.35 }, pan_spread: 0.6, lpf: 8500, humanize_vel: 0.1 } }
+    evidence: "taste.md Nervasystem note (metal/industrial perc); measured high onsets 8.7/bar with tiny air share"
+  - sound: stutter glitch edit
+    role: fill / surprise
+    what_it_does: "one-bar crushed stutter at phrase ends instead of a snare roll"
+    recipe: { inst: fx.gate_stutter, params: { bars: 1, filter: lp, width: 1.2 } }
+    evidence: "inferred from 'glitchy' reviews + IDM influences"
+  - sound: alien vocal-ish formant sweep
+    role: answer
+    what_it_does: "mid-register formant motion answering the acid in bars 4 and 8"
+    recipe: { inst: voice.talkbox, params: { preset: yoi, vowel_rate: '1/8', delay_time: '3/16', delay_wet: 0.3, gain: 0.4 } }
+    evidence: "inferred; Eat Static/Ozric lineage (interview)"
+  - sound: break = bass gone, mids and highs bloom
+    role: arrangement
+    what_it_does: "kick+bass out, centroid jumps 190 -> 2000 Hz, mid .41 himid .24: an atmospheric wash, wide, then the roll returns on bar 1"
+    recipe: { inst: synth.synth, params: { preset: dark_pad, tone: 0.6, phaser: 3, chorus: 0.5, width: 1.4, reverb_wet: 0.45, reverb_size: 0.8, hpf: 250 } }
+    evidence: "measured break chunks Juddervision 2418 Hz, Cyborg 1601 Hz; sub .004"
+  - sound: grain spray swirl
+    role: texture in breaks
+    what_it_does: "psychedelic soundscape bed the reviews describe, tiny reversed grains"
+    recipe: { inst: voice.granular, params: { preset: glitch_spray, spread: 0.9, reverse: 0.5, density: 30 } }
+    evidence: "sourced: Brainradio reviews 'psychedelic soundscapes'"
+  - sound: noise wash into the drop
+    role: build
+    what_it_does: "16-bar filtered wash under the build, no EDM riser"
+    recipe: { inst: fx.noise_wash, params: { bars: 16, cut_from: 200, cut_to: 5000, tone: 0.4, space: 0.5, width: 1.3 } }
+    evidence: "inferred from genre + break centroid"
+not_us:
+  - "we swing (0.16) at 128-132: Nervasystem is dead straight 16ths at 136-144 bpm (onset microtiming within +-0.07)"
+  - "we write tonal melodies in the 500 Hz-6 kHz band: in Nervasystem grooves/peaks mid+himid is 2-4% of energy; the acid filter and FM index are the melody"
+  - "we hold static timbres for whole sections: every Nervasystem element sweeps (filter, reso, FM) on 8-16 bar curves"
+  - "we put hand drums/latin perc on top: their perc is metallic FM ticks in 3/16 echoes, air under 1%"
+  - "we keep some bass width and bass in the break: their low end is fully mono and the break drops sub to 0.4%"
