@@ -1,8 +1,8 @@
 {
   "file": "rack.wasm",
   "source": "scripts/live/rack-next.program.js",
-  "bytes": 872257,
-  "sha256": "ec7083b07cab08fb54323d9427ce95443f535681257c8506f781ea3244a7737e",
+  "bytes": 872077,
+  "sha256": "743c6f22db9f53c70e9b77e0fe3815166992847865ee29fa020b68a282406630",
   "valid": true,
   "exports": 12,
   "imports": [
@@ -14,5 +14,5 @@
     "env._tanf",
     "env._tanhf"
   ],
-  "processor": "coral-rack-c2c5a3f3f8"
+  "processor": "coral-rack-f9cc771919"
 }

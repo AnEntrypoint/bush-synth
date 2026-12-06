@@ -41,6 +41,7 @@ No comments in code or data files. Say it in names and structure. What code cann
 Every tunable number is a DEFAULTS row in scripts/live/gen/{index,rhythm,bass,melody,psy}.js. BASE merges them. studio/guide.py validates guide paths against BASE.
 
 ## Comments moved out of code (sweep, 12-06)
+The template comments removed from kit.program.js, preview.program.js and studio/rack.py (worklet text and generator strings) are in git history before the sweep commit (bb844ad and earlier).
 Comment prose removed from source files, verbatim, under the file it came from. It is kept here because the code rules forbid comments in code. Each line is a note about that file, not a rule; check it against the code before relying on it.
 
 ### scripts/lib/data/kicks.yml

@@ -4,12 +4,9 @@ const HITS = {};
 
 const PROC_NAME = "coral-live-kit-v1";
 const PROC = `
-// tokens: X accent, x hit, o soft, g ghost (plays the o hit on a fixed ~55% of its steps), D / d dub throw (the X / x hit, sent whole into the dub delay)
 const TOK = { X: "X", x: "x", o: "o", g: "o", D: "X", d: "x" };
 const fx0 = (k, id) => (k.hitsT[id] && k.hitsT[id].fx) || {};
 function hash(id, origin, k) { let h = 2166136261 ^ Math.round(origin); for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); h = Math.imul(h ^ k, 2246822519); h ^= h >>> 13; h = Math.imul(h, 3266489917); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
-// the bed: wind in the trees, a far rain hiss, crickets and the odd drip, all above 300 Hz, ducked by every kick.
-// p.bed is its level (0 = off, ~0.05 a whisper under the groove); live DSP, nothing recorded
 class Bed {
   constructor() { this.w = [0, 0]; this.w2 = [0, 0]; this.h = [0, 0]; this.lp = [0, 0]; this.t = 0; this.cr = 0; this.cg = 0; this.dr = 0; this.df = 0; this.dp = 0; this.seed = 12345; }
   rnd() { this.seed = (Math.imul(this.seed, 1103515245) + 12345) | 0; return ((this.seed >>> 8) & 65535) / 32768 - 1; }
@@ -21,19 +18,17 @@ class Bed {
       let s = [0, 0];
       for (let c = 0; c < 2; c++) {
         const n = this.rnd();
-        this.w[c] += (n - this.w[c]) * 0.06; this.w2[c] += (this.w[c] - this.w2[c]) * 0.06;   // wind: band of noise
+        this.w[c] += (n - this.w[c]) * 0.06; this.w2[c] += (this.w[c] - this.w2[c]) * 0.06;
         const wind = (this.w[c] - this.w2[c]) * 3.2 * gust;
-        this.lp[c] += (n - this.lp[c]) * 0.5; const rain = (n - this.lp[c]) * 0.18;           // rain: thin high hiss
+        this.lp[c] += (n - this.lp[c]) * 0.5; const rain = (n - this.lp[c]) * 0.18;
         s[c] = wind + rain;
       }
-      // crickets: 4.6 kHz chirps in pulse trains, one left of centre, one right
       if (this.cg <= 0 && this.rnd() > 0.99996) { this.cg = sr * (0.4 + 0.3 * (this.rnd() + 1)); this.cside = this.rnd(); }
       if (this.cg > 0) { this.cg--; const pulse = Math.sin(this.t / sr * 6.283 * 28) > 0.2 ? 1 : 0; this.cr += 4600 / sr; const c = Math.sin(this.cr * 6.283) * pulse * 0.25; s[0] += c * (1 - this.cside) * 0.5; s[1] += c * (1 + this.cside) * 0.5; }
-      // a drip: a falling sine blip, now and then
       if (this.dr <= 0 && this.rnd() > 0.99998) { this.dr = sr * 0.05; this.df = 1800 + 900 * this.rnd(); this.dside = this.rnd(); }
       if (this.dr > 0) { this.dr--; this.df *= 1.00004; this.dp += this.df / sr; const e = this.dr / (sr * 0.05), c = Math.sin(this.dp * 6.283) * e * e * 0.5; s[0] += c * (1 - this.dside) * 0.5; s[1] += c * (1 + this.dside) * 0.5; }
       const g = lvl * (1 - 0.7 * duck[0]); duck[0] *= 0.99975;
-      for (let c = 0; c < 2; c++) { const y = s[c] - this.h[c]; this.h[c] += y * 0.04; (c ? R : L)[i] += y * g; }   // 300 Hz high-pass
+      for (let c = 0; c < 2; c++) { const y = s[c] - this.h[c]; this.h[c] += y * 0.04; (c ? R : L)[i] += y * g; }
     }
   }
 }
@@ -51,14 +46,11 @@ class Kit extends AudioWorkletProcessor {
       this.port.postMessage({ type: "ready", models: Object.keys(this.mods) });
     } else if (d.type === "params") {
       this.p = d.params; this.hitsT = d.hits;
-      // prewarm: every track of this window gets its wasm instance now, in the message handler, never mid-render
-      // savi 11-24: a voice the current windows don't name is dropped: the kit ran every voice ever loaded (two songs' worth), each a live wasm
-      // instance every block, and too much dsp makes the browser drop ALL sound
       if (d.hits) for (const id in this.v) if (!(id in d.hits)) delete this.v[id];
       for (const id in d.hits || {}) if (!(id in this.v) && d.hits[id]) { const h = d.hits[id]; this.v[id] = null; this.voice(id, [].concat(h.X || h.x || h.o)[0].m).then((V) => { if (V) V.id = id; this.v[id] = V; }); }
     }
   }
-  async voice(id, m) {           // one wasm instance per track: its own tail, its own sliders
+  async voice(id, m) {
     const M = this.mods[m]; if (!M) return null;
     const env = {};
     for (const im of WebAssembly.Module.imports(M.mod)) if (im.kind === "function") {
@@ -79,11 +71,8 @@ class Kit extends AudioWorkletProcessor {
     const fx = this.hitsT[V.id] && this.hitsT[V.id].fx || {};
     const hv = fx.hv ? Math.min(1.12, Math.max(0.75, 1 + (Math.random() * 2 - 1) * fx.hv * 1.7)) : 1;
     const kick = /kick/.test(V.m || h.m || "");
-    // fx.p: where the track sits (-1 left .. 1 right), fx.pan: how far each hit wanders from it. kick stays dead centre
     const pan = kick ? 0 : Math.max(-1, Math.min(1, (fx.p || 0) + (Math.random() * 2 - 1) * (fx.pan || 0)));
-    if (kick && fx.root > 20 && V.ui.tune != null) V.F[V.ui.tune >> 2] = fx.root;   // fx.root (Hz): the kick's tail sits on the song's root
-    // mrmustard 11-25: ONE velocity per hit (the take's own v, jittered by the track's humanize) re-voices the hit live:
-    // softer = darker, shorter, a touch flat, less click; v 1 (an accent) plays exactly as rendered
+    if (kick && fx.root > 20 && V.ui.tune != null) V.F[V.ui.tune >> 2] = fx.root;
     const v0 = h.v ?? (h.ghost ? 0.45 : 0.85), vh = Math.min(1, Math.max(0.15, v0 * hv));
     const bake = (v) => 0.6 + 0.4 * v, DEC = (v) => (0.35 + 0.65 * Math.pow(v, 1.2)) / bake(v);
     const dk = DEC(vh) * bake(vh) / bake(v0), bt = Math.pow(2, 1.2 * (vh - v0) + 0.8 * (v0 - 1)), pk = Math.pow(2, 30 * (vh - 1) / 1200);
@@ -94,33 +83,30 @@ class Kit extends AudioWorkletProcessor {
       tone: tn, click: ck, cg: ck, kg: ck, s: ck, ping: ck, ix: 0.6 + 0.4 * vh };
     if (vh < 0.999) for (const k in VM) { const o = V.ui[k]; if (o != null && h.p[k] != null) V.F[o >> 2] = h.p[k] * VM[k]; }
     if (V.ui.tune != null && !kick && h.p.tune != null) V.F[V.ui.tune >> 2] = h.p.tune;
-    if (V.ui.vh != null && !kick) V.F[V.ui.vh >> 2] = vh;   // the velocity pitch bend (up to 30 cents flat) now runs in each drum's Faust
-    if (V.ui.so != null) V.F[V.ui.so >> 2] = vh >= 0.9 ? 0 : Math.min(0.008, (0.9 - vh) / 0.9 * 0.008);   // mrmustard 11-25: sample-start offset: a soft hit starts up to 8 ms into its own envelopes, past the crack
-    V.vk = vh >= 0.95 ? 1 : 0.12 + 0.88 * Math.pow(vh, 1.4);   // the one-pole after the hit: as dark as the hit is soft
-    V.g = h.g * hv; V.gl = Math.cos((pan + 1) * Math.PI / 4); V.gr = Math.sin((pan + 1) * Math.PI / 4);   // mrmustard 11-25: plain constant-power pan, no sqrt(2)
-    V.room = vh < 0.6 && fx.ga ? Math.max(fx.room || 0, fx.ga) : (fx.room || 0);   // savi 11-26 (brief §3 sub-groove friction): a ghost (soft hit) breathes into the room by fx.ga, the full hits stay dry
-    V.dw = this.throwNow ? 1 : (fx.dw || 0);   // a throw token sends this one hit fully into the dub delay
-    V.dr = /kick/.test(V.m || h.m || "") ? 0 : h.dr; V.ghost = h.ghost; // savi's pick: the referenced artists' kicks are clean and round: no drive on any kick
+    if (V.ui.vh != null && !kick) V.F[V.ui.vh >> 2] = vh;
+    if (V.ui.so != null) V.F[V.ui.so >> 2] = vh >= 0.9 ? 0 : Math.min(0.008, (0.9 - vh) / 0.9 * 0.008);
+    V.vk = vh >= 0.95 ? 1 : 0.12 + 0.88 * Math.pow(vh, 1.4);
+    V.g = h.g * hv; V.gl = Math.cos((pan + 1) * Math.PI / 4); V.gr = Math.sin((pan + 1) * Math.PI / 4);
+    V.room = vh < 0.6 && fx.ga ? Math.max(fx.room || 0, fx.ga) : (fx.room || 0);
+    V.dw = this.throwNow ? 1 : (fx.dw || 0);
+    V.dr = /kick/.test(V.m || h.m || "") ? 0 : h.dr; V.ghost = h.ghost;
     V.live = Math.round((h.len + 0.05) * sampleRate);
-    // mrmustard 11-25 "the faust machinery can bake elements like drums": a hit's first play runs the faust model and records it;
-    // every later strike of the same take at the same velocity plays the recording, its model switched off (-es 1 skips it)
-    if (V.cap && V.cap.n < V.cap.L.length) V.cap = null;   // a capture cut short by the next hit is not kept
+    if (V.cap && V.cap.n < V.cap.L.length) V.cap = null;
     const bk = (h.__k ??= V.id + "|" + JSON.stringify(h.p)) + "|" + Math.round(vh * 6), hit = this.baked.get(bk);
     if (hit) { V.play = hit; V.pos = 0; if (V.on !== false && V.ui && V.ui.on != null) { V.F[V.ui.on >> 2] = 0; V.on = false; } }
     else { V.play = null; if (V.on === false && V.ui && V.ui.on != null) { V.F[V.ui.on >> 2] = 1; V.on = true; }
       if (this.bakedBytes < 32e6) V.cap = { key: bk, L: new Float32Array(V.live), R: new Float32Array(V.live), n: 0 }; }
-    // fx.hp (Hz): this track's own 12 dB/oct high-pass (mrmustard 11-25: percussion cut below 120 Hz); the kick never gets one
     const hp = kick ? 0 : +fx.hp || 0;
     if (hp !== V.hpF) { V.hpF = hp; if (hp > 0) { const w0 = 2 * Math.PI * hp / sampleRate, al = Math.sin(w0) / (2 * Math.SQRT1_2), c = Math.cos(w0), a0 = 1 + al;
       V.hb = [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0]; V.hz ??= [0, 0, 0, 0, 0, 0, 0, 0]; } }
   }
   run(V, O, from, count) {
-    const L = O[0], R = O[1];   // compute count samples into L/R at from; gate falls after the first sample block
-    if (V.live <= 0) { if (V.on !== false && V.ui && V.ui.on != null) { V.F[V.ui.on >> 2] = 0; V.on = false; } return; }   // savi 11-25 (mrmustard's tab at 100%): a finished drum switches its model off in the one instance (-es 1 skips it)
+    const L = O[0], R = O[1];
+    if (V.live <= 0) { if (V.on !== false && V.ui && V.ui.on != null) { V.F[V.ui.on >> 2] = 0; V.on = false; } return; }
     if (!V.play) V.w.compute(0, count, V.ptrs, V.ptrs);
     const F = V.F, a = V.bufs, b = V.bufs + 128, g = V.g, dr = V.dr, gd = 1 + dr * 6, tn = Math.tanh(gd);
     const P = V.play, C = V.play ? null : V.cap, p0 = V.pos || 0;
-    const k = V.vk ?? (V.ghost ? 0.35 : 1);  // the velocity's one-pole lowpass: softer hits darker
+    const k = V.vk ?? (V.ghost ? 0.35 : 1);
     for (let i = 0; i < count; i++) {
       let l, r; if (P) { const q = p0 + i; l = q < P.n ? P.L[q] : 0; r = q < P.n ? P.R[q] : 0; } else { l = F[a + i]; r = F[b + i]; if (C && C.n < C.L.length) { C.L[C.n] = l; C.R[C.n] = r; C.n++; } }
       if (dr > 0.001) { l = Math.tanh(gd * l) / tn; r = Math.tanh(gd * r) / tn; }
@@ -143,7 +129,7 @@ class Kit extends AudioWorkletProcessor {
     const O = [L, R, outputs[1][0], outputs[1][1], outputs[2][0], outputs[2][1]];
     const p = this.p; if (!p || !this.hitsT) return this.live;
     const T0 = currentTime + this.skew, dt = B / sampleRate, stepS = 15 / (+p.bpm || 128), sw = +p.swing || 0;
-    const due = [];   // [offset, id, token]
+    const due = [];
     for (const W of [p.A, p.B]) {
       if (!W || !W.tracks) continue;
       const o = W.origin / 1000;
@@ -156,39 +142,37 @@ class Kit extends AudioWorkletProcessor {
           const toks = bar.split(" "), n = toks.length, j = k % 16, st = Math.floor(j * n / 16);
           if (j !== Math.round(st * 16 / n)) continue;
           let tok = toks[st]; if (!TOK[tok]) continue;
-          // g: a ghost that plays on ~55% of its steps, picked by a hash of track + bar origin + step so every page hears the same ones
           if (tok === "g") { if (hash(id, W.origin, k) >= (fx0(this, id).gp ?? 0.55)) continue; }
           const fx = fx0(this, id), kick = /kick/.test(id);
-          const swT = kick ? 0 : (fx.sw ?? sw);   // fx.sw: this track's own swing (0..0.6); the kick never swings
-          const nu = Math.max(-0.04, Math.min(0.04, (fx.nu || 0) / 1000));   // fx.nu: a fixed push in ms, minus = ahead of the grid
-          const t = o + k * stepS + (st % 2 ? swT * stepS * 0.5 * (16 / n) : 0) + (kick ? Math.max(-0.004, Math.min(0.004, nu)) : nu);   // savi 11-26 (brief §3 foundation): the kick takes a micro-nudge of at most 4 ms, the sub moves with it
+          const swT = kick ? 0 : (fx.sw ?? sw);
+          const nu = Math.max(-0.04, Math.min(0.04, (fx.nu || 0) / 1000));
+          const t = o + k * stepS + (st % 2 ? swT * stepS * 0.5 * (16 / n) : 0) + (kick ? Math.max(-0.004, Math.min(0.004, nu)) : nu);
           const hm = fx.hm ? Math.max(0, Math.min(2.5, (Math.random() + Math.random() - 1) * 1.2)) * fx.hm / 1000 : 0;
           const th = t + hm;
           if (th >= T0 && th < T0 + dt) due.push([Math.min(B - 1, Math.max(0, Math.floor((th - T0) * sampleRate))), id, tok]);
         }
       }
     }
-    // voices are built in the params handler (prewarm); a hit for a voice not ready yet is skipped, never built here
     due.sort((a, b) => a[0] - b[0]);
     if (+p.bed > 0) { this.bed ??= new Bed(); const d = [this.duck || 0]; this.bed.run(L, R, B, Math.min(0.2, +p.bed), d); this.duck = d[0]; }
     for (const id in this.v) {
       const V = this.v[id]; if (!V) continue;
       const mine = due.filter((x) => x[1] === id);
-      if (!mine.length) { if (!(V.left > 0)) continue; V.left -= B; }   // rung out: rest until its next hit (savi 11-24)
+      if (!mine.length) { if (!(V.left > 0)) continue; V.left -= B; }
       else V.left = sampleRate * 2.5;
       let at = 0;
       for (const [off, , tok] of mine) {
         const tk = TOK[tok], hs = this.hitsT[id] && (this.hitsT[id][tk] || this.hitsT[id].x || this.hitsT[id].X); if (!hs) continue;
         this.throwNow = tok === "D" || tok === "d";
-        const h = Array.isArray(hs) ? hs[(Math.random() * hs.length) | 0] : hs;   // one of the track's takes
+        const h = Array.isArray(hs) ? hs[(Math.random() * hs.length) | 0] : hs;
         if (off > at) { this.gate(V, 0); this.run(V, O, at, off - at); at = off; }
         this.strike(V, h); this.throwNow = false; this.gate(V, 1); this.hits++;
-        if (/kick/.test(id)) this.duck = 1;   // the bed breathes with the kick
+        if (/kick/.test(id)) this.duck = 1;
         const c = Math.min(B - at, 64); this.run(V, O, at, c); at += c; this.gate(V, 0);
       }
       if (at < B) { this.gate(V, 0); this.run(V, O, at, B - at); }
     }
-    for (const ch of O) if (ch) for (let i = 0; i < B; i++) { const x = ch[i]; if (!(x < 4 && x > -4)) ch[i] = 0; }   // a NaN or blow-up never reaches the room or delay
+    for (const ch of O) if (ch) for (let i = 0; i < B; i++) { const x = ch[i]; if (!(x < 4 && x > -4)) ch[i] = 0; }
     for (let i = 0; i < B; i++) { const a = Math.abs(L[i]); this.acc += L[i] * L[i]; if (a > this.pk) this.pk = a; }
     { const la = this.la ??= {}, oc = this.oc ??= {}; for (const id in this.v) { const V = this.v[id]; if (!V) continue; const s = V.ms || 0; { const e = s / (B * 2), o = oc[id] ??= { n: 0, pe: 0, rf: 0 }; if (o.rf > 0) o.rf--; else if (e > 1e-7 && e > 4 * o.pe) { o.n++; o.rf = 12; } o.pe = Math.max(e, o.pe * 0.9); } if (!/^(kick|hat|ohat)$/.test(id)) { V.ms = 0; continue; } V.ms = 0; const h = la[id] ??= { s: 0, w: 0, hold: 0 }; h.s += s; if (++h.w >= 8) { if (h.s / (h.w * B * 2) > h.hold) h.hold = h.s / (h.w * B * 2); h.s = 0; h.w = 0; } } }
     this.n += B; this.blocks++;

@@ -21,7 +21,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--secs', type=float, default=8); ap.add_argument('--only'); a = ap.parse_args()
     pre = open(os.path.join(ROOT, 'scripts/preview.program.js')).read()
     V = json.loads(re.search(r'const VOICES = (\{.*?\});\n', pre, re.S).group(1))
-    band = json.loads(open(os.path.join(ROOT, 'scripts/lib/data/live-band.yml')).read().split('\n', 1)[1])
+    band = json.loads(open(os.path.join(ROOT, 'scripts/lib/data/live-band.yml')).read())
     rows = []
     for name in [k for k in V if k.endswith('_song12')]:
         if a.only and a.only not in name: continue
