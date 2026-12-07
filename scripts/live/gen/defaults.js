@@ -156,7 +156,7 @@ export const MELODY = {
   comp: { rhythms: [[0], [0], [0, 8], [4], [-2], [0, 10], [0, 6, 12]], drone: [[0, 4], [0, 7], [0, 4, 7], [0, 3]], modal: [[4, 8], [2, 4], [3, 7], [1, 4], [4, 6, 8]], spread: 0.4, wall: ["top", "root5", "outer"] },
   jobs: { acid: { job: "hook" }, screech: { job: "answer", needs: "hook" }, bubble: { job: "motion" }, zapfx: { job: "motion" },
     sweep: { job: "space", sections: ["intro", "break", "outro"] }, midbass: { job: "low", sections: ["intro", "break", "outro"] } },
-  lead_id: "acid", lead_in: ["lock", "groove", "peak", "outro"],
+  lead_id: "acid", lead_in: ["lock", "groove", "break", "peak", "outro"],
   open_bars: 64, open_from: ["intro", "peak"],
   wall: { on: 1, sections: ["groove"], from: 0.65, level: 0.5, voice: "sweep_song13", patch: { a: 1.2, s: 1, r: 1.5, post_lpf: 3200, hpf: 400, reverb_wet: 0.3, width: 1.2, delay_wet: 0 } },
   phrase_bars: 4, level: 1, octave_shift: 0, variety_pivot: 0.5,

@@ -1,8 +1,7 @@
-import { seeded, NAMES, clamp } from "./seed.js";
+import { seeded, NAMES, clamp, lerp } from "./seed.js";
 import { MELODY as DEFAULTS } from "./defaults.js";
 export { DEFAULTS };
 
-const lerp = (a, b, t) => a + (b - a) * t;
 const whole = (v, a, b) => clamp(Math.round(Number.isFinite(v) ? v : a), a, b);
 const round4 = (v) => Math.round(v * 1e4) / 1e4;
 const pickAt = (list, u) => list[Math.min(list.length - 1, Math.floor(u * list.length))];
@@ -43,7 +42,8 @@ const mutated = (motif, pool, events, moveOdds, r, step) => {
   return { ...motif, steps, cell };
 };
 
-export const BED_PATCH = { osc1_index: 0.5, envmod: 0.8, post_lpf: 1300, delay_wet: 0.04, reverb_wet: 0.14, lfo1_amp: 0.15, width: 1, a: 0.6, hpf: 180 };
+const LEAD_BAND = [500, 2000];
+export const BED_PATCH = { osc1_index: 0.5, envmod: 0.8, post_lpf: 3000, delay_wet: 0.04, reverb_wet: 0.18, lfo1_amp: 0.15, width: 1, a: 0.6, hpf: 220 };
 const soundOf = (M, P, row, sec) => {
   const e = sec.energy, patch = { ...P.patch }, sweeps = {}, limits = M.limits ?? {};
   const fit = (k, v) => { const l = numbers(limits[k]); return round4(l.length > 1 ? clamp(v, l[0], l[1]) : v); };
@@ -65,6 +65,11 @@ const soundOf = (M, P, row, sec) => {
   const room = M.space * row.space, wet = fit("delay_wet", (patch.delay_wet ?? 0) * room * lerp(M.space_low_energy, M.space_high_energy, e)), wetLast = fit("delay_wet", wet * row.space_rise);
   patch.delay_wet = wet;
   if (wet !== wetLast) sweeps.delay_wet = [wet, wetLast];
+  { const rt = seeded(sec.g?.seed ?? 0, "echo-throw", sec.cycle ?? 0), dry = rt() < 0.25, every = rt() < 0.5 ? 8 : 16, half = rt() < 0.5, peak = Math.max(wet, wetLast);
+    if (dry || peak <= 0) { patch.delay_wet = 0; delete sweeps.delay_wet; }
+    else { const base = Math.min(0.03, peak), to = round4(clamp(peak * 1.15, 0.16, 0.34)), gs = [];
+      for (let b = every - 1; b < (sec.bars | 0); b += every) gs.push({ at: half ? b + 0.5 : b, bars: half ? 0.5 : 1, to, curve: 0.2 });
+      patch.delay_wet = base; if (gs.length) sweeps.delay_wet = [base, base, ...gs]; else delete sweeps.delay_wet; } }
   patch.delay_fb = fit("delay_fb", (patch.delay_fb ?? 0) * M.feedback);
   patch.reverb_wet = fit("reverb_wet", ((patch.reverb_wet ?? 0) + M.reverb) * room);
   if (P.wet_cap) { patch.reverb_wet = Math.min(patch.reverb_wet, P.wet_cap.reverb ?? 1); patch.delay_wet = Math.min(patch.delay_wet, P.wet_cap.delay ?? 1); patch.delay_fb = Math.min(patch.delay_fb, P.wet_cap.fb ?? 1); if (sweeps.delay_wet) sweeps.delay_wet = sweeps.delay_wet.map((v) => Math.min(v, P.wet_cap.delay ?? 1)); }
@@ -158,7 +163,7 @@ export const melody = (g, sec, R) => {
     const enterBar = Math.min(bars - 1, Math.floor((bars * clamp(row.enter_share + P.enter_share, 0, 1)) / phraseBars) * phraseBars);
     const yields = (bar) => P.lead > 0 && claimed.has(bar) && home("yield", bar % phraseBars)() < M.conversation;
     const exitBar = bars - Math.round(bars * clamp(row.exit_share ?? 0, 0, 1)), modeOf = (bar) => (bar < enterBar || bar >= exitBar || yields(bar) ? 0 : speak.has(bar % phraseBars) ? 1 : solo.has(bar % phraseBars) ? 2 : 0);
-    const base = root + 12 * Math.round(P.octave + M.octave_shift), dice = R("melody", id, "notes");
+    let base = root + 12 * Math.round(P.octave + M.octave_shift); const dice = R("melody", id, "notes");
     let notes = [], spokenPhrase = -1;
     for (let t = 0; t < total; t++) {
       const bar = Math.floor(t / steps), motif = motifAt(bar), back = ab > 0 && phraseBars > 2 && bar % phraseBars === 2 ? 2 * steps : 0, at = motif.steps.indexOf((t - back) % cycleSteps);
@@ -191,6 +196,8 @@ export const melody = (g, sec, R) => {
     if (P.lead <= 0 && (M.conversation ?? 0) > 0 && spoken.size) notes = notes.filter((n) => { const b = Math.floor(n.t / steps), sp = spoken.get(b); return !sp || n.t < sp[0] - 1 || n.t > sp[1] || home(id, "talk", b)() >= M.conversation; });
     if (!notes.length) continue;
     notes.sort((a, b) => a.t - b.t);
+    if (id === M.lead_id) { const LB = Array.isArray(M.lead_band) ? M.lead_band : LEAD_BAND, hz = (m) => 440 * Math.pow(2, (m - 69) / 12), ms = notes.map((n) => n.midi).sort((a, b) => a - b), med = ms[ms.length >> 1];
+      let up = 0; while (up < 36 && hz(med + up) < LB[0] && hz(med + up + 12) <= LB[1]) up += 12; if (up) for (const n of notes) n.midi += up; }
     if (P.hold_steps <= 4) {
       const gd = R("melody", id, "gesture"), busyAt = new Set(); for (const n of notes) for (let j = 0; j < n.length; j++) busyAt.add(n.t + j);
       const graces = [];
@@ -248,7 +255,7 @@ export const melody = (g, sec, R) => {
       bedWas = chord;
     }
 
-    if (tokens.some((t) => t !== "." && t !== "-")) { const sound = soundOf(M, SP, row, sec), bp = BED.patch ?? BED_PATCH, br = BED.bright ?? 0.4, patch = { ...sound.patch, ...bp, cutoff: Math.round(sound.patch.cutoff * br) }, sweeps = { ...sound.sweeps };
+    if (tokens.some((t) => t !== "." && t !== "-")) { const sound = soundOf(M, SP, row, sec), bp = BED.patch ?? BED_PATCH, br = BED.bright ?? 0.75, patch = { ...sound.patch, ...bp, cutoff: Math.round(sound.patch.cutoff * br) }, sweeps = { ...sound.sweeps };
       if (sweeps.cutoff) sweeps.cutoff = sweeps.cutoff.map((v) => (typeof v === "number" ? Math.round(v * br) : v)); for (const k of Object.keys(bp)) delete sweeps[k];
       out.push({ id: "bed", voice: SP.voice, fallback: SP.fallback, pattern: tokens.join(" "), gain: round3(SP.gain * (BED.level ?? 0.45) * (brk ? BED.break_level ?? 0.32 : 1) * M.level * row.level), patch, sweeps }); }
     const W = M.wall ?? {}, dn = g.axes?.density, wallFrom = W.from ?? 0.65;

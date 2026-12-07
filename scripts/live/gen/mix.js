@@ -1,10 +1,10 @@
 export const ROLES = {
-  acid: { role: "lead", db: -10, floor: 0 },
-  screech: { role: "lead", db: -13, floor: 0 },
-  midbass: { role: "low-mid", db: -12, floor: 1 },
-  midbass_ans: { role: "low-mid", db: -13, floor: 1 },
-  bed: { role: "pad", db: -18, floor: 2, lpf: 6500 },
-  sweep: { role: "pad", db: -18, floor: 2, lpf: 7500 },
+  acid: { role: "lead", db: -7, floor: 0 },
+  screech: { role: "lead", db: -10, floor: 0 },
+  midbass: { role: "low-mid", db: -9, floor: 1 },
+  midbass_ans: { role: "low-mid", db: -10, floor: 1 },
+  bed: { role: "pad", db: -13, floor: 2, lpf: 6500 },
+  sweep: { role: "pad", db: -14, floor: 2, lpf: 7500 },
   wall: { role: "air", db: -20, floor: 3, lpf: 9000 },
 };
 const FLOORS = { bass: 140, lowmid: 260, pad: 420 };

@@ -2,6 +2,7 @@ ROOM_G = 0.7129
 VERB_G = 2.1954
 def code(room_g=None, verb_g=None):
     ts = float(__import__('os').environ.get('BUS_TS', '0.8'))
+    _E = __import__('os').environ; gthr = float(_E.get('G_THR', '-14')); gratio = float(_E.get('G_RATIO', '20')); gatt = float(_E.get('G_ATT', '0.0001')); grel = float(_E.get('G_REL', '0.05')); gmk = float(_E.get('G_MK', '5'))
     rg = ROOM_G if room_g is None else room_g; vg = VERB_G if verb_g is None else verb_g
     return f'''import("stdfaust.lib");
 kg = nentry("kg", 1, 0, 4, 0.001) : si.smooth(ba.tau2pole(0.1));
@@ -50,5 +51,8 @@ lift10(kl, kr, rl, rr, dl, dr, ml, mr, vl, vr) = lift(kl, kr, ml, mr);
 top3(l, r, t) = top(t, l, r);
 ts = nentry("ts", {ts}, 0, 1.5, 0.001);
 blunt(l, r) = l * g, r * g with {{ m = max(abs(l), abs(r)); f = m : an.amp_follower_ar(0.0004, 0.03); w = m : an.amp_follower_ar(0.02, 0.03); g = min(1.0, exp(ts * log((w + 0.00001) / (f + 0.00001)))); }};
-process = hgroup("s0", _, _, _, _, _, _, _, _, _, _ <: (proc : monolow), lift10 : top3 : blunt : par(c, 2, fi.highpass(2, 28)));
+gthr = nentry("gthr", {gthr}, -60, 0, 0.1);
+gratio = nentry("gratio", {gratio}, 1, 20, 0.01);
+glue(l, r) = l * g * mk, r * g * mk with {{ e = max(abs(l), abs(r)) : an.amp_follower_ar({gatt}, {grel}); over = max(0, ba.linear2db(e + 0.000001) - gthr); g = ba.db2linear(0 - over * (1 - 1 / gratio)); mk = ba.db2linear({gmk}); }};
+process = hgroup("s0", _, _, _, _, _, _, _, _, _, _ <: (proc : monolow), lift10 : top3 : blunt : glue : par(c, 2, fi.highpass(2, 28)));
 '''

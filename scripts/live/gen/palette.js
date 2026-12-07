@@ -70,7 +70,7 @@ export const PALETTE = {
     v("dry-seed", 1.2, { hat: { tone: 0, decay: 0.014 }, shaker: { tone: 0, decay: 0.05 }, ride: { tone: 0, decay: 0.3 }, clap: { tone: 0, decay: 0.06 }, rim: { tone: 0, decay: 0.012, tune: 900 } }, { hat: 1.09, shaker: 1.0, ride: 1.03, clap: 1.0, rim: 1.0 }),
     v("soft-skin", 1.1, { hat: { tone: 0.3, decay: 0.022 }, shaker: { tone: 0.35, decay: 0.08 }, ride: { tone: 0.35, decay: 0.45 }, clap: { tone: 0.35, decay: 0.09 }, rim: { tone: 0.4, decay: 0.016, tune: 1300 } }, { hat: 1.01, shaker: 1.0, ride: 1.0, clap: 1.0, rim: 1.0 }),
     v("round-box", 1, { hat: { tone: 0.55, decay: 0.03 }, shaker: { tone: 0.6, decay: 0.11 }, ride: { tone: 0.6, decay: 0.7 }, clap: { tone: 0.5, decay: 0.11 }, rim: { tone: 0.65, decay: 0.02, tune: 1700 } }, { hat: 1.0, shaker: 1.0, ride: 1.0, clap: 1.0, rim: 1.0 }),
-    v("glass-air", 0.8, { hat: { tone: 0.8, decay: 0.02 }, shaker: { tone: 0.85, decay: 0.07 }, ride: { tone: 0.85, decay: 0.5 }, clap: { tone: 0.75, decay: 0.07 }, rim: { tone: 0.9, decay: 0.014, tune: 2400 } }, { hat: 1.03, shaker: 1.0, ride: 1.04, clap: 1.0, rim: 1.0 }),
-    v("tin-ring", 0.5, { hat: { tone: 1, decay: 0.05 }, shaker: { tone: 1, decay: 0.16 }, ride: { tone: 1, decay: 1.1 }, clap: { tone: 1, decay: 0.18 }, rim: { tone: 1, decay: 0.035, tune: 3200 } }, { hat: 1.0, shaker: 1.0, ride: 1.0, clap: 1.0, rim: 1.0 }),
+    v("glass-air", 0.8, { hat: { tone: 0.8, decay: 0.02 }, shaker: { tone: 0.85, decay: 0.07 }, ride: { tone: 0.85, decay: 0.5 }, clap: { tone: 0.75, decay: 0.07 }, rim: { tone: 0.9, decay: 0.014, tune: 2400 } }, { hat: 1.03, shaker: 1.0, ride: 1.04, clap: 1.0, rim: 1.0 }, 0.45),
+    v("tin-ring", 0.5, { hat: { tone: 1, decay: 0.05 }, shaker: { tone: 1, decay: 0.16 }, ride: { tone: 1, decay: 1.1 }, clap: { tone: 1, decay: 0.18 }, rim: { tone: 1, decay: 0.035, tune: 3200 } }, { hat: 1.0, shaker: 1.0, ride: 1.0, clap: 1.0, rim: 1.0 }, 0.45),
   ],
 };

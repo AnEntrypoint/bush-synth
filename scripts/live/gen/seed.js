@@ -5,3 +5,4 @@ export const NAMES = ["c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb"
 export const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 export const merge = (a, b) => { if (!isObj(a) || !isObj(b)) return b === undefined ? a : b; const o = { ...a }; for (const k in b) o[k] = merge(a[k], b[k]); return o; };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const lerp = (a, b, t) => a + (b - a) * t;

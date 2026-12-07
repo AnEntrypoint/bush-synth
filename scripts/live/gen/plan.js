@@ -77,8 +77,27 @@ export function moodAt(g, cycle) {
   for (let i = 1; i <= Math.min(c, 20000); i++) k = (k + 1 + (n > 1 ? Math.floor(rng(g.seed, "mood", i)() * (n - 1)) : 0)) % n;
   return names[k];
 }
+export const spaceAt = (base, cycle) => {
+  const S = base.space ?? {}, poles = (S.poles ?? []).filter((k) => base.moods?.[k]);
+  if (poles.length < 2) return null;
+  const { moods, ...rest } = base, depth = Math.max(0, S.depth ?? 2), lean = Math.max(0, Math.min(1, S.lean ?? 0.5)), c = Math.max(0, Math.floor(cycle));
+  const tilt = rng(base.seed, "space-tilt", c)(), at = (path) => { const r = rng(base.seed, "space", c, path); const u = (r() + r()) / 2; return Math.max(0, Math.min(1, u + (tilt - 0.5) * (1 - lean) * 1.2)); };
+  const walk = (a, b, d, path) => {
+    if (b === undefined) return a; if (a === undefined) return b;
+    if (isObj(a) && isObj(b) && d < depth) { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = walk(a[k], b[k], d + 1, path + "." + k); return o; }
+    return mix(a, b, at(path), "space." + c + path);
+  };
+  let pt = merge(rest, moods[poles[0]]), w = 0;
+  for (let i = 1; i < poles.length; i++) { pt = walk(pt, merge(rest, moods[poles[i]]), 0, "#" + i); }
+  w = at("#1.melody");
+  return { ...pt, arc: rest.arc, mood: w < 0.5 ? poles[0] : poles[poles.length - 1], space_point: Math.round(tilt * 100) / 100 };
+};
 export const withMood = (base, idx, n) => {
-  const cycle = Math.floor(idx / n), cur = moodAt(base, cycle);
+  const cycle = Math.floor(idx / n);
+  if ((base.space?.poles ?? []).length >= 2) { const A = spaceAt(base, cycle); if (A) { const blend = Math.max(0, Math.min(1, base.mood_blend ?? 0.5));
+    if (((idx % n) + n) % n !== n - 1 || !blend) return A;
+    const B = spaceAt(base, cycle + 1); return { ...mix(A, B, blend, "space-x" + cycle), arc: A.arc, scale: A.scale, root_hz: A.root_hz, mood: A.mood, toward_mood: B.mood, space_point: A.space_point }; } }
+  const cur = moodAt(base, cycle);
   const { moods, ...rest } = base;
   if (!cur) return rest;
   const A = { ...merge(rest, moods[cur]), arc: rest.arc, mood: cur }, blend = Math.max(0, Math.min(1, base.mood_blend ?? 0.5));
@@ -211,15 +230,23 @@ export function withTrack(g, cycle) {
   for (const id of [...(T.body_pool ?? []), ...(T.edge_pool ?? [])]) { const o = own.has(id) ? Math.max(T.own_odds ?? 0, id === "bed" ? M.bed?.odds ?? 0.7 : P[id]?.odds ?? 0) : 0; if (id === "bed") M.bed = { ...(M.bed ?? {}), odds: o }; else if (P[id]) P[id] = { ...P[id], odds: o }; }
 
   const PAL = T.palette === 0 ? null : PALETTE, wander = T.palette_wander ?? 1, mat = c01(ax.material_pal ?? ax.material ?? 0.5), sounds = {};
-  const near = (rowsP) => { const n = rowsP.length; return rowsP[Math.max(0, Math.min(n - 1, Math.round(mat * (n - 1) + (r() * 2 - 1) * wander)))]; };
+  const BJ = T.breed_jitter ?? 0.18, br = rng(g.seed, "breed", g.mood ?? "", cycle);
+  const breed = (a, b) => { if (!b || a === b) b = a; const t = br(), lead = t < 0.5 ? a : b, o = {};
+    const blend = (x, y) => { if (typeof x === "number" && typeof y === "number") { const v = x + (y - x) * br(), j = 1 + (br() * 2 - 1) * BJ; return Math.round(v * (Number.isInteger(x) && Number.isInteger(y) && Math.abs(x) <= 12 && x === y ? 1 : j) * 1e4) / 1e4; }
+      if (isObj(x) && isObj(y)) { const q = {}; for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) q[k] = blend(x[k] ?? y[k], y[k] ?? x[k]); return q; } return lead === a ? x : y; };
+    for (const k of new Set([...Object.keys(a.patch ?? {}), ...Object.keys(b.patch ?? {})])) { const x = a.patch?.[k], y = b.patch?.[k];
+      o[k] = /wave|mode|semi|shape/.test(k) ? (lead.patch?.[k] ?? x ?? y) : blend(x ?? y, y ?? x); }
+    return { name: a === b ? a.name : a.name + "×" + b.name, gain: Math.round(((a.gain ?? 1) + ((b.gain ?? 1) - (a.gain ?? 1)) * t) * 1e3) / 1e3, patch: o }; };
+  const pick1 = (rowsP) => { const n = rowsP.length; return rowsP[Math.max(0, Math.min(n - 1, Math.round(mat * (n - 1) + (r() * 2 - 1) * wander)))]; };
+  const near = (rowsP) => { const a = pick1(rowsP); if (T.breed === 0 || rowsP.length < 2) return a; return breed(a, rowsP[Math.floor(br() * rowsP.length)]); };
   if (PAL) {
     for (const id of own) { const rowsP = PAL.parts?.[id]; if (!rowsP?.length || !P[id]) continue; const v = near(rowsP); P[id] = { ...P[id], gain: Math.round((P[id].gain ?? 0.3) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P[id].patch ?? {}), ...v.patch } }; sounds[id] = v.name; }
     if (!own.has("bubble") && P.bubble && PAL.parts?.bubble?.length) { const rowsP = PAL.parts.bubble, v = rowsP[Math.round(mat * (rowsP.length - 1))]; P.bubble = { ...P.bubble, gain: Math.round((P.bubble.gain ?? 0.29) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P.bubble.patch ?? {}), ...v.patch } }; sounds.bubble = v.name; }
     if (PAL.bass?.length) { const v = near(PAL.bass); out.bass = { ...(out.bass ?? {}), gain: Math.round((out.bass?.gain ?? 0.33) * Math.min(1.6, v.gain ?? 1) * 1000) / 1000, patch_extra: { ...(out.bass?.patch_extra ?? {}), ...v.patch } }; sounds.bass = v.name; }
   }
-  { const LB = M.lead_band, L = M.lead_id && P[M.lead_id];
+  { const LB = M.lead_band ?? [500, 2000], L = M.lead_id && P[M.lead_id];
     if (Array.isArray(LB) && L) { const [lo, hi] = LB, pt = { ...(L.patch ?? {}) }, cl = Math.max(L.cutoff_low ?? 0, lo * 3.6);
-      pt.hpf = Math.min(pt.hpf ?? lo, lo); pt.post_lpf = Math.max(hi * 0.9, Math.min(pt.post_lpf ?? hi, hi * 1.25));
+      pt.hpf = Math.round(Math.min(pt.hpf ?? lo, lo * 0.6)); pt.post_lpf = Math.round(Math.max(hi * 1.5, Math.min(pt.post_lpf ?? hi * 2, hi * 2.5)));
       P[M.lead_id] = { ...L, patch: pt, cutoff_low: Math.round(cl), cutoff_high: Math.round(Math.max(L.cutoff_high ?? 0, cl * 1.6)) }; } }
   if (T.motif !== 0) { const ch = g.character?.melody ?? {}, lean = (ch.lean ?? [0, 4, 6]).filter((d) => typeof d === "number"), len = Math.max(3, Math.min(6, Math.round(3 + 2 * (ch.hits ?? 1) * r()))), mot = [0];
     for (let i = 1; i < len; i++) { const leap = r() < (ch.leap ?? 0.5) / ((ch.leap ?? 0.5) + (ch.step ?? 0.5)), prev = mot[i - 1];
@@ -296,7 +323,9 @@ export function applyAxes(g) {
 
   if (typeof ax.pulse === "number") {
     const p = k(ax.pulse), R = out.rhythm ?? {}, kick = R.drums?.kick ?? {};
-    out.swing = Math.min(0.6, (out.swing ?? 0.38) * (1.6 - 1.2 * p));
+    { const SWG = out.swing_draw ?? { odds: 0.05, straight: 0.03, swung: [0.12, 0.2] }, rs = rng(out.seed, "swing-draw", out.mood ?? "", out.track_info?.cycle ?? ax.seed ?? 0)(), u = (rs * 997) % 1;
+      out.swing = rs < SWG.odds ? Math.round((SWG.swung[0] + (SWG.swung[1] - SWG.swung[0]) * u * (1.3 - 0.6 * p)) * 1000) / 1000 : Math.round(SWG.straight * (1.4 - 0.8 * p) * 1000) / 1000;
+      out.swung = rs < SWG.odds; }
     const steps = p < 0.4 ? [0] : kick.steps;
     out.rhythm = { ...R, ...(p < 0.4 ? { kick_contours_pin: "knock" } : {}), hm_scale: Math.round((p < 0.3 ? 1 + (0.3 - p) * 8 : p > 0.9 ? 0.25 : 1) * 100) / 100, drums: { ...R.drums, kick: { ...kick, steps, accents: steps } } };
   }

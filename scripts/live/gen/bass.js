@@ -1,8 +1,7 @@
-import { seeded, NAMES, clamp } from "./seed.js";
+import { seeded, NAMES, clamp, lerp } from "./seed.js";
 import { BASS as DEFAULTS } from "./defaults.js";
 export { DEFAULTS };
 
-const lerp = (a, b, t) => a + (b - a) * t;
 const whole = (v, a, b) => clamp(Math.round(+v || 0), a, b);
 const pick = (list, u) => list[Math.min(list.length - 1, Math.floor(u * list.length))];
 const numbers = (a) => (Array.isArray(a) ? a.map(Number).filter(Number.isFinite) : []);
@@ -243,10 +242,28 @@ export const bass = (g, sec, R) => {
   if (P.body_s) patch.s = Math.max(patch.s ?? 0, P.body_s);
   if (g.root_hz) { patch.smear_hz = Math.round(clamp(g.root_hz * 2.8, 90, 220)); patch.smear = Math.round((0.15 + 0.15 * (1 - clamp(+sec.energy || 0, 0, 1))) * 100) / 100; }
   const palSteps = PALS && PM_ && sec.name !== "break" && PALS.length > 1 ? (() => { const i0 = PALS.indexOf(PM_); return PALS.map((_, k) => PALS[(i0 + k) % PALS.length]).map((x) => { const t = { ...x.t }; if (BB) { t.envmod = Math.min(t.envmod ?? 0, BB.envmod_max ?? 1); t.reso = Math.min(t.reso ?? 0, BB.reso_max ?? 0.25); } return { name: x.name, t, db: Math.round((x.db - PM_.db) * 10) / 10 }; }); })() : undefined;
-  const TALK = ["lock", "groove", "peak"].includes(sec.name) && palSteps && palSteps.length > 1 ? (() => { const tk = PAL.talk ?? 0.4, ans = palSteps.slice(1, 4), seq = [];
-    for (let k = 0; k < 8; k++) seq.push(k % 2 === 0 ? palSteps[0] : ans[(k >> 1) % 4 === 3 ? (1 + (k >> 3)) % ans.length : 0] ?? ans[0]);
+  const SPACES = [
+    { space: "dry", t: { delay_wet: 0, phaser: 0 } },
+    { space: "throw", t: (bpm) => ({ delay_wet: 0.24, delay_fb: 0.42, delay_time: Math.round(45 / bpm * 1000) / 1000, delay_lpf: 1400, phaser: 0 }) },
+    { space: "high", t: { transpose: 12, hpf: 180, delay_wet: 0, phaser: 0 } },
+    { space: "phase", t: { phaser: 0.35, phaser_rate: 0.3, phaser_fb: 0.4, delay_wet: 0 } },
+    { space: "vowel", t: { formant: 0.14, vowel_env: 0.24, delay_wet: 0, phaser: 0 } },
+  ];
+  const TALK = ["lock", "groove", "peak"].includes(sec.name) && palSteps && palSteps.length > 1 ? (() => { const tk = PAL.talk ?? 0.4, bpm = g.bpm ?? 132, rs = seeded(g.seed ?? 0, "bass-space", sec.cycle ?? 0), order = SPACES.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(rs() * (i + 1)); [order[i], order[k]] = [order[k], order[i]]; }
+    const ans = palSteps.slice(1, 5).map((a, i) => { const S = SPACES[order[i % order.length]], t = typeof S.t === "function" ? S.t(bpm) : S.t; return { ...a, t: { ...a.t, ...t, transpose: (a.t.transpose ?? 0) + (t.transpose ?? 0) }, space: S.space, name: a.name + "~" + S.space }; });
+    const hook = [0, 1, 0, 2, 0, 1, 0, 3], seq = [];
+    for (let k = 0; k < 16; k++) seq.push(k % 2 === 0 ? { ...palSteps[0], space: "home" } : ans[hook[(k >> 1) % 8] % ans.length]);
     return { seq, bars: tk >= 0.4 ? 1 : 2 }; })() : null;
-  return { riff, timbre, pal_steps: TALK ? TALK.seq : palSteps, pal_bars: TALK ? TALK.bars : 8, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: Math.round(P.gain * row.level * tlv * 1000) / 1000, nu: P.nu ?? undefined, patch };
+  if (TALK) { const rc = seeded(g.seed ?? 0, "bass-cast", sec.cycle ?? 0), NICK = ["mudlark", "bullfrog", "gecko", "heron", "catfish", "bogman", "cricket", "toad", "mangrove", "otter", "possum", "moth"], SHIFT = [0, 2, 3, 6, 10, 14];
+    const nick = [...NICK], sh = [...SHIFT]; for (const d of [nick, sh]) for (let i = d.length - 1; i > 0; i--) { const k = Math.floor(rc() * (i + 1)); [d[i], d[k]] = [d[k], d[i]]; }
+    const cast = new Map(); TALK.seq.forEach((x) => { const key = x.name.split("~")[0]; if (!cast.has(key)) cast.set(key, { nick: nick[cast.size % nick.length], shift: x.space === "home" ? 0 : sh[cast.size % sh.length] }); x.cast = cast.get(key).nick; });
+    const n = whole(g.steps ?? 16, 1, 64), turn = n * TALK.bars;
+    for (let i0 = 0; i0 < out.length; i0 += turn) { const who = TALK.seq[Math.floor(i0 / turn) % TALK.seq.length], c = cast.get(who.name.split("~")[0]); if (!c?.shift) continue;
+      const seg = out.slice(i0, i0 + turn), L = seg.length; for (let j = 0; j < L; j++) out[i0 + j] = seg[(j - c.shift % L + L) % L];
+      for (let j = i0; j < i0 + L; j++) if (out[j] === "-" && (j === i0 || out[j - 1] === ".")) out[j] = "."; }
+    TALK.cast = [...cast.values()].map((c) => c.nick); }
+  return { riff, timbre, pal_steps: TALK ? TALK.seq : palSteps, pal_bars: TALK ? TALK.bars : 8, cast: TALK?.cast, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: Math.round(P.gain * row.level * tlv * 1000) / 1000, nu: P.nu ?? undefined, patch: sec.name === "break" ? { ...(patch ?? {}), sub: 0, hpf: Math.max(patch?.hpf ?? 0, 140) } : patch };
 };
 
 export const harmonics = (g, sec, line) => {
