@@ -1,4 +1,4 @@
-import { hashOf as hash, seeded as rng, isObj, merge } from "./seed.js";
+import { hashOf as hash, seeded as rng, isObj, merge, r2, r3, c01 } from "./seed.js";
 export { hash, rng, isObj, merge };
 import { RHYTHM, BASS, MELODY, PSY } from "./defaults.js";
 import { PALETTE } from "./palette.js";
@@ -65,7 +65,7 @@ export const mix = (a, b, p, key) => {
 };
 
 export const resolve = (file, live) => { const g = merge(file ?? {}, live ?? {}); return { ...g, now: merge(BASE, g.now ?? {}) }; };
-export const morphAt = (guide, bar) => { const m = guide.morph; if (!guide.toward || !m) return 0; return Math.max(0, Math.min(1, (bar - (m.from_bar ?? 0)) / Math.max(1, m.bars ?? 64))); };
+export const morphAt = (guide, bar) => { const m = guide.morph; if (!guide.toward || !m) return 0; return c01((bar - (m.from_bar ?? 0)) / Math.max(1, m.bars ?? 64)); };
 export const settingsAt = (guide, bar) => mix(guide.now, guide.toward ?? {}, morphAt(guide, bar), "g");
 
 export function moodAt(g, cycle) {
@@ -80,8 +80,8 @@ export function moodAt(g, cycle) {
 export const spaceAt = (base, cycle) => {
   const S = base.space ?? {}, poles = (S.poles ?? []).filter((k) => base.moods?.[k]);
   if (poles.length < 2) return null;
-  const { moods, ...rest } = base, depth = Math.max(0, S.depth ?? 2), lean = Math.max(0, Math.min(1, S.lean ?? 0.5)), c = Math.max(0, Math.floor(cycle));
-  const tilt = rng(base.seed, "space-tilt", c)(), at = (path) => { const r = rng(base.seed, "space", c, path); const u = (r() + r()) / 2; return Math.max(0, Math.min(1, u + (tilt - 0.5) * (1 - lean) * 1.2)); };
+  const { moods, ...rest } = base, depth = Math.max(0, S.depth ?? 2), lean = c01(S.lean ?? 0.5), c = Math.max(0, Math.floor(cycle));
+  const tilt = rng(base.seed, "space-tilt", c)(), at = (path) => { const r = rng(base.seed, "space", c, path); const u = (r() + r()) / 2; return c01(u + (tilt - 0.5) * (1 - lean) * 1.2); };
   const walk = (a, b, d, path) => {
     if (b === undefined) return a; if (a === undefined) return b;
     if (isObj(a) && isObj(b) && d < depth) { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) o[k] = walk(a[k], b[k], d + 1, path + "." + k); return o; }
@@ -90,17 +90,17 @@ export const spaceAt = (base, cycle) => {
   let pt = merge(rest, moods[poles[0]]), w = 0;
   for (let i = 1; i < poles.length; i++) { pt = walk(pt, merge(rest, moods[poles[i]]), 0, "#" + i); }
   w = at("#1.melody");
-  return { ...pt, arc: rest.arc, mood: w < 0.5 ? poles[0] : poles[poles.length - 1], space_point: Math.round(tilt * 100) / 100 };
+  return { ...pt, arc: rest.arc, mood: w < 0.5 ? poles[0] : poles[poles.length - 1], space_point: r2(tilt) };
 };
 export const withMood = (base, idx, n) => {
   const cycle = Math.floor(idx / n);
-  if ((base.space?.poles ?? []).length >= 2) { const A = spaceAt(base, cycle); if (A) { const blend = Math.max(0, Math.min(1, base.mood_blend ?? 0.5));
+  if ((base.space?.poles ?? []).length >= 2) { const A = spaceAt(base, cycle); if (A) { const blend = c01(base.mood_blend ?? 0.5);
     if (((idx % n) + n) % n !== n - 1 || !blend) return A;
     const B = spaceAt(base, cycle + 1); return { ...mix(A, B, blend, "space-x" + cycle), arc: A.arc, scale: A.scale, root_hz: A.root_hz, mood: A.mood, toward_mood: B.mood, space_point: A.space_point }; } }
   const cur = moodAt(base, cycle);
   const { moods, ...rest } = base;
   if (!cur) return rest;
-  const A = { ...merge(rest, moods[cur]), arc: rest.arc, mood: cur }, blend = Math.max(0, Math.min(1, base.mood_blend ?? 0.5));
+  const A = { ...merge(rest, moods[cur]), arc: rest.arc, mood: cur }, blend = c01(base.mood_blend ?? 0.5);
   if (((idx % n) + n) % n !== n - 1 || !blend) return A;
   const nx = moodAt(base, cycle + 1);
   if (!nx || nx === cur) return A;
@@ -196,7 +196,7 @@ export const shapeLean = (name, ch) => { const L = SHAPE_LEAN[name]; if (!L) ret
 export function withTrack(g, cycle) {
   const T = merge(TRACK, g.track ?? {});
   if (!T.on) return g;
-  const r = rng(g.seed, "track", g.mood ?? "", cycle), sp = Math.max(0, T.spread ?? 1), c01 = (v) => Math.max(0, Math.min(1, v));
+  const r = rng(g.seed, "track", g.mood ?? "", cycle), sp = Math.max(0, T.spread ?? 1);
   const styleRows = Object.entries(T.styles ?? {}).map(([name, row]) => ({ ...row, name, weight: T.style_weights?.[name] ?? row.weight ?? 0 })).filter((x) => x.weight > 0);
   const style = styleRows.length ? pickW(r, styleRows) : null, inStyle = style ? merge(g, style.set ?? {}) : g;
   const out = { ...inStyle }, info = { style: style?.name ?? null };
@@ -211,16 +211,16 @@ export function withTrack(g, cycle) {
   info.bpm = out.bpm;
   const semis = (T.root_semitones ?? [0]).filter((st) => { const hz = (g.root_hz ?? 43.65) * Math.pow(2, st / 12); return hz >= T.sub_hz[0] && hz <= T.sub_hz[1]; });
   const st = sp > 0 && semis.length ? semis[Math.floor(r() * semis.length)] : 0, ratio = Math.pow(2, st / 12);
-  out.root_hz = Math.round((g.root_hz ?? 43.65) * ratio * 100) / 100; info.key = st;
+  out.root_hz = r2((g.root_hz ?? 43.65) * ratio); info.key = st;
   const kp = g.rhythm?.patch?.kick;
-  if (kp && st) out.rhythm = { ...g.rhythm, patch: { ...g.rhythm.patch, kick: { ...kp, ...(kp.tune != null ? { tune: Math.round(kp.tune * ratio * 100) / 100 } : {}), ...(kp.root_hz != null ? { root_hz: Math.round(kp.root_hz * ratio * 100) / 100 } : {}) } } };
+  if (kp && st) out.rhythm = { ...g.rhythm, patch: { ...g.rhythm.patch, kick: { ...kp, ...(kp.tune != null ? { tune: r2(kp.tune * ratio) } : {}), ...(kp.root_hz != null ? { root_hz: r2(kp.root_hz * ratio) } : {}) } } };
   const sc = style?.scales?.length ? { name: style.scales[Math.floor(r() * style.scales.length)] } : pickW(r, T.scales ?? [{ name: "own" }]); const steps = sc.steps ?? SCALES[sc.name]; if (steps && sp > 0) out.scale = steps; info.scale = sc.name;
-  const ax = { ...(g.axes ?? {}) }; for (const k in T.axes ?? {}) ax[k] = Math.round(c01((ax[k] ?? 0.5) + (r() * 2 - 1) * T.axes[k] * sp * (style ? T.style_spread ?? 0.5 : 1)) * 1000) / 1000;
-  if (typeof ax.harmony === "number" && (T.harmony_poles ?? 1)) { const h = ax.harmony; ax.harmony = Math.round((h < 0.45 ? h * 0.4 : h > 0.58 ? Math.min(1, 0.82 + (h - 0.58) * 0.6) : h) * 1000) / 1000; }
-  if (typeof ax.pulse === "number" && (T.pulse_poles ?? 1)) { const q = ax.pulse; ax.pulse = Math.round((q < 0.58 ? Math.round(q * 0.4 * 1000) / 1000 : q > 0.85 ? 1 : q) * 1000) / 1000; }
-  if (typeof ax.material === "number" && (T.material_poles ?? 1)) { const q = ax.material; ax.material_pal = q; ax.material = Math.round((q < 0.42 ? q * 0.35 : q > 0.58 ? Math.min(1, 0.85 + (q - 0.58) * 0.5) : q) * 1000) / 1000; }
-  if (typeof ax.density === "number" && (T.density_poles ?? 1)) { const d = ax.density; ax.density = Math.round((d < 0.45 ? d * 0.25 : d > 0.55 ? Math.min(1, 0.9 + (d - 0.55) * 0.3) : d) * 1000) / 1000; }
-  if (typeof ax.weather === "number" && (T.space_poles ?? 1)) { const q = ax.weather; ax.weather = Math.round((q < 0.45 ? q * 0.3 : q > 0.6 ? Math.min(1, 0.84 + (q - 0.6) * 0.5) : q) * 1000) / 1000; }
+  const ax = { ...(g.axes ?? {}) }; for (const k in T.axes ?? {}) ax[k] = r3(c01((ax[k] ?? 0.5) + (r() * 2 - 1) * T.axes[k] * sp * (style ? T.style_spread ?? 0.5 : 1)));
+  if (typeof ax.harmony === "number" && (T.harmony_poles ?? 1)) { const h = ax.harmony; ax.harmony = r3((h < 0.45 ? h * 0.4 : h > 0.58 ? Math.min(1, 0.82 + (h - 0.58) * 0.6) : h)); }
+  if (typeof ax.pulse === "number" && (T.pulse_poles ?? 1)) { const q = ax.pulse; ax.pulse = r3((q < 0.58 ? r3(q * 0.4) : q > 0.85 ? 1 : q)); }
+  if (typeof ax.material === "number" && (T.material_poles ?? 1)) { const q = ax.material; ax.material_pal = q; ax.material = r3((q < 0.42 ? q * 0.35 : q > 0.58 ? Math.min(1, 0.85 + (q - 0.58) * 0.5) : q)); }
+  if (typeof ax.density === "number" && (T.density_poles ?? 1)) { const d = ax.density; ax.density = r3((d < 0.45 ? d * 0.25 : d > 0.55 ? Math.min(1, 0.9 + (d - 0.55) * 0.3) : d)); }
+  if (typeof ax.weather === "number" && (T.space_poles ?? 1)) { const q = ax.weather; ax.weather = r3((q < 0.45 ? q * 0.3 : q > 0.6 ? Math.min(1, 0.84 + (q - 0.6) * 0.5) : q)); }
   out.axes = ax;
   const rolePool = Object.keys(T.roles ?? {}), lead = (style?.roles ?? []).filter((x) => rolePool.includes(x)), nRoles = Math.max(1, Math.min(rolePool.length, Math.round((T.body?.[0] ?? 1) + ((T.body?.[1] ?? 3) - (T.body?.[0] ?? 1)) * r())));
   const roles = [...lead.slice(0, nRoles), ...drawN(r, rolePool.filter((x) => !lead.includes(x)), Math.max(0, nRoles - lead.length), Math.max(0, nRoles - lead.length))], body = [];
@@ -240,9 +240,9 @@ export function withTrack(g, cycle) {
   const pick1 = (rowsP) => { const n = rowsP.length; return rowsP[Math.max(0, Math.min(n - 1, Math.round(mat * (n - 1) + (r() * 2 - 1) * wander)))]; };
   const near = (rowsP) => { const a = pick1(rowsP); if (T.breed === 0 || rowsP.length < 2) return a; return breed(a, rowsP[Math.floor(br() * rowsP.length)]); };
   if (PAL) {
-    for (const id of own) { const rowsP = PAL.parts?.[id]; if (!rowsP?.length || !P[id]) continue; const v = near(rowsP); P[id] = { ...P[id], gain: Math.round((P[id].gain ?? 0.3) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P[id].patch ?? {}), ...v.patch } }; sounds[id] = v.name; }
-    if (!own.has("bubble") && P.bubble && PAL.parts?.bubble?.length) { const rowsP = PAL.parts.bubble, v = rowsP[Math.round(mat * (rowsP.length - 1))]; P.bubble = { ...P.bubble, gain: Math.round((P.bubble.gain ?? 0.29) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P.bubble.patch ?? {}), ...v.patch } }; sounds.bubble = v.name; }
-    if (PAL.bass?.length) { const v = near(PAL.bass); out.bass = { ...(out.bass ?? {}), gain: Math.round((out.bass?.gain ?? 0.33) * Math.min(1.6, v.gain ?? 1) * 1000) / 1000, patch_extra: { ...(out.bass?.patch_extra ?? {}), ...v.patch } }; sounds.bass = v.name; }
+    for (const id of own) { const rowsP = PAL.parts?.[id]; if (!rowsP?.length || !P[id]) continue; const v = near(rowsP); P[id] = { ...P[id], gain: r3((P[id].gain ?? 0.3) * (v.gain ?? 1)), patch: { ...(P[id].patch ?? {}), ...v.patch } }; sounds[id] = v.name; }
+    if (!own.has("bubble") && P.bubble && PAL.parts?.bubble?.length) { const rowsP = PAL.parts.bubble, v = rowsP[Math.round(mat * (rowsP.length - 1))]; P.bubble = { ...P.bubble, gain: r3((P.bubble.gain ?? 0.29) * (v.gain ?? 1)), patch: { ...(P.bubble.patch ?? {}), ...v.patch } }; sounds.bubble = v.name; }
+    if (PAL.bass?.length) { const v = near(PAL.bass); out.bass = { ...(out.bass ?? {}), gain: r3((out.bass?.gain ?? 0.33) * Math.min(1.6, v.gain ?? 1)), patch_extra: { ...(out.bass?.patch_extra ?? {}), ...v.patch } }; sounds.bass = v.name; }
   }
   { const LB = M.lead_band ?? [500, 2000], L = M.lead_id && P[M.lead_id];
     if (Array.isArray(LB) && L) { const [lo, hi] = LB, pt = { ...(L.patch ?? {}) }, cl = Math.max(L.cutoff_low ?? 0, lo * 3.6);
@@ -278,7 +278,7 @@ export function withTrack(g, cycle) {
   if (PAL) {
     if (PAL.kick?.length) { const v = near(PAL.kick), keep = {}; for (const k of ["tune", "root_hz"]) if (KP.kick?.[k] != null) keep[k] = KP.kick[k]; KP.kick = { ...(KP.kick ?? {}), ...v.patch, ...keep }; sounds.kick = v.name; }
     if (KP.kick && typeof KP.kick.click === "number") KP.kick.click = Math.min(KP.kick.click, T.kick_click_max ?? 0.2);
-    if (PAL.tops?.length) { const v = near(PAL.tops); for (const id in v.patch ?? {}) { KP[id] = { ...(KP[id] ?? {}), ...v.patch[id] }; const gn = typeof v.gain === "object" ? v.gain[id] : null; if (gn && D[id]?.energy_in !== 9) D[id] = { ...(D[id] ?? {}), level: Math.round((D[id]?.level ?? R0.drums?.[id]?.level ?? 1) * gn * 100) / 100 }; } sounds.tops = v.name; }
+    if (PAL.tops?.length) { const v = near(PAL.tops); for (const id in v.patch ?? {}) { KP[id] = { ...(KP[id] ?? {}), ...v.patch[id] }; const gn = typeof v.gain === "object" ? v.gain[id] : null; if (gn && D[id]?.energy_in !== 9) D[id] = { ...(D[id] ?? {}), level: r2((D[id]?.level ?? R0.drums?.[id]?.level ?? 1) * gn) }; } sounds.tops = v.name; }
   }
   info.sounds = sounds;
 
@@ -291,9 +291,9 @@ export function withTrack(g, cycle) {
   if (out.mood === "nervasystem" || g.mood === "nervasystem" || info.style === "goa") { const RS = out.rhythm.sections ?? R0.sections ?? {}; out.rhythm = { ...out.rhythm, sections: { ...RS, break: { ...(RS.break ?? {}), drop_span: [0, 0] } }, drums: { ...out.rhythm.drums, kick: { ...(out.rhythm.drums?.kick ?? {}), energy_in: 0 } } }; }
   { const rh = rng(g.seed, "habit", g.mood ?? "", cycle), A = out.axes ?? {}, en = c01(((A.density ?? 0.5) + (A.pulse ?? 0.5)) / 2), reg = c01(((out.root_hz ?? 43.65) - T.sub_hz[0]) / Math.max(1, T.sub_hz[1] - T.sub_hz[0])), one = (a) => a[Math.floor(rh() * a.length)];
     const VO = ["close", "spread", "drop2", "shell", "open"], vw = [0.5 + en, 0.3 + (1 - en), 0.7, 0.2 + en, 0.2 + (1 - en)]; let x = rh() * vw.reduce((a, b) => a + b, 0), vo = VO[0]; for (let i = 0; i < VO.length; i++) if ((x -= vw[i]) < 0) { vo = VO[i]; break; }
-    info.habit = { energy: Math.round(en * 100) / 100, register: Math.round(reg * 100) / 100, voicing: vo, inv: Math.floor(rh() * 3), oct: reg > 0.66 ? -12 : reg < 0.33 ? 12 : 0, comp: [Math.floor(rh() * 7), Math.floor(rh() * 7)],
+    info.habit = { energy: r2(en), register: r2(reg), voicing: vo, inv: Math.floor(rh() * 3), oct: reg > 0.66 ? -12 : reg < 0.33 ? 12 : 0, comp: [Math.floor(rh() * 7), Math.floor(rh() * 7)],
       hat_answer: one(en > 0.5 ? [7, 11, 13, 15] : [3, 5, 9, 13]), hat_pick: one([13, 15, 14, 10]), ghost: one([14, 15, 11, 13, 7]), lift: one([10, 6, 14, 2]), every: en > 0.6 ? 4 : rh() < 0.5 ? 8 : 4,
-      fill_len: Math.round((0.5 + en) * 100) / 100, fill_end: one(en > 0.5 ? [15, 14, 15, 11] : [11, 14, 7, 15]), fill_odds: Math.round((0.35 + 0.6 * en) * 100) / 100, dset: Math.floor(rh() * 8) }; }
+      fill_len: r2((0.5 + en)), fill_end: one(en > 0.5 ? [15, 14, 15, 11] : [11, 14, 7, 15]), fill_odds: r2((0.35 + 0.6 * en)), dset: Math.floor(rh() * 8) }; }
   out.track_info = info;
   return out;
 }
@@ -301,33 +301,33 @@ export function withTrack(g, cycle) {
 export function applyAxes(g) {
   const ax = g.axes ?? {}, out = { ...g };
   if (typeof ax.density === "number") {
-    const d = Math.max(0, Math.min(1, ax.density));
+    const d = c01(ax.density);
     out.voices = Math.max(1, Math.min(6, Math.round((g.voices ?? 3) * (0.33 + 1.34 * d))));
     out.rhythm = { ...g.rhythm, density: (g.rhythm?.density ?? 1) * (0.35 + 1.3 * d), ghost: (g.rhythm?.ghost ?? 1) * 2.4 * d };
     out.melody = { ...g.melody, space: (g.melody?.space ?? 1) * (1.45 - 0.9 * d) };
   }
 
   if (typeof ax.weather === "number") {
-    const w = Math.max(0, Math.min(1, ax.weather)), M = out.melody ?? {}, Rh = out.rhythm ?? {};
+    const w = c01(ax.weather), M = out.melody ?? {}, Rh = out.rhythm ?? {};
     out.melody = { ...M, space: (M.space ?? 1) * 2 * w, feedback: (M.feedback ?? 1) * (0.5 + w), reverb: Math.max(M.reverb ?? 0, Math.max(0, w - 0.5) * 0.8) };
     out.rhythm = { ...Rh, dub_amount: (Rh.dub_amount ?? 1) * 2 * w, dub_feedback_max: Math.min(0.95, (Rh.dub_feedback_max ?? 0.9) * (0.7 + 0.6 * w)) };
   }
 
   if (typeof ax.mutate === "number") {
-    const m = Math.max(0, Math.min(1, ax.mutate));
+    const m = c01(ax.mutate);
     out.variety = (g.variety ?? 0.5) * 2 * m;
     out.mutate_bars = Math.max(4, Math.min(256, Math.round((g.mutate_bars ?? 16) * Math.pow(2, 4 - 8 * m))));
   }
   if (ax.seed !== undefined) out.seed = ax.seed;
-  const k = (v) => Math.max(0, Math.min(1, v)), cl = (v) => Math.max(0, Math.min(1, v));
+  const k = c01, cl = c01;
 
   if (typeof ax.pulse === "number") {
     const p = k(ax.pulse), R = out.rhythm ?? {}, kick = R.drums?.kick ?? {};
     { const SWG = out.swing_draw ?? { odds: 0.05, straight: 0.03, swung: [0.12, 0.2] }, rs = rng(out.seed, "swing-draw", out.mood ?? "", out.track_info?.cycle ?? ax.seed ?? 0)(), u = (rs * 997) % 1;
-      out.swing = rs < SWG.odds ? Math.round((SWG.swung[0] + (SWG.swung[1] - SWG.swung[0]) * u * (1.3 - 0.6 * p)) * 1000) / 1000 : Math.round(SWG.straight * (1.4 - 0.8 * p) * 1000) / 1000;
+      out.swing = rs < SWG.odds ? r3((SWG.swung[0] + (SWG.swung[1] - SWG.swung[0]) * u * (1.3 - 0.6 * p))) : r3(SWG.straight * (1.4 - 0.8 * p));
       out.swung = rs < SWG.odds; }
     const steps = p < 0.4 ? [0] : kick.steps;
-    out.rhythm = { ...R, ...(p < 0.4 ? { kick_contours_pin: "knock" } : {}), hm_scale: Math.round((p < 0.3 ? 1 + (0.3 - p) * 8 : p > 0.9 ? 0.25 : 1) * 100) / 100, drums: { ...R.drums, kick: { ...kick, steps, accents: steps } } };
+    out.rhythm = { ...R, ...(p < 0.4 ? { kick_contours_pin: "knock" } : {}), hm_scale: r2((p < 0.3 ? 1 + (0.3 - p) * 8 : p > 0.9 ? 0.25 : 1)), drums: { ...R.drums, kick: { ...kick, steps, accents: steps } } };
   }
 
   if (typeof ax.lowend === "number") {
@@ -346,7 +346,7 @@ export function applyAxes(g) {
     const h = k(ax.harmony), H = out.harmony ?? {};
     out.harmony = { ...H, move: (H.move ?? 0.45) * 2 * h };
     out.bass = { ...out.bass, colour: (out.bass?.colour ?? 0.1) * 2 * h };
-    if (h >= 0.8 || h <= 0.1) out.melody = { ...(out.melody ?? {}), bed: { ...(out.melody?.bed ?? {}), odds: h >= 0.8 ? 1 : 0, ...(h >= 0.8 ? { level: Math.round((out.melody?.bed?.level ?? 0.45) * 2.8 * 1000) / 1000 } : {}) } };
+    if (h >= 0.8 || h <= 0.1) out.melody = { ...(out.melody ?? {}), bed: { ...(out.melody?.bed ?? {}), odds: h >= 0.8 ? 1 : 0, ...(h >= 0.8 ? { level: r3((out.melody?.bed?.level ?? 0.45) * 2.8) } : {}) } };
   }
   return out;
 }
@@ -354,16 +354,17 @@ export function applyAxes(g) {
 export function arcOf(g, cycle) {
   const m = Array.isArray(g.arc_minutes) ? g.arc_minutes : null, nb = Array.isArray(g.arc_bars) ? g.arc_bars : null, raw = g.arc ?? BASE.arc;
   if (!nb && (!m || !(m[1] > 0))) { const TL = g.track_bars ?? [210, 290];
-    return fitTotal(raw.map((a) => (a.name === "break" && g.track_info?.style === "zenonesque" ? { ...a, bars: g.dub_break_bars ?? 32 } : { ...a })), Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, {}); }
+    return fitTotal(raw.map((a) => (a.name === "break" && g.track_info?.style === "zenonesque" ? { ...a, bars: g.dub_break_bars ?? 32 } : { ...a, bars: Math.max(a.bars, IO_FLOOR(g)[a.name] ?? 0) })), Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, IO_FLOOR(g)); }
   const L = nb ?? m, lo = Math.max(1, Math.min(L[0], L[1])), hi = Math.max(lo, L[1]), u = lo + (hi - lo) * rng(g.seed, "length", cycle)();
   const want = nb ? u : (u * (g.bpm || 132)) / 4, have = raw.reduce((t, a) => t + a.bars, 0), f = want / Math.max(1, have);
   const dub = g.track_info?.style === "zenonesque" ? (g.dub_break_bars ?? 32) : 0;
   const span = g.arc_stretch ?? 0, rs = rng(g.seed, "stretch", cycle), jit = raw.map((a) => { const j = span > 0 ? Math.exp((rs() * 2 - 1) * span) : 1; return a.name === "break" ? 1 : j; });
-  const kf = raw.reduce((t, a) => t + a.bars, 0) / Math.max(1, raw.reduce((t, a, i) => t + a.bars * jit[i], 0)), floor = span > 0 ? { groove: 16, peak: 16 } : {};
+  const kf = raw.reduce((t, a) => t + a.bars, 0) / Math.max(1, raw.reduce((t, a, i) => t + a.bars * jit[i], 0)), floor = { ...(span > 0 ? { groove: 16, peak: 16 } : {}), ...IO_FLOOR(g) };
   const out = raw.map((a, i) => ({ ...a, bars: a.name === "break" && dub ? dub : Math.max(floor[a.name] ?? 8, Math.round((a.bars * f * jit[i] * kf) / 8) * 8) }));
   const TL = g.track_bars ?? [210, 290];
   return nb ? fitTotal(out, Math.ceil(Math.max(lo, TL[0]) / 8) * 8, Math.floor(Math.min(Math.max(hi, TL[0]), TL[1]) / 8) * 8, floor) : fitTotal(out, Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, floor);
 }
+const IO_FLOOR = (g) => { const f = Math.max(8, Math.round((g.io_bars ?? 32) / 8) * 8); return { intro: f, outro: f }; };
 const fitTotal = (arc, lo, hi, floor) => {
   const sum = () => arc.reduce((t, a) => t + a.bars, 0), body = arc.filter((a) => a.name !== "break");
   for (let n = 0; sum() < lo && n < 64; n++) body.reduce((x, y) => (y.bars < x.bars ? y : x)).bars += 8;
@@ -380,7 +381,7 @@ function takeOf(g, name, cycle, k) {
   let id = ids[Math.floor(r() * ids.length)]; if (id === prev && ids.length > 1) id = ids[(ids.indexOf(id) + 1) % ids.length];
   const rows = PALETTE.parts[id], i0 = rows.findIndex((v) => v.name === info.sounds[id]); if (i0 < 0) return null;
   const dir = r() < 0.5 ? -1 : 1, i1 = i0 + dir * T.step >= 0 && i0 + dir * T.step < rows.length ? i0 + dir * T.step : i0 - dir * T.step, v0 = rows[i0], v1 = rows[i1];
-  const part = { ...P[id], gain: Math.round((P[id].gain ?? 0.3) * (v1.gain ?? 1) / (v0.gain ?? 1) * 1000) / 1000, patch: { ...(P[id].patch ?? {}), ...v1.patch } };
+  const part = { ...P[id], gain: r3((P[id].gain ?? 0.3) * (v1.gain ?? 1) / (v0.gain ?? 1)), patch: { ...(P[id].patch ?? {}), ...v1.patch } };
   return { melody: { ...g.melody, parts: { ...P, [id]: part } }, take: { id, from: v0.name, to: v1.name } };
 }
 export function plan(guide, idx, bar0) {

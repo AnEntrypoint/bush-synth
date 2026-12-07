@@ -6,3 +6,8 @@ export const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 export const merge = (a, b) => { if (!isObj(a) || !isObj(b)) return b === undefined ? a : b; const o = { ...a }; for (const k in b) o[k] = merge(a[k], b[k]); return o; };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
+export const r2 = (v) => Math.round(v * 100) / 100;
+export const r3 = (v) => Math.round(v * 1000) / 1000;
+export const r4 = (v) => Math.round(v * 1e4) / 1e4;
+export const c01 = (v) => clamp(v, 0, 1);
+export const tok = (s) => String(s ?? "").trim().split(/\s+/);

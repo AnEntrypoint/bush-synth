@@ -1,4 +1,4 @@
-import { seeded, NAMES, clamp, lerp } from "./seed.js";
+import { seeded, NAMES, clamp, lerp, r2, r3 } from "./seed.js";
 import { BASS as DEFAULTS } from "./defaults.js";
 export { DEFAULTS };
 
@@ -218,13 +218,13 @@ export const bass = (g, sec, R) => {
       const pool = Object.entries(w).filter(([k, v]) => v > 0.05 && (!used.has(k) || used.size >= Object.keys(w).length)); const tot = pool.reduce((a, [, v]) => a + v, 0); let x = r() * tot, fam = pool[0][0]; for (const [k, v] of pool) if ((x -= v) < 0) { fam = k; break; } used.add(fam);
       const j = (k, d) => clamp(q(k, d) + (r() - 0.5) * 0.35, 0, 1), bite = j("bite", 0.5), mot = j("motion", 0.4), body = j("body", 0.5), talk = j("talk", 0.3);
       const t = { osc1_wave: PF[fam][0], osc1_index: 0, fm_env: 0, osc2_mix: 0, formant: 0, vowel_env: 0, lfo1_cutoff: 0, pitch_env: 0, post_drive: 0, delay_wet: 0,
-        sub: Math.round(lerp(0.45, 0.9, fam === "sine" ? 1 : 1 - bite) * 100) / 100, envmod: Math.round(lerp(0.15, 0.85, bite) * 100) / 100, reso: Math.round(lerp(0, 0.07, bite * (1 - body)) * 100) / 100,
-        a: 0.002, fa: 0.001, d: Math.round(lerp(0.07, 0.3, body) * 1000) / 1000, s: Math.round(lerp(0.04, 0.35, body) * 100) / 100, r: Math.round(lerp(0.02, 0.12, body) * 1000) / 1000 };
-      if (fam === "pulse") t.pw = Math.round(lerp(0.18, 0.42, r()) * 100) / 100;
-      if (fam === "fm") Object.assign(t, { osc1_ratio: [1, 2, 0.5][Math.floor(r() * 3)], osc1_index: Math.round(lerp(0.2, 0.8, j("fm", 0.3)) * 100) / 100, fm_env: 1, fm_decay: Math.round(lerp(0.05, 0.16, body) * 1000) / 1000 });
+        sub: r2(lerp(0.45, 0.9, fam === "sine" ? 1 : 1 - bite)), envmod: r2(lerp(0.15, 0.85, bite)), reso: r2(lerp(0, 0.07, bite * (1 - body))),
+        a: 0.002, fa: 0.001, d: r3(lerp(0.07, 0.3, body)), s: r2(lerp(0.04, 0.35, body)), r: r3(lerp(0.02, 0.12, body)) };
+      if (fam === "pulse") t.pw = r2(lerp(0.18, 0.42, r()));
+      if (fam === "fm") Object.assign(t, { osc1_ratio: [1, 2, 0.5][Math.floor(r() * 3)], osc1_index: r2(lerp(0.2, 0.8, j("fm", 0.3))), fm_env: 1, fm_decay: r3(lerp(0.05, 0.16, body)) });
       if (fam === "reese") Object.assign(t, { osc2_wave: 1, osc2_mix: 0.35, osc2_cents: Math.round(lerp(4, 14, j("thick", 0.3))), uni1: 1, detune: Math.round(lerp(5, 14, j("thick", 0.3))) });
-      if (fam === "talk" || (talk > 0.6 && fam !== "sine" && fam !== "tri")) Object.assign(t, { formant: Math.round(lerp(0.06, 0.15, talk) * 100) / 100, vowel: Math.floor(r() * 5), vowel_env: Math.round(lerp(0.08, 0.28, talk) * 100) / 100 });
-      if (mot > 0.55) Object.assign(t, r() < 0.5 ? { pitch_env: Math.round(lerp(2, 7, mot)), pitch_time: 0.03 } : { lfo1_shape: 1, lfo1_rate: [0.25, 0.5, 1][Math.floor(r() * 3)], lfo1_cutoff: Math.round(lerp(0.08, 0.25, mot) * 100) / 100 });
+      if (fam === "talk" || (talk > 0.6 && fam !== "sine" && fam !== "tri")) Object.assign(t, { formant: r2(lerp(0.06, 0.15, talk)), vowel: Math.floor(r() * 5), vowel_env: r2(lerp(0.08, 0.28, talk)) });
+      if (mot > 0.55) Object.assign(t, r() < 0.5 ? { pitch_env: Math.round(lerp(2, 7, mot)), pitch_time: 0.03 } : { lfo1_shape: 1, lfo1_rate: [0.25, 0.5, 1][Math.floor(r() * 3)], lfo1_cutoff: r2(lerp(0.08, 0.25, mot)) });
       out.push({ name: `${fam}-${["round", "warm", "firm", "bright"][Math.min(3, Math.floor(bite * 4))]}${mot > 0.55 ? "-moving" : ""}${t.formant ? "-talk" : ""}`, fam, t, db: Math.round(((fam === "sine" ? -2 : fam === "fm" ? 1 : fam === "reese" ? -2 : 0) - (bite - 0.5) * 2) * 10) / 10 });
     }
     return out;
@@ -240,11 +240,11 @@ export const bass = (g, sec, R) => {
   if (P.cutoff_param) patch[P.cutoff_param] = Math.round(lerp(P.cutoff_low, P.cutoff_high, sec.energy));
   if (P.body_d) patch.d = Math.max(patch.d ?? 0, P.body_d);
   if (P.body_s) patch.s = Math.max(patch.s ?? 0, P.body_s);
-  if (g.root_hz) { patch.smear_hz = Math.round(clamp(g.root_hz * 2.8, 90, 220)); patch.smear = Math.round((0.15 + 0.15 * (1 - clamp(+sec.energy || 0, 0, 1))) * 100) / 100; }
+  if (g.root_hz) { patch.smear_hz = Math.round(clamp(g.root_hz * 2.8, 90, 220)); patch.smear = r2((0.15 + 0.15 * (1 - clamp(+sec.energy || 0, 0, 1)))); }
   const palSteps = PALS && PM_ && sec.name !== "break" && PALS.length > 1 ? (() => { const i0 = PALS.indexOf(PM_); return PALS.map((_, k) => PALS[(i0 + k) % PALS.length]).map((x) => { const t = { ...x.t }; if (BB) { t.envmod = Math.min(t.envmod ?? 0, BB.envmod_max ?? 1); t.reso = Math.min(t.reso ?? 0, BB.reso_max ?? 0.25); } return { name: x.name, t, db: Math.round((x.db - PM_.db) * 10) / 10 }; }); })() : undefined;
   const SPACES = [
     { space: "dry", t: { delay_wet: 0, phaser: 0 } },
-    { space: "throw", t: (bpm) => ({ delay_wet: 0.24, delay_fb: 0.42, delay_time: Math.round(45 / bpm * 1000) / 1000, delay_lpf: 1400, phaser: 0 }) },
+    { space: "throw", t: (bpm) => ({ delay_wet: 0.24, delay_fb: 0.42, delay_time: r3(45 / bpm), delay_lpf: 1400, phaser: 0 }) },
     { space: "high", t: { transpose: 12, hpf: 180, delay_wet: 0, phaser: 0 } },
     { space: "phase", t: { phaser: 0.35, phaser_rate: 0.3, phaser_fb: 0.4, delay_wet: 0 } },
     { space: "vowel", t: { formant: 0.14, vowel_env: 0.24, delay_wet: 0, phaser: 0 } },
@@ -263,7 +263,7 @@ export const bass = (g, sec, R) => {
       const seg = out.slice(i0, i0 + turn), L = seg.length; for (let j = 0; j < L; j++) out[i0 + j] = seg[(j - c.shift % L + L) % L];
       for (let j = i0; j < i0 + L; j++) if (out[j] === "-" && (j === i0 || out[j - 1] === ".")) out[j] = "."; }
     TALK.cast = [...cast.values()].map((c) => c.nick); }
-  return { riff, timbre, pal_steps: TALK ? TALK.seq : palSteps, pal_bars: TALK ? TALK.bars : 8, cast: TALK?.cast, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: Math.round(P.gain * row.level * tlv * 1000) / 1000, nu: P.nu ?? undefined, patch: sec.name === "break" ? { ...(patch ?? {}), sub: 0, hpf: Math.max(patch?.hpf ?? 0, 140) } : patch };
+  return { riff, timbre, pal_steps: TALK ? TALK.seq : palSteps, pal_bars: TALK ? TALK.bars : 8, cast: TALK?.cast, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: r3(P.gain * row.level * tlv), nu: P.nu ?? undefined, patch: sec.name === "break" ? { ...(patch ?? {}), sub: 0, hpf: Math.max(patch?.hpf ?? 0, 140) } : patch };
 };
 
 export const harmonics = (g, sec, line) => {

@@ -1,12 +1,10 @@
-import { seeded, NAMES, clamp, lerp } from "./seed.js";
+import { seeded, NAMES, clamp, lerp, r3, r4 } from "./seed.js";
 import { MELODY as DEFAULTS } from "./defaults.js";
 export { DEFAULTS };
 
 const whole = (v, a, b) => clamp(Math.round(Number.isFinite(v) ? v : a), a, b);
-const round4 = (v) => Math.round(v * 1e4) / 1e4;
 const pickAt = (list, u) => list[Math.min(list.length - 1, Math.floor(u * list.length))];
 const pick = (r, list) => pickAt(list, r());
-const round3 = (v) => Math.round(v * 1000) / 1000;
 const numbers = (list) => (Array.isArray(list) ? list.filter((v) => Number.isFinite(v)) : []);
 
 const noteName = (midi) => { let m = Math.round(midi); while (m < 12) m += 12; while (m > 119) m -= 12; return NAMES[m % 12] + (Math.floor(m / 12) - 1); };
@@ -46,7 +44,7 @@ const LEAD_BAND = [500, 2000];
 export const BED_PATCH = { osc1_index: 0.5, envmod: 0.8, post_lpf: 3000, delay_wet: 0.04, reverb_wet: 0.18, lfo1_amp: 0.15, width: 1, a: 0.6, hpf: 220 };
 const soundOf = (M, P, row, sec) => {
   const e = sec.energy, patch = { ...P.patch }, sweeps = {}, limits = M.limits ?? {};
-  const fit = (k, v) => { const l = numbers(limits[k]); return round4(l.length > 1 ? clamp(v, l[0], l[1]) : v); };
+  const fit = (k, v) => { const l = numbers(limits[k]); return r4(l.length > 1 ? clamp(v, l[0], l[1]) : v); };
   const open = lerp(P.cutoff_low, P.cutoff_high, e) * M.brightness * row.bright, shut = open * P.closed_share, way = clamp(row.sweep, -1, 1);
 
   const arc = sec.g?.arc ?? [], k = arc.findIndex((a, i) => { let t = 0; for (let j = 0; j < i; j++) t += arc[j].bars; return t === sec.at && a.name === sec.name; });
@@ -67,7 +65,7 @@ const soundOf = (M, P, row, sec) => {
   if (wet !== wetLast) sweeps.delay_wet = [wet, wetLast];
   { const rt = seeded(sec.g?.seed ?? 0, "echo-throw", sec.cycle ?? 0), dry = rt() < 0.25, every = rt() < 0.5 ? 8 : 16, half = rt() < 0.5, peak = Math.max(wet, wetLast);
     if (dry || peak <= 0) { patch.delay_wet = 0; delete sweeps.delay_wet; }
-    else { const base = Math.min(0.03, peak), to = round4(clamp(peak * 1.15, 0.16, 0.34)), gs = [];
+    else { const base = Math.min(0.03, peak), to = r4(clamp(peak * 1.15, 0.16, 0.34)), gs = [];
       for (let b = every - 1; b < (sec.bars | 0); b += every) gs.push({ at: half ? b + 0.5 : b, bars: half ? 0.5 : 1, to, curve: 0.2 });
       patch.delay_wet = base; if (gs.length) sweeps.delay_wet = [base, base, ...gs]; else delete sweeps.delay_wet; } }
   patch.delay_fb = fit("delay_fb", (patch.delay_fb ?? 0) * M.feedback);
@@ -219,7 +217,7 @@ export const melody = (g, sec, R) => {
       if (P.lead > 0) { const b = Math.floor(n.t / steps), sp = spoken.get(b); claimed.add(b); spoken.set(b, sp ? [Math.min(sp[0], n.t), Math.max(sp[1], n.t + length)] : [n.t, n.t + length]); }
     });
     const sound = soundOf(M, P, row, sec);
-    out.push({ id, voice: P.voice, fallback: P.fallback, pattern: tokens.join(" "), gain: round3(P.gain * M.level * row.level), patch: sound.patch, sweeps: sound.sweeps, ...(viaHook.has(id) ? { via_hook: 1 } : {}) });
+    out.push({ id, voice: P.voice, fallback: P.fallback, pattern: tokens.join(" "), gain: r3(P.gain * M.level * row.level), patch: sound.patch, sweeps: sound.sweeps, ...(viaHook.has(id) ? { via_hook: 1 } : {}) });
   }
 
   if (talking) { const L = out.filter((o) => M.parts?.[o.id]?.lead > 0).map((o) => ({ o, t: o.pattern.split(" ") })), gaps = [];
@@ -227,7 +225,7 @@ export const melody = (g, sec, R) => {
     if (gaps.length) { gaps.sort((x, y) => x - y); const gap = gaps[gaps.length >> 1], stepSeconds = 60 / Math.max(1, sec.bpm) / 4, lim = M.limits ?? {};
       const echo = numbers(TK.echo_steps).reduce((bst, v) => (Math.abs(v - gap * TK.echo_share) < Math.abs(bst - gap * TK.echo_share) ? v : bst), numbers(TK.echo_steps)[0] ?? 3);
       for (const { o } of L) { const cap = M.parts[o.id].wet_cap ?? {}, fb = Math.min(TK.fb_max, cap.fb ?? 1, lim.delay_fb?.[1] ?? 1, Math.pow(TK.echo_floor, echo / gap));
-        o.patch = { ...o.patch, delay_time: round4(clamp(echo * stepSeconds, lim.delay_time?.[0] ?? 0.02, lim.delay_time?.[1] ?? 1.5)), delay_fb: round4(Math.max(o.patch.delay_fb ?? 0, fb)) }; o.trade = { gap, echo, turn: talkTurn }; } } }
+        o.patch = { ...o.patch, delay_time: r4(clamp(echo * stepSeconds, lim.delay_time?.[0] ?? 0.02, lim.delay_time?.[1] ?? 1.5)), delay_fb: r4(Math.max(o.patch.delay_fb ?? 0, fb)) }; o.trade = { gap, echo, turn: talkTurn }; } } }
 
   const BED = M.bed ?? {}, SP = M.parts?.sweep, wallVoice = M.wall?.voice ?? "sweep_song13", WP = SP && { ...SP, voice: wallVoice, fallback: wallVoice }, breakOdds = BED.break_odds ?? 0.75;
   const brk = sec.name === "break" && breakOdds > 0;
@@ -257,7 +255,7 @@ export const melody = (g, sec, R) => {
 
     if (tokens.some((t) => t !== "." && t !== "-")) { const sound = soundOf(M, SP, row, sec), bp = BED.patch ?? BED_PATCH, br = BED.bright ?? 0.75, patch = { ...sound.patch, ...bp, cutoff: Math.round(sound.patch.cutoff * br) }, sweeps = { ...sound.sweeps };
       if (sweeps.cutoff) sweeps.cutoff = sweeps.cutoff.map((v) => (typeof v === "number" ? Math.round(v * br) : v)); for (const k of Object.keys(bp)) delete sweeps[k];
-      out.push({ id: "bed", voice: SP.voice, fallback: SP.fallback, pattern: tokens.join(" "), gain: round3(SP.gain * (BED.level ?? 0.45) * (brk ? BED.break_level ?? 0.32 : 1) * M.level * row.level), patch, sweeps }); }
+      out.push({ id: "bed", voice: SP.voice, fallback: SP.fallback, pattern: tokens.join(" "), gain: r3(SP.gain * (BED.level ?? 0.45) * (brk ? BED.break_level ?? 0.32 : 1) * M.level * row.level), patch, sweeps }); }
     const W = M.wall ?? {}, dn = g.axes?.density, wallFrom = W.from ?? 0.65;
     if (W.on && WP && typeof dn === "number" && dn >= wallFrom && (W.sections ?? ["groove"]).includes(sec.name) && held.length) {
       const wt = new Array(total).fill(".");
@@ -265,7 +263,7 @@ export const melody = (g, sec, R) => {
       for (let b = 0; b < bars; b++) { const ns = held[b], top = [...ns].sort((x, y) => y - x), lo = top[top.length - 1], pick = wallPick === "root5" ? [lo + 24, lo + 31] : wallPick === "outer" ? [top[0] + 12, lo + 24] : [top[0] + 12, (top[1] ?? top[0] - 5) + 12];
         const tok = pick.map(noteName).join("+"); wt[b * steps] = tok === was && b > 0 ? "-" : tok; was = tok; for (let j = 1; j < steps; j++) wt[b * steps + j] = "-"; }
       const ws = soundOf(M, WP, row, sec);
-      out.push({ id: "wall", voice: WP.voice, fallback: WP.fallback, pattern: wt.join(" "), gain: round3(WP.gain * (W.level ?? 0.3) * (0.6 + 0.4 * Math.min(1, (dn - wallFrom) / (1 - wallFrom))) * M.level * row.level), patch: { ...ws.patch, ...(W.patch ?? {}) }, sweeps: { ...ws.sweeps } }); }
+      out.push({ id: "wall", voice: WP.voice, fallback: WP.fallback, pattern: wt.join(" "), gain: r3(WP.gain * (W.level ?? 0.3) * (0.6 + 0.4 * Math.min(1, (dn - wallFrom) / (1 - wallFrom))) * M.level * row.level), patch: { ...ws.patch, ...(W.patch ?? {}) }, sweeps: { ...ws.sweeps } }); }
   }
   return out.sort((a, b) => b.gain - a.gain || (a.id < b.id ? -1 : 1));
 };

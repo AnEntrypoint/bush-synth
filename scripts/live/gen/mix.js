@@ -1,3 +1,4 @@
+import { c01 } from "./seed.js";
 export const ROLES = {
   acid: { role: "lead", db: -7, floor: 0 },
   screech: { role: "lead", db: -10, floor: 0 },
@@ -12,7 +13,7 @@ export const RIDE = true;
 const ENERGY_DB = { lead: 2, pad: -4, air: -4, "low-mid": 0 }, CROWD_DB = 0.8;
 const sounds = (p) => !!p && p.playing !== false && /[a-g]/.test(String(p.pattern ?? ""));
 export function roleMix(parts, { energy = 0.55, bass = true } = {}) {
-  const on = (parts ?? []).filter((p) => ROLES[p.id] && sounds(p)), crowd = Math.max(0, on.length - 2) * CROWD_DB, e = Math.max(0, Math.min(1, energy)) - 0.5;
+  const on = (parts ?? []).filter((p) => ROLES[p.id] && sounds(p)), crowd = Math.max(0, on.length - 2) * CROWD_DB, e = c01(energy) - 0.5;
   const has = (role) => on.some((p) => ROLES[p.id].role === role);
   for (const p of parts ?? []) {
     const R = ROLES[p.id]; if (!R) continue;

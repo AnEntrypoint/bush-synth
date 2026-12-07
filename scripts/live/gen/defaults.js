@@ -22,6 +22,7 @@ export const RHYTHM = {
     tech: { decay: 0.11, pitch_env: 8, pitch_time: 0.01, tone: 0.58, click: 0.85, knock: 1, env_shape: 2.6, body_sat: 0.7, click_hz: 4500, click_ms: 1 },
   },
   kick_contour_mix: 0.6,
+  hand_follow: { on: 1, sections: ["groove", "peak"], voices: ["congalo", "congahi", "bongo"], share: [0.47, 0.57], reach: 2, move_max: 0.75, add_max: 0.2, token: "o", run_max: 2 },
   shadow: {
     on: 1, styles: ["zenonesque", "bush-prog", "swamp-dub", "tech-funk"], sections: ["lock", "groove", "peak"], bars_max: 0.35, phrase_bars: 4, poly: 1,
     voices: ["congahi", "congalo", "bongo", "rim", "wood", "wood_g", "wood_a", "wood_b"],

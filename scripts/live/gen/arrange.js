@@ -1,5 +1,5 @@
 import { harmonics } from "./bass.js";
-import { merge } from "./seed.js";
+import { merge, tok } from "./seed.js";
 
 export const DEFAULTS = {
   harm: { on: 1, voices: ["midbass_song12", "midbass_song13"] },
@@ -10,7 +10,7 @@ export const DEFAULTS = {
 };
 
 const HIT = /[xXoDdgO]/, NOTE = /^[a-g]b?-?\d/;
-const toks = (s) => (s ?? "").trim().split(/\s+/);
+const toks = tok;
 const tidy = (t) => { for (let i = 0; i < t.length; i++) if (t[i] === "-" && (i === 0 || t[i - 1] === ".")) t[i] = "."; return t; };
 
 export function arrange(g, sec, R, out) {
@@ -81,5 +81,37 @@ export function capPass(g, sec, out, K) {
 export function lateCap(g, sec, out) {
   const C = merge(DEFAULTS, g.arrange ?? {}), SC = C.cap?.sections?.[sec.name];
   if (SC?.late && out.arrange) out.arrange.cap = capPass(g, sec, out, { ...C.cap, ...SC });
+  return out;
+}
+
+const PCN = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, NNM = ["c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b"], NOTJ = /^([a-g])(b?)(\d)(.*)$/;
+const tks = tok, noted = (p) => tks(p.pattern).some((x) => NOTJ.test(x));
+const blankRow = (row) => (row == null ? row : row.split(" ").map(() => ".").join(" "));
+function keepSpan(t, n, from, to) { for (let i = 0; i < t.length; i++) { const b = Math.floor(i / n); if (b < from || b >= to) t[i] = "."; }
+  for (let i = from * n; i < t.length && t[i] === "-"; i++) t[i] = "."; return t; }
+export function journey(sec, out) {
+  const g = sec.g ?? {}, n = g.steps || 16, bars = sec.bars | 0, nm = sec.name, T = out.tracks ?? {}, P = (out.parts ?? []).filter((p) => p.pattern && noted(p));
+  const lead = (P.find((p) => /acid|lead|call/.test(p.id) && !p.held_pad) ?? P.find((p) => !p.held_pad && !["zapfx", "bed", "wall"].includes(p.id)));
+  const hasBass = !!out.bass?.pattern && noted(out.bass);
+  if (nm === "intro" || nm === "outro") {
+    const S = bars >= 64 ? 16 : 8, drums = Object.keys(T).filter((id) => id !== "kick" && T[id]?.some((r) => r && /[xXo]/.test(r)));
+    const L = nm === "intro" ? [...drums, ...(hasBass ? ["bass"] : []), ...P.map((p) => p.id)] : [...P.map((p) => p.id), ...(hasBass ? ["bass"] : []), ...drums.reverse()];
+    L.forEach((id, i) => { const at = nm === "intro" ? Math.min(bars - 8, S * (i + 1)) : Math.max(8, bars - S * (L.length - i)), from = nm === "intro" ? at : 0, to = nm === "intro" ? bars : at;
+      if (T[id]) { for (let b = 0; b < bars; b++) if (b < from || b >= to) T[id][b] = blankRow(T[id][b]); }
+      else { const p = id === "bass" ? out.bass : P.find((x) => x.id === id); if (p) p.pattern = keepSpan(tks(p.pattern), n, from, to).join(" "); } });
+    out.staged = { step: S, order: L };
+  }
+  if (nm === "break") { if (T.kick) for (let b = 0; b < bars; b++) T.kick[b] = blankRow(T.kick[b]); if (out.bass?.pattern) out.bass.pattern = tks(out.bass.pattern).map(() => ".").join(" "); out.kickless = true; }
+  if (nm === "groove" && bars >= 24 && lead) { const off = P.filter((p) => p !== lead && tks(p.pattern).slice((bars - 8) * n).some((x) => NOTJ.test(x)));
+    for (const v of off) v.pattern = keepSpan(tks(v.pattern), n, 0, bars - 8).join(" "); out.pre_break_out = off.map((v) => v.id); }
+  const mot = (g.track_info?.motif ?? []).map((d) => Math.round(+d)), sc = Array.isArray(g.scale) ? g.scale : null;
+  if (lead && sc && mot.length >= 3 && ["lock", "break", "peak"].includes(nm)) { const L = sc.length, deg = (d) => sc[((d % L) + L) % L] + 12 * Math.floor(d / L), t = tks(lead.pattern);
+    for (let b0 = 0; b0 < bars; b0 += 32) { const on = []; for (let i = b0 * n; i < Math.min(t.length, (b0 + 16) * n) && on.length < mot.length; i++) if (NOTJ.test(t[i])) on.push(i); if (on.length < mot.length) continue;
+      const m0 = NOTJ.exec(t[on[0]]), base = (+m0[3]) * 12 + PCN[m0[1]] - (m0[2] ? 1 : 0);
+      on.forEach((i, j) => { const m = NOTJ.exec(t[i]), q = Math.max(base - 12, Math.min(base + 12, base + deg(mot[j]) - deg(mot[0]))); t[i] = NNM[q % 12] + Math.floor(q / 12) + m[4]; }); }
+    lead.pattern = t.join(" "); out.hook = lead.id; }
+  const J = { lock: [0.5, 0.75], groove: [0.75, 1], break: [0.45, 0.75], peak: [0.75, 1] }[nm];
+  if (J) for (const p of out.parts ?? []) { if (!(p.held_pad || ["bed", "wall"].includes(p.id)) || !p.patch) continue; const key = p.patch.post_lpf ? "post_lpf" : "cutoff", c = +p.patch[key]; if (!c) continue;
+    const sw = Array.isArray(p.sweeps?.[key]) ? p.sweeps[key].slice(2) : []; p.sweeps = { ...(p.sweeps ?? {}), [key]: [Math.round(c * J[0]), Math.round(c * J[1]), ...sw] }; }
   return out;
 }

@@ -1,9 +1,8 @@
-import { hashOf, seeded, merge } from "./seed.js";
+import { hashOf, seeded, merge, r3, c01 } from "./seed.js";
 import { RHYTHM as DEFAULTS } from "./defaults.js";
 export { DEFAULTS };
 
 const TOKENS = [".", "o", "x", "X"];
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
 const list = (v) => (Array.isArray(v) ? v : []);
 const gcd = (a, b) => (b ? gcd(b, a % b) : a), coprime = (h, n) => { for (let k = 0; k < n; k++) for (const d of [k, -k]) if (h + d > 1 && h + d < n && gcd(h + d, n) === 1) return h + d; return h; };
@@ -60,7 +59,7 @@ function drumBars(id, g, sec, R, P, row) {
     const abs = sec.bar0 + b, q = b % phrase, p = Math.floor(abs / phrase);
     if (b < enterBar || b >= leaveBar || (!pl && !mask[q % mask.length]) || (restsInDrop && b >= dropFrom && b < dropTo)) { out.push(fRing ? held : rest); continue; }
     const ease = b < P.ease_bars ? P.ease_floor + (1 - P.ease_floor) * (b / P.ease_bars) : 1;
-    const keep = d.solid ? 1 : clamp01((d.level + d.energy_gain * (energy - P.energy_pivot)) * rowLevel * row.density * P.density * ease);
+    const keep = d.solid ? 1 : c01((d.level + d.energy_gain * (energy - P.energy_pivot)) * rowLevel * row.density * P.density * ease);
     let lv = Array(steps).fill(0); const hold = new Set(); lastKeep = keep;
     const altOn = d.alt_every >= 1 && q === wrap(d.alt_bar, phrase) && p % Math.round(d.alt_every) === Math.round(d.alt_every) - 1 && energy >= d.alt_min_energy && R("alt", p)() < d.alt_chance * P.drop_frequency * row.drop;
     if (altOn) { for (let s = 0; s < steps; s++) hold.add(s); for (const s of list(d.alt_steps)) lv[wrap(s, steps)] = 2; }
@@ -97,7 +96,7 @@ function drumBars(id, g, sec, R, P, row) {
     if (fRing) any = true;
     out.push(toks.join(" "));
   }
-  if (any && fRing) out.ring = { ek: eHits, en: eLen, er: ((d.cross ? sec.bar0 * steps : 0) + ePhase) % eLen, keep: Math.round(lastKeep * 1000) / 1000, v: 0.85, vh: d.accent_head ? 1 : 0.85 };
+  if (any && fRing) out.ring = { ek: eHits, en: eLen, er: ((d.cross ? sec.bar0 * steps : 0) + ePhase) % eLen, keep: r3(lastKeep), v: 0.85, vh: d.accent_head ? 1 : 0.85 };
   return any ? out : null;
 }
 
@@ -118,7 +117,7 @@ export const rhythm = (g, sec, R) => {
     const PP = { ...P, __poly }; polyOut = Object.fromEntries(Object.entries(__poly).map(([k, v]) => [k, v.len]));
     for (const id in __poly) { const bars = drumBars(id, g, sec, R, PP, row); if (rings) delete rings[id]; if (bars) { tracks[id] = bars; if (bars.ring) (rings ??= {})[id] = bars.ring; } else delete tracks[id]; }
   }
-  const clear = Math.max(0, Math.min(1, +P.kick_clear || 0));
+  const clear = c01(+P.kick_clear || 0);
   if (clear > 0 && tracks.kick) {
     const keep = new Set(list(P.kick_clear_keep)), kickBars = tracks.kick.map((bar) => bar.split(" "));
     for (const id of Object.keys(tracks)) {
@@ -130,14 +129,14 @@ export const rhythm = (g, sec, R) => {
   const feel = {}; let kickContour = null;
   for (const [id, f] of Object.entries(P.feel ?? {})) {
     if (!tracks[id] || !Array.isArray(f.nu)) continue;
-    const rf = seeded(g.seed, "rhythm-feel", sec.cycle, id), [lo, hi] = f.nu, lean = clamp01((1 - (sec.energy ?? 0.5)) * (P.feel_energy ?? 0.6) + rf() * (1 - (P.feel_energy ?? 0.6)));
+    const rf = seeded(g.seed, "rhythm-feel", sec.cycle, id), [lo, hi] = f.nu, lean = c01((1 - (sec.energy ?? 0.5)) * (P.feel_energy ?? 0.6) + rf() * (1 - (P.feel_energy ?? 0.6)));
     feel[id] = { nu: Math.round((lo + (hi - lo) * lean) * 10) / 10, ...(f.hm != null ? { hm: Math.round(f.hm * (P.hm_scale ?? 1) * 10) / 10 } : {}), ...(f.dw != null ? { dw: f.dw } : {}), ...(f.ga != null ? { ga: f.ga } : {}) };
   }
   if (P.snare_lag != null) feel.snare = { ...(feel.snare ?? {}), nu: Number(P.snare_lag) };
   let patch = { ...(P.patch ?? {}) };
-  const KC = P.kick_contours ?? {}, names = Object.keys(KC), cm = clamp01(+P.kick_contour_mix || 0);
+  const KC = P.kick_contours ?? {}, names = Object.keys(KC), cm = c01(+P.kick_contour_mix || 0);
   if (names.length && cm > 0) {
-    const rc = seeded(g.seed, "rhythm-kick-contour", sec.cycle), a = names[Math.floor(rc() * names.length)], z = names[Math.floor(rc() * names.length)], e = clamp01(sec.energy ?? 0.5);
+    const rc = seeded(g.seed, "rhythm-kick-contour", sec.cycle), a = names[Math.floor(rc() * names.length)], z = names[Math.floor(rc() * names.length)], e = c01(sec.energy ?? 0.5);
     const want = {}; for (const k of new Set([...Object.keys(KC[a]), ...Object.keys(KC[z])])) want[k] = (KC[a][k] ?? KC[z][k]) * (1 - e) + (KC[z][k] ?? KC[a][k]) * e;
     const kick = { ...(patch.kick ?? {}) };
     for (const k in want) { const m = kick[k] ?? want[k]; kick[k] = Math.round((m + (want[k] - m) * cm) * 1e4) / 1e4; }
@@ -147,11 +146,11 @@ export const rhythm = (g, sec, R) => {
     for (const [k, r] of Object.entries(SV)) if (sn[k] == null && Array.isArray(r)) sn[k] = Math.round((r[0] + (r[1] - r[0]) * rs()) * 1e3) / 1e3;
     patch.snare = sn; } }
   patch = merge(patch, row.patch ?? {});
-  const MAT = P.materials ?? {}, en = clamp01(sec.energy ?? 0.5);
+  const MAT = P.materials ?? {}, en = c01(sec.energy ?? 0.5);
   for (const id of Object.keys(tracks)) {
     const pool = (P.material_pool?.[id] ?? []).filter((m) => MAT[m]); if (!pool.length) continue;
     const rm = seeded(g.seed, "rhythm-material", sec.cycle, id), a = MAT[pool[Math.floor(rm() * pool.length)]], z = MAT[pool[Math.floor(rm() * pool.length)]];
-    const mat = {}; for (const k of ["f", "q", "g", "air", "af"]) mat[k] = Math.round(((a[k] ?? 0) * (1 - en) + (z[k] ?? 0) * en) * 1000) / 1000;
+    const mat = {}; for (const k of ["f", "q", "g", "air", "af"]) mat[k] = r3(((a[k] ?? 0) * (1 - en) + (z[k] ?? 0) * en));
     feel[id] = { ...(feel[id] ?? {}), mat };
   }
   const fb = Math.min(P.dub_feedback_max, (row.dub?.fb ?? 0) * P.dub_amount * Math.max(0.3, Math.min(2.2, g.melody?.space ?? 1))), swing = Math.max(0, Math.min(P.swing_max, g.swing * P.swing_scale + P.swing_offset));
@@ -161,7 +160,7 @@ export const rhythm = (g, sec, R) => {
 export const shadow = (g, sec, R, out) => {
   const S = g.rhythm?.shadow ?? DEFAULTS.shadow, tracks = out?.tracks, bs = out?.bass;
   if (!S?.on || !tracks || !bs?.pattern || !list(S.sections).includes(sec.name) || !(list(S.styles).includes(g.track_info?.style) || (g.character?.rhythm?.hands ?? 1) >= (S.hands_any ?? 1.5))) return null;
-  const n = Math.max(1, Math.round(g.steps || 16)), energy = clamp01(sec.energy ?? 0.5), BT = String(bs.pattern).trim().split(/\s+/), nBars = Math.min(sec.bars | 0, Math.ceil(BT.length / n));
+  const n = Math.max(1, Math.round(g.steps || 16)), energy = c01(sec.energy ?? 0.5), BT = String(bs.pattern).trim().split(/\s+/), nBars = Math.min(sec.bars | 0, Math.ceil(BT.length / n));
   const note = (t) => /^[a-g]/.test(t ?? "."), struck = (t) => t && t !== "." && t !== "_";
   const kickRows = tracks.kick ?? [], kickAt = (b, s) => struck(kickRows[b]?.split(" ")[s]);
   const ids = list(S.voices).filter((id) => tracks[id] && !out.rings?.[id] && (S.poly || !out.poly?.[id]) && tracks[id].some((row) => String(row ?? "").split(" ").some(struck)));
@@ -175,10 +174,10 @@ export const shadow = (g, sec, R, out) => {
   }
   const perBar = counted ? total / counted : 0, res = { follow: 0, rolls: 0, click: 1, roll_at: [] }; out.shadow = res;
   const K = S.kick ?? {}, kp = out.patch?.kick;
-  if (K.on && counted && kp && typeof kp.click === "number") { res.click = 1 + Math.max(0, Math.min(K.max, K.gain * clamp01((K.full - perBar) / K.full))); kp.click = Math.round(kp.click * res.click * 1e4) / 1e4; }
+  if (K.on && counted && kp && typeof kp.click === "number") { res.click = 1 + Math.max(0, Math.min(K.max, K.gain * c01((K.full - perBar) / K.full))); kp.click = Math.round(kp.click * res.click * 1e4) / 1e4; }
   if (!ids.length) return res;
   const span = Math.max(1, Math.round(S.phrase_bars)), lit = Array.from({ length: nBars }, (_, b) => ids.some((id) => String(tracks[id][b] ?? "").split(" ").some(struck))), open = lit.slice();
-  { let room = Math.floor(Math.max(0, Math.min(1, g.hand_cap?.max ?? S.bars_max)) * nBars) - lit.filter(Boolean).length; const rp = R("rhythm", "shadow", "phrases"), order = Array.from({ length: Math.ceil(nBars / span) }, (_, q) => [q, rp()]).sort((x, y) => x[1] - y[1]).map(([q]) => q);
+  { let room = Math.floor(c01(g.hand_cap?.max ?? S.bars_max) * nBars) - lit.filter(Boolean).length; const rp = R("rhythm", "shadow", "phrases"), order = Array.from({ length: Math.ceil(nBars / span) }, (_, q) => [q, rp()]).sort((x, y) => x[1] - y[1]).map(([q]) => q);
     for (const q of order) { const want = []; for (let b = q * span; b < Math.min(nBars, (q + 1) * span); b++) if (!lit[b] && onsets[b].length) want.push(b); if (!want.length || want.length > room) continue; room -= want.length; for (const b of want) open[b] = true; } }
   const F = S.follow ?? {}, share = Math.max(0, Math.min(F.cap, F.lo + F.slope * energy)), rf = R("rhythm", "shadow", "follow"), runMax = Math.max(1, Math.round(F.run_max));
   const runAt = (c, s) => { let k = 1; for (let i = s - 1; i >= 0 && struck(c[i]); i--) k++; for (let i = s + 1; i < n && struck(c[i]); i++) k++; return k; };
@@ -214,4 +213,33 @@ export const shadow = (g, sec, R, out) => {
   }
   for (const key in cells) { const [id, b] = key.split(":"); if (cells[key]) tracks[id][+b] = cells[key].join(" "); }
   return res;
+};
+
+export const handFollow = (g, sec, out) => {
+  const F = g.rhythm?.hand_follow ?? DEFAULTS.hand_follow, T = out?.tracks, bs = out?.bass;
+  if (!F?.on || !T || !bs?.pattern || !list(F.sections).includes(sec.name)) return null;
+  const n = Math.max(1, Math.round(g.steps || 16)), BT = String(bs.pattern).trim().split(/\s+/), bars = Math.min(sec.bars | 0, Math.floor(BT.length / n));
+  const note = (t) => /^[a-g]/.test(t ?? "."), hit = (t) => !!t && t !== "." && t !== "_" && t !== "-";
+  const ids = list(F.voices).filter((id) => Array.isArray(T[id]) && T[id].some((row) => String(row ?? "").split(" ").some(hit)));
+  if (!ids.length || !bars) return null;
+  const rows = {}; for (const id of ids) rows[id] = T[id].map((row) => (row ? row.split(" ") : null));
+  const okRow = (c) => c && c.length === n, at = (b, s) => ids.some((id) => okRow(rows[id][b]) && hit(rows[id][b][s]));
+  const run = (c, s) => { let k = 1; for (let i = s - 1; i >= 0 && hit(c[i]); i--) k++; for (let i = s + 1; i < n && hit(c[i]); i++) k++; return k; };
+  const r = seeded(g.seed ?? 0, "hand-follow", sec.cycle ?? 0, sec.idx ?? 0, sec.name);
+  let E = 0, D = 0, H0 = 0; const off = [];
+  for (let b = 0; b < bars; b++) { for (let s = 0; s < n; s++) if (note(BT[b * n + s])) { E++; if (at(b, s)) D++; }
+    for (const id of ids) { const c = rows[id][b]; if (!c) continue; for (let s = 0; s < c.length; s++) if (hit(c[s])) { H0++; if (okRow(c) && !note(BT[b * n + s])) off.push([id, b, s]); } } }
+  if (!E) return null;
+  const sh = list(F.share), goal = Math.round(E * ((sh[0] ?? 0.47) + ((sh[1] ?? 0.57) - (sh[0] ?? 0.47)) * r())), res = { before: +(D / E).toFixed(3), moved: 0, added: 0 };
+  for (let i = off.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [off[i], off[j]] = [off[j], off[i]]; }
+  const reach = F.reach ?? 2, mv = Math.floor(off.length * (F.move_max ?? 0.75));
+  for (const [id, b, s] of off) { if (D >= goal || res.moved >= mv) break; const c = rows[id][b];
+    for (let d = 1; d <= reach; d++) { const q = [s - d, s + d].find((x) => x >= 0 && x < n && note(BT[b * n + x]) && !at(b, x) && !hit(c[x])); if (q == null) continue;
+      const tok = c[s]; c[s] = "."; c[q] = tok; if (run(c, q) > (F.run_max ?? 2)) { c[q] = "."; c[s] = tok; continue; } res.moved++; D++; break; } }
+  const room = Math.floor(H0 * (F.add_max ?? 0.2)), free = [];
+  if (D < goal) for (let b = 0; b < bars; b++) { const lit = ids.filter((id) => okRow(rows[id][b]) && rows[id][b].some(hit)); if (!lit.length) continue; for (let s = 0; s < n; s++) if (note(BT[b * n + s]) && !at(b, s)) free.push([lit[0], b, s]); }
+  for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
+  for (const [id, b, s] of free) { if (D >= goal || res.added >= room) break; const c = rows[id][b]; if (hit(c[s])) continue; const was = c[s]; c[s] = F.token ?? "o"; if (run(c, s) > (F.run_max ?? 2)) { c[s] = was; continue; } res.added++; D++; }
+  for (const id of ids) rows[id].forEach((c, b) => { if (c) T[id][b] = c.join(" "); });
+  res.share = +(D / E).toFixed(3); out.hand_follow = res; return res;
 };

@@ -1,12 +1,11 @@
 import { PSY as DEFAULTS } from "./defaults.js";
-import { seeded, merge, clamp, isObj } from "./seed.js";
+import { seeded, merge, clamp, isObj, r4 } from "./seed.js";
 export { DEFAULTS };
 
 export const KINDS = ["throw", "filter", "bubble", "swell", "hole", "gate", "stutter"];
 
 const sounds = (t) => t !== undefined && t !== "." && t !== "_";
 const onset = (t) => sounds(t) && t !== "-";
-const r4 = (v) => Math.round(v * 1e4) / 1e4;
 
 export const settings = (g) => { const S = merge(DEFAULTS, g?.psy ?? {}), C = g?.character?.psy; if (!C) return S;
   for (const k of KINDS) if (C.kinds?.[k] != null && S[k]) S[k] = { ...S[k], weight: (S[k].weight ?? 0) * C.kinds[k] };
