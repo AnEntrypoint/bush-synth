@@ -1,5 +1,7 @@
 import { loadSong, Engine, freshMix, BUS_KNOBS } from "../scripts/live/engine.js";
 
+const jsonOut = (v) => JSON.stringify(v, (k, x) => (x instanceof Set ? [...x] : x === undefined ? "undefined" : x), 2);
+
 const $ = (id) => document.getElementById(id);
 const fmt = (s) => {
   const t = Math.max(0, Math.floor(s));
@@ -53,10 +55,15 @@ function setupSteer(guide) {
   mood.value = now.mood && now.moods?.[now.mood] ? now.mood : "auto";
   mood.onchange = () => { if (mood.value === "auto") delete now.mood; else now.mood = mood.value; };
   box.append(el("label", { cls: "ctl" }, el("span", { text: "mood" }), mood, el("output", { text: "" })));
-  const arc = el("input", { type: "number", min: 16, max: 512, step: 8, value: now.arc_bars ?? 216, "aria-label": "arc bars" });
-  arc.value = String(now.arc_bars ?? 216);
-  arc.onchange = () => { now.arc_bars = +arc.value; };
-  box.append(el("label", { cls: "ctl" }, el("span", { text: "arc bars" }), arc, el("output", { text: "bars" })));
+  const pair = Array.isArray(now.arc_bars) ? now.arc_bars : [216, 280];
+  now.arc_bars = pair;
+  const lo = el("input", { type: "number", min: 16, max: 512, step: 8, "aria-label": "arc bars low" });
+  const hi = el("input", { type: "number", min: 16, max: 512, step: 8, "aria-label": "arc bars high" });
+  lo.value = String(pair[0]);
+  hi.value = String(pair[1]);
+  lo.onchange = () => { now.arc_bars[0] = +lo.value; };
+  hi.onchange = () => { now.arc_bars[1] = +hi.value; };
+  box.append(el("label", { cls: "ctl" }, el("span", { text: "arc bars" }), el("div", { cls: "row" }, lo, hi), el("output", { text: "min / max" })));
   const specs = [
     ["mood blend", 0, 1, now.mood_blend ?? 0.5, (v) => (now.mood_blend = v)],
     ["arc stretch", 0, 1, now.arc_stretch ?? 0.35, (v) => (now.arc_stretch = v)],
@@ -386,6 +393,63 @@ function drawScope() {
   }
 }
 
+function renderObserve() {
+  if (!ui.engine) return;
+  const kind = $("ev-filter").value;
+  const list = ui.engine.eventsOf(kind || null).slice(-80).reverse();
+  $("events").textContent = list.map((e) => e.clock.toFixed(2).padStart(8) + "  #" + e.seq + "  " + e.kind.padEnd(10) + " " + JSON.stringify(e.data)).join("\n");
+  $("state-json").textContent = jsonOut(ui.engine.snapshot());
+}
+
+function downloadText(name, text) {
+  const a = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: name });
+  a.click();
+}
+
+function setupObserve() {
+  $("ev-download").onclick = () => downloadText("bush-synth-events.json", jsonOut(ui.engine?.events ?? []));
+  $("snap-download").onclick = () => downloadText("bush-synth-snapshot.json", jsonOut(ui.engine?.snapshot() ?? {}));
+  $("guide-apply").onclick = () => {
+    try {
+      const now = JSON.parse($("guide-json").value);
+      if (ui.engine) ui.engine.applyGuideNow(now);
+      else {
+        for (const k of Object.keys(ui.song.guide.now)) delete ui.song.guide.now[k];
+        Object.assign(ui.song.guide.now, now);
+      }
+      $("guide-status").textContent = "applied at the next section boundary";
+    } catch (err) {
+      $("guide-status").textContent = "not applied: " + err.message;
+    }
+  };
+  $("guide-reload").onclick = () => {
+    $("guide-json").value = jsonOut(ui.song.guide.now);
+    $("guide-status").textContent = "shows the live guide now";
+  };
+  $("console-run").onclick = runConsole;
+  $("console-in").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) runConsole();
+  });
+}
+
+async function runConsole() {
+  const code = $("console-in").value.trim();
+  const out = $("console-out");
+  if (!code) return;
+  try {
+    let value;
+    try {
+      value = new Function("bush", "return (" + code + ");")(window.bush);
+    } catch {
+      value = new Function("bush", code)(window.bush);
+    }
+    value = await value;
+    out.textContent = "> " + code + "\n" + (value === undefined ? "undefined" : typeof value === "string" ? value : jsonOut(value));
+  } catch (err) {
+    out.textContent = "> " + code + "\nerror: " + (err?.message ?? err);
+  }
+}
+
 function serialize() {
   return JSON.stringify(presetState(), null, 2);
 }
@@ -449,6 +513,19 @@ async function boot() {
   setInterval(render, 250);
   requestAnimationFrame(drawScope);
   window.bushSynth = { engine: () => ui.engine, mix: ui.mix };
+  window.bush = {
+    engine: () => ui.engine,
+    mix: ui.mix,
+    guide: song.guide,
+    snapshot: () => ui.engine?.snapshot() ?? null,
+    events: (kind) => ui.engine?.eventsOf(kind || null) ?? [],
+    jumpTo: (sec) => ui.engine?.jumpTo(sec),
+    play: () => { if (!ui.engine || !ui.engine.playing) play(); },
+    stop: () => { if (ui.engine?.playing) play(); },
+  };
+  $("guide-json").value = jsonOut(song.guide.now);
+  setupObserve();
+  setInterval(renderObserve, 1000);
   if (location.hash === "#play") play();
 }
 

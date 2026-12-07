@@ -51,6 +51,12 @@ Press Play to start the set. Stop silences the rack; the set keeps its own time,
 - bass and parts: level, mute, solo, and each numeric voice parameter as an absolute value
 - presets: save the whole control state as JSON, load it back, or reset everything. Loading and resetting reload the page, and the playing set stops with it.
 
+## Observe and manipulate
+
+- observe: a live event log (section changes, jumps, control changes, guide edits, rack state, transport, errors), a full state snapshot refreshed each second, and downloads of both as JSON.
+- guide: the live guide now as editable JSON. Apply writes it into the running guide; the change takes effect at the next section boundary.
+- console: JavaScript with `bush` in scope. `bush.engine()`, `bush.snapshot()`, `bush.events(kind)`, `bush.mix`, `bush.guide`, `bush.jumpTo(sec)`, `bush.play()`, `bush.stop()`. Ctrl+Enter runs it.
+
 ## Checks
 
 - `npm test` runs two checks. tests/director.test.mjs replays 841 ticks (7 minutes of set time) and compares the director's output hash by hash with the upstream bush-doof code it was ported from (fixture: tests/fixtures/director.golden.json). tests/render.test.mjs renders six seconds of the rack offline.

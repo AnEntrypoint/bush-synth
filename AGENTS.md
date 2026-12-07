@@ -32,6 +32,11 @@ No comments in code or data files. Say it in names and structure. What code cann
 - npm test: director equivalence and an offline render.
 - npm run test:browser: the real page in headless Chromium.
 
+## Observability
+- engine.log(kind, data) keeps the last 500 events. Kinds: section, guide, guide-edit, jump, control, transport, rack, error. Every control change calls refresh(reason), which logs it.
+- engine.snapshot() is the whole state in one object; the page shows it once a second. engine.applyGuideNow(now) writes into the live guide in place so the clock sees the change.
+- window.bush is the console scope. window.bushSynth stays for the tests.
+
 ## Clock and jumps
 - The page's clock is elapsed time plus an offset. A jump sets the offset so the clock lands on an upcoming section's start, and the rack's room clock reads the same clock, so phases stay with the director's origins.
 - Step masks replace masked steps with '.' in the kit windows and in part patterns, before the rack sees them. They are per track, 16 steps per bar.

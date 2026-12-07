@@ -131,6 +131,30 @@ try {
   })()`);
   console.log("step mask:", JSON.stringify(stepped));
   assert.equal(stepped.after, ".", "masking step 1 did not silence it");
+  const observed = await evaluate(`(() => {
+    const snap = bush.snapshot();
+    return { sections: bush.events("section").length, jumps: bush.events("jump").length, rackEvents: bush.events("rack").length, curName: snap.cur && snap.cur.name, partCount: snap.parts.length, hasKit: !!snap.kit };
+  })()`);
+  console.log("observe:", JSON.stringify(observed));
+  assert.ok(observed.sections > 0 && observed.jumps > 0 && observed.curName && observed.hasKit, "snapshot or event log is missing data");
+  const consoled = await evaluate(`(async () => {
+    document.getElementById("console-in").value = "bush.engine().elapsed > 0";
+    document.getElementById("console-run").click();
+    await new Promise((r) => setTimeout(r, 200));
+    return document.getElementById("console-out").textContent;
+  })()`);
+  console.log("console:", JSON.stringify(consoled));
+  assert.ok(consoled.includes("true"), "console did not evaluate against the engine");
+  const guided = await evaluate(`(async () => {
+    const now = JSON.parse(document.getElementById("guide-json").value);
+    now.mood_blend = 0.77;
+    document.getElementById("guide-json").value = JSON.stringify(now);
+    document.getElementById("guide-apply").click();
+    await new Promise((r) => setTimeout(r, 300));
+    return { blend: bush.guide.now.mood_blend, logged: bush.events("guide-edit").length };
+  })()`);
+  console.log("guide edit:", JSON.stringify(guided));
+  assert.equal(guided.blend, 0.77, "guide edit did not reach the live guide");
   await evaluate("document.getElementById('play').click(), true");
   await sleep(1500);
   const stopped = await evaluate("window.bushSynth.engine().playing");

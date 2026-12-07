@@ -49,6 +49,7 @@ export const freshMix = () => ({
 });
 
 const round = (x) => Math.round(x * 1e4) / 1e4;
+const serializeMix = (m) => ({ master: m.master, kit: m.kit, bass: m.bass, mute: m.mute, parts: m.parts, muteParts: m.muteParts, solo: [...m.solo], drums: m.drums, drumSolo: [...m.drumSolo], drumKeys: m.drumKeys, partKeys: m.partKeys, bus: m.bus, dub: m.dub, air: m.air, stepMask: m.stepMask, partMask: m.partMask });
 const round2 = (x) => Math.round(x * 100) / 100;
 const sig = (p) => JSON.stringify([p.bass, p.parts]);
 
@@ -114,6 +115,11 @@ export class Engine {
     this.live = null;
     this.mix = mix;
     this.upcomingCache = { key: null, list: [] };
+    this.events = [];
+    this.eventSeq = 0;
+    this.lastCurKey = null;
+    this.lastRack = null;
+    this.lastGuideN = null;
     this.master = ctx.createGain();
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 2048;
@@ -136,12 +142,24 @@ export class Engine {
     return this.elapsed + this.offset;
   }
 
+  log(kind, data = {}) {
+    const e = { seq: ++this.eventSeq, wall: new Date().toISOString(), clock: round2(this.clockNow), kind, data };
+    this.events.push(e);
+    if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
+    return e;
+  }
+
+  eventsOf(kind) {
+    return kind ? this.events.filter((e) => e.kind === kind) : this.events.slice();
+  }
+
   applyVolume() {
     const m = this.mix.master;
     this.volume.gain.value = m.mute ? 0 : m.gain;
   }
 
   start() {
+    this.log("transport", { playing: true });
     this.playing = true;
     this.ctx.resume?.();
     this.timer ??= setInterval(() => this.tick(), 100);
@@ -149,16 +167,19 @@ export class Engine {
   }
 
   stop() {
+    this.log("transport", { playing: false });
     this.playing = false;
     this.tick();
   }
 
-  refresh() {
+  refresh(reason = "mix") {
+    this.log("control", { reason });
     this.sent = null;
     this.applyVolume();
   }
 
   jumpTo(startSec) {
+    this.log("jump", { to: round2(startSec), from: round2(this.clockNow) });
     this.offset = startSec - this.elapsed;
     this.refresh();
     this.tick();
@@ -234,10 +255,32 @@ export class Engine {
   }
 
   tick() {
+    try {
+      this.tickUnsafe();
+    } catch (err) {
+      this.log("error", { where: "tick", message: String(err?.message ?? err) });
+    }
+  }
+
+  tickUnsafe() {
     const el = this.clockNow;
-    const { G } = this.clock.tick(el, this.guide);
+    const { G, changed } = this.clock.tick(el, this.guide);
     this.G = G;
+    if (changed && G.n !== this.lastGuideN) {
+      this.lastGuideN = G.n;
+      this.log("guide", { n: G.n, mood: G.cur.mood ?? null, guideNow: JSON.parse(JSON.stringify(this.guide.now ?? {})) });
+    }
+    const curKey = G.n + "|" + G.cur.idx;
+    if (curKey !== this.lastCurKey) {
+      this.lastCurKey = curKey;
+      this.log("section", { idx: G.cur.idx, name: G.cur.name, bars: G.cur.bars, bar0: G.cur.bar0, bpm: G.cur.bpm, energy: G.cur.energy, mood: G.cur.mood ?? null, start: G.cur.start, next: G.next.name });
+    }
     const r = this.director.step({ G, m: { at: 0 }, now: el * 1000 });
+    const rackState = this.api ? this.api.readout().state : null;
+    if (rackState !== this.lastRack) {
+      this.lastRack = rackState;
+      this.log("rack", { state: rackState });
+    }
     this.live = r.live ?? this.live;
     const p = this.director.params;
     if (!p.kit) return;
@@ -312,6 +355,45 @@ export class Engine {
       meter: this.meter(),
       recording: !!this.recorder,
       origin: this.director.params.kit?.A?.origin ?? null,
+    };
+  }
+
+  applyGuideNow(now) {
+    const target = this.guide.now ??= {};
+    for (const k of Object.keys(target)) delete target[k];
+    Object.assign(target, JSON.parse(JSON.stringify(now ?? {})));
+    this.log("guide-edit", { keys: Object.keys(target) });
+    this.refresh("guide");
+  }
+
+  snapshot() {
+    const G = this.G, p = this.director.params;
+    const summary = (x) => (x ? { idx: x.idx, name: x.name, bars: x.bars, bar0: x.bar0, bpm: x.bpm, energy: x.energy, mood: x.mood ?? null, start: x.start } : null);
+    return {
+      wall: new Date().toISOString(),
+      clock: round2(this.clockNow),
+      elapsed: round2(this.elapsed),
+      offset: round2(this.offset),
+      playing: this.playing,
+      guideN: G?.n ?? null,
+      cur: summary(G?.cur),
+      next: summary(G?.next),
+      upcoming: this.upcoming(8).map(summary),
+      guideNow: JSON.parse(JSON.stringify(this.guide.now ?? {})),
+      mix: serializeMix(this.mix),
+      kit: p.kit ? {
+        surface: p.kit.surface ?? null, song: p.kit.song ?? null, bpm: p.kit.bpm ?? null, swing: p.kit.swing ?? null,
+        origin: p.kit.A?.origin ?? null, bars: p.kit.A?.bars ?? null,
+        tracks: Object.fromEntries(Object.entries(p.kit.A?.tracks ?? {}).map(([id, bars]) => [id, bars[0] ?? null])),
+        gain: p.kit.gain ?? null, air: p.kit.air ?? null, dub: p.kit.dub ?? null,
+      } : null,
+      bass: p.bass ? { voice: p.bass.voice, gain: p.bass.gain, playing: !!p.bass.playing, pattern: p.bass.pattern, origin: p.bass.origin, bpm: p.bass.bpm, lite: !!p.bass.lite } : null,
+      parts: (p.parts ?? []).map((q) => ({ id: q.id, voice: q.voice, gain: q.gain, playing: q.playing !== false, pattern: q.pattern, origin: q.origin, bpm: q.bpm, mods: q.mods ?? [] })),
+      live: this.live ?? null,
+      rack: this.api ? this.api.readout() : null,
+      meter: this.meter(),
+      recording: !!this.recorder,
+      events: this.events.slice(-40),
     };
   }
 

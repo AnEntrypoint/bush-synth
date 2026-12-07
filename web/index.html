@@ -91,6 +91,33 @@
     <p id="preset-status" class="muted small"></p>
   </section>
 
+  <section class="panel observe">
+    <h2>observe</h2>
+    <div class="row">
+      <select id="ev-filter" aria-label="event kind"><option value="">all events</option><option>section</option><option>jump</option><option>control</option><option>guide</option><option>guide-edit</option><option>rack</option><option>transport</option><option>error</option></select>
+      <button id="ev-download" class="toggle">download events</button>
+      <button id="snap-download" class="toggle">download snapshot</button>
+    </div>
+    <pre id="events" class="log" aria-label="event log"></pre>
+    <h2>state</h2>
+    <pre id="state-json" class="log" aria-label="live state"></pre>
+  </section>
+
+  <section class="panel manipulate">
+    <h2>guide (now)</h2>
+    <textarea id="guide-json" rows="12" aria-label="guide steering JSON"></textarea>
+    <div class="row">
+      <button id="guide-apply" class="toggle">apply</button>
+      <button id="guide-reload" class="toggle">reload from file</button>
+      <span id="guide-status" class="muted small"></span>
+    </div>
+    <h2>console</h2>
+    <p class="muted small">Runs JavaScript with <code>bush</code> in scope: <code>bush.engine()</code>, <code>bush.snapshot()</code>, <code>bush.events()</code>, <code>bush.mix</code>, <code>bush.guide</code>, <code>bush.jumpTo(sec)</code>, <code>bush.play()</code>, <code>bush.stop()</code>.</p>
+    <textarea id="console-in" rows="3" aria-label="console input" placeholder="bush.snapshot().rack"></textarea>
+    <div class="row"><button id="console-run" class="toggle">run</button></div>
+    <pre id="console-out" class="log" aria-label="console output"></pre>
+  </section>
+
   <section class="live panel">
     <h2>live</h2>
     <dl id="live"></dl>
