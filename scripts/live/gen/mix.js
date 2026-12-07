@@ -16,7 +16,7 @@ export function roleMix(parts, { energy = 0.55, bass = true } = {}) {
   const has = (role) => on.some((p) => ROLES[p.id].role === role);
   for (const p of parts ?? []) {
     const R = ROLES[p.id]; if (!R) continue;
-    if (RIDE) p.mix_db = Math.round((R.db + (ENERGY_DB[R.role] ?? 0) * e - (R.role === "lead" ? 0 : crowd)) * 10) / 10;
+    if (RIDE) p.mix_db = Math.round((R.db + (p.held_pad ? 4 : 0) + (ENERGY_DB[R.role] ?? 0) * e - (R.role === "lead" ? 0 : crowd)) * 10) / 10;
     let hp = 0;
     if (bass && R.floor >= 1) hp = FLOORS.bass;
     if (R.floor >= 2 && has("low-mid")) hp = FLOORS.lowmid;

@@ -17,7 +17,7 @@ const guide = read("scripts/lib/data/guide.json");
 const clock = createClock({ plan: plan.plan, resolve: plan.resolve });
 const director = new Director({
   bands: read("scripts/lib/data/live-band.json"),
-  gen: { plan: gen.plan, section: gen.section, sweepAt: psy.sweepAt },
+  gen: { plan: gen.plan, section: gen.section, sweepAt: psy.sweepAt, STYLES: gen.STYLES },
   kits: read("scripts/lib/data/kits.json"),
   snares: read("scripts/lib/data/snares.json"),
 });

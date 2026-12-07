@@ -126,7 +126,42 @@
           "lead_band": [
             450,
             2400
-          ]
+          ],
+          "lead_rest": 0,
+          "peak_pad": {
+            "sections": [
+              "peak"
+            ],
+            "replaces": [
+              "screech"
+            ],
+            "octave": 4,
+            "chord": [
+              0,
+              2,
+              4,
+              6
+            ],
+            "walk": [
+              0,
+              5,
+              3,
+              4
+            ],
+            "phrase_bars": 4,
+            "gain": 0.4,
+            "attack": 0.9,
+            "release": 1.6,
+            "lpf": 2400,
+            "hpf": 220,
+            "reverb": 0.22,
+            "chorus": 0.35
+          },
+          "talk": {
+            "turn_bars": 1,
+            "keep_low": 0.25,
+            "keep_high": 0.45
+          }
         },
         "track": {
           "style_weights": {
@@ -178,7 +213,8 @@
             "ghost_steps": [
               3,
               11
-            ]
+            ],
+            "hands": 2.2
           },
           "psy": {
             "kinds": {
@@ -326,7 +362,12 @@
               "gain": 0.119
             }
           },
-          "mutate_events": 3
+          "mutate_events": 3,
+          "talk": {
+            "turn_bars": 1,
+            "keep_low": 0.3,
+            "keep_high": 0.5
+          }
         },
         "track": {
           "style_weights": {
@@ -365,7 +406,8 @@
               7,
               10,
               15
-            ]
+            ],
+            "hands": 1.6
           },
           "psy": {
             "kinds": {
@@ -513,7 +555,12 @@
             450,
             2400
           ],
-          "lead_rest": 0.25
+          "lead_rest": 0.25,
+          "talk": {
+            "turn_bars": 2,
+            "keep_low": 0.3,
+            "keep_high": 0.5
+          }
         },
         "rhythm": {
           "ghost": 0.8,
@@ -739,7 +786,12 @@
               "reso_high": 0.28
             }
           },
-          "mutate_events": 4
+          "mutate_events": 4,
+          "talk": {
+            "turn_bars": 1,
+            "keep_low": 0.35,
+            "keep_high": 0.55
+          }
         },
         "track": {
           "style_weights": {
@@ -940,7 +992,12 @@
               "gain": 0.065
             }
           },
-          "mutate_events": 2
+          "mutate_events": 2,
+          "talk": {
+            "turn_bars": 1,
+            "keep_low": 0.35,
+            "keep_high": 0.6
+          }
         },
         "rhythm": {
           "ghost": 1.1,

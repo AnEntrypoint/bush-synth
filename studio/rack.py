@@ -80,7 +80,7 @@ for s_ in songs:
             if m in _kit.DD_SYNTH and key not in [x[0] for x in subs]: subs.append([key, 'kit', m, _kit.DD_SYNTH[m], 0, 0, []])
 import synth as _S
 _MODDST = {'cutoff': 2, 'reso': 3, 'vowel': 5, 'osc1_index': 8}
-def _modwrap(code, curved, init=None):
+def _modwrap(code, curved, init=None, nomod=False):
     import uni_next as _un
     i = code.index('process('); j = code.index(')', i); args = [a.strip() for a in code[i + 8:j].split(',')]
     code = code[:i] + 'vproc(' + code[i + 8:]
@@ -95,12 +95,18 @@ def _modwrap(code, curved, init=None):
         if k == 'osc1_index' and 'c_cutoff' in args: return f'max(0.0, min(12.0, {a}*(1.0 + max(-0.9, min(3.0, 2.0*MT(2)/max(25.0, c_cutoff)))) + MT(8)))'
         if k in _MODDST: lo, hi = lim[k]; return f'max({lo}, min({hi}, {a} + MT({_MODDST[k]})))'
         return a
+    if nomod:
+        return code.replace('MT(', 'MT0(') + f'''
+process({', '.join(_notes)}) = vproc({', '.join(arg(a).replace('MT(', 'MT0(') for a in args)});
+MT0(t) = 0.0;
+'''
     return code + _un.MODBANK + f'''
 mbk = mb_bank({sl});
 mo1 = mbk : _, !, !, !; mo2 = mbk : !, _, !, !; mo3 = mbk : !, !, _, !; mo4 = mbk : !, !, !, _;
 MT(t) = mo1*(int(hslider("mod1_dst", 0, 0, 30, 1)) == t) + mo2*(int(hslider("mod2_dst", 0, 0, 30, 1)) == t) + mo3*(int(hslider("mod3_dst", 0, 0, 30, 1)) == t) + mo4*(int(hslider("mod4_dst", 0, 0, 30, 1)) == t);
 process({', '.join(_notes)}) = vproc({', '.join(arg(a) for a in args)}) : (\\(l, r).(l*lv*(1 - max(0.0, pn)), r*lv*(1 + min(0.0, pn)))) with {{ lv = max(0.0, 1.0 + MT(6)); pn = max(-1.0, min(1.0, MT(7))); }};
 '''
+NOMOD = {'sub_song13', 'bass_song13', 'midbass_song13', 'sweep_song13', 'bass_song12'}
 for name in voices:
     _pv = dict(_W.VOICES[name]['params']); _m, _, _, _ = _S.build(dict(_pv), {}, 0); _wet = float(_m.get('reverb_wet') or 0)
     for _k in ('room', 'reverb'): _pv.pop(_k, None)
@@ -108,7 +114,7 @@ for name in voices:
     mm, K, curved, code = _W.voice_code(name)
     assert curved == voices[name]['curved'] and K == voices[name]['lanes'] and not voices[name].get('zones'), 'voice layout drifted: ' + name
     curved = sorted(set(curved) | {'reso'} | ({'osc1_index'} if str(mm.get('osc1')) == 'fm' and float(mm.get('osc1_index') or 0) > 0 else set()) | ({'vowel'} if float(mm.get('formant') or 0) > 0 else set()))
-    code = _modwrap(_S.faust_code(mm, set(curved), K, 128, 1), curved, {k: float(mm[k]) for k in curved})
+    code = _modwrap(_S.faust_code(mm, set(curved), K, 128, 1), curved, {k: float(mm[k]) for k in curved}, name in NOMOD)
     voices[name]['curved'] = curved; voices[name]['init'] = dict(voices[name].get('init') or {}, **{k: float(mm[k]) for k in curved if k not in (voices[name].get('init') or {})})
     subs.append(['v:' + name, 'voice', name, code, 2 * K, K, curved])
 import uni_next as _uni
@@ -165,9 +171,11 @@ if _slots:
     try: _sc = json.load(open(_scache))
     except Exception: _sc = {}
     _byK = {}
+    _FIX = {'uni1_a': _uni.BASS_FIXED}
     for _n, _K in _slots:
-        if _K not in _byK:
-            _ssrc = 'import("stdfaust.lib");\n' + _seq.CLOCK + '\n' + _seq.mel_code(_K) + '\ns0 = environment {\n' + _uni.faust_code_ctl(_K, 0) + '\n};\nprocess = hgroup("s0", ' + ('(_, _)' if _K == 1 else '(_, (_' + ''.join(', _' for _ in range(2 * _K - 2)) + ' :> _))') + f' : qmel{_K} : s0.process);\n'
+        _bk = (_K, _n if _n in _FIX else '')
+        if _bk not in _byK:
+            _ssrc = 'import("stdfaust.lib");\n' + _seq.CLOCK + '\n' + _seq.mel_code(_K) + '\ns0 = environment {\n' + _uni.faust_code_ctl(_K, 0, _FIX.get(_n, ())) + '\n};\nprocess = hgroup("s0", ' + ('(_, _)' if _K == 1 else '(_, (_' + ''.join(', _' for _ in range(2 * _K - 2)) + ' :> _))') + f' : qmel{_K} : s0.process);\n'
             _sh = _hl.sha1(_ssrc.encode()).hexdigest()[:12]
             if _sh not in _sc:
                 with _dd.faust.FaustContext():
@@ -178,9 +186,9 @@ if _slots:
             _e = _sc[_sh]; _ui = {}; _walk(_e['meta']['ui'])
             assert _e['meta']['inputs'] == 2 * _K and _e['meta']['outputs'] == 2, f'slot layout mismatch K={_K}: {_e["meta"]["inputs"]} in {_e["meta"]["outputs"]} out'
             RACKWASM['slotWasm'][_sh] = _e['wasm']
-            _byK[_K] = dict(wasm=_sh, size=_e['meta']['size'], inputs=_e['meta']['inputs'], outputs=_e['meta']['outputs'], lanes=_K, ui=_ui.get(0, {}))
+            _byK[_bk] = dict(wasm=_sh, size=_e['meta']['size'], inputs=_e['meta']['inputs'], outputs=_e['meta']['outputs'], lanes=_K, ui=_ui.get(0, {}))
             print('slot faust K=%d: wasm %d B, dsp mem %d B' % (_K, len(_e['wasm']) * 3 // 4, _e['meta']['size']))
-        RACKWASM['slots'][_n] = _byK[_K]
+        RACKWASM['slots'][_n] = _byK[_bk]
 import bus as _bus
 _scache = os.environ.get('RACK_SLOT_CACHE') or os.path.join(ROOT, 'studio', '.rackwasm-next-slots.json')
 try: _sc = json.load(open(_scache))

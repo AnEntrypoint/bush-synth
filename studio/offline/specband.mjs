@@ -11,6 +11,7 @@ for (const k of (process.env.KILL || "").split(",").filter(Boolean)) {
   else if (k === "bed") delete P.kit.bed; else if (k === "dub") delete P.kit.dub;
   else for (const sl of [P.kit.A, P.kit.B]) if (sl?.tracks?.[k]) sl.tracks[k] = sl.tracks[k].map((r) => r.replace(/[xXog]/g, "."));
 }
+if (process.env.XFORM) (await import(process.env.XFORM)).default(P);
 const H = await import("./harness.mjs");
 H.setRoom0(P.kit.A.origin - 24000);
 const A = H.startRack(P, "A");

@@ -214,15 +214,24 @@ export function withTrack(g, cycle) {
   const near = (rowsP) => { const n = rowsP.length; return rowsP[Math.max(0, Math.min(n - 1, Math.round(mat * (n - 1) + (r() * 2 - 1) * wander)))]; };
   if (PAL) {
     for (const id of own) { const rowsP = PAL.parts?.[id]; if (!rowsP?.length || !P[id]) continue; const v = near(rowsP); P[id] = { ...P[id], gain: Math.round((P[id].gain ?? 0.3) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P[id].patch ?? {}), ...v.patch } }; sounds[id] = v.name; }
+    if (!own.has("bubble") && P.bubble && PAL.parts?.bubble?.length) { const rowsP = PAL.parts.bubble, v = rowsP[Math.round(mat * (rowsP.length - 1))]; P.bubble = { ...P.bubble, gain: Math.round((P.bubble.gain ?? 0.29) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P.bubble.patch ?? {}), ...v.patch } }; sounds.bubble = v.name; }
     if (PAL.bass?.length) { const v = near(PAL.bass); out.bass = { ...(out.bass ?? {}), gain: Math.round((out.bass?.gain ?? 0.33) * Math.min(1.6, v.gain ?? 1) * 1000) / 1000, patch_extra: { ...(out.bass?.patch_extra ?? {}), ...v.patch } }; sounds.bass = v.name; }
   }
   { const LB = M.lead_band, L = M.lead_id && P[M.lead_id];
     if (Array.isArray(LB) && L) { const [lo, hi] = LB, pt = { ...(L.patch ?? {}) }, cl = Math.max(L.cutoff_low ?? 0, lo * 3.6);
       pt.hpf = Math.min(pt.hpf ?? lo, lo); pt.post_lpf = Math.max(hi * 0.9, Math.min(pt.post_lpf ?? hi, hi * 1.25));
       P[M.lead_id] = { ...L, patch: pt, cutoff_low: Math.round(cl), cutoff_high: Math.round(Math.max(L.cutoff_high ?? 0, cl * 1.6)) }; } }
+  if (T.motif !== 0) { const ch = g.character?.melody ?? {}, lean = (ch.lean ?? [0, 4, 6]).filter((d) => typeof d === "number"), len = Math.max(3, Math.min(6, Math.round(3 + 2 * (ch.hits ?? 1) * r()))), mot = [0];
+    for (let i = 1; i < len; i++) { const leap = r() < (ch.leap ?? 0.5) / ((ch.leap ?? 0.5) + (ch.step ?? 0.5)), prev = mot[i - 1];
+      let d = leap ? lean[Math.floor(r() * lean.length)] ?? 4 : Math.max(0, Math.min(7, prev + (r() < 0.5 ? -1 : 1))); if (d === prev && i > 1 && mot[i - 2] === prev) d = (prev + 2) % 7; mot.push(d); }
+    const jobs = M.jobs ?? {}, shift = r() < 0.5 ? 3 : 4; let rot = 1;
+    for (const id of Object.keys(P)) { if (!own.has(id) || !Array.isArray(P[id]?.cell_degrees) || id === "bubble") continue;
+      const job = jobs[id]?.job, cd = id === M.lead_id ? mot : job === "answer" ? mot.map((d) => (d + shift) % 7) : mot.map((_, i) => mot[(i + rot++) % mot.length]);
+      P[id] = { ...P[id], cell_degrees: cd, cell_size: Math.min(P[id].cell_size ?? 2, cd.length) }; }
+    info.motif = mot; }
   out.melody = { ...M, parts: P }; info.voices = [...own];
   const R0 = out.rhythm ?? {}, D = { ...(R0.drums ?? {}) }, rest = [];
-  const hp = pickW(r, T.hand_pick ?? [{ name: "none" }]), fam = hp.family ?? hp.name, famIds = T.hands?.[fam] ?? [], keepIds = hp.keep ? drawN(r, famIds, hp.keep, hp.keep) : famIds;
+  const hl = Math.max(0.25, Math.min(4, g.character?.rhythm?.hands ?? 1)), hp = pickW(r, (T.hand_pick ?? [{ name: "none" }]).map((x) => ({ ...x, weight: (x.weight ?? 1) * (x.name === "none" ? 1 / hl : hl) }))), fam = hp.family ?? hp.name, famIds = T.hands?.[fam] ?? [], keepIds = hp.keep ? drawN(r, famIds, hp.keep, hp.keep) : famIds;
   for (const ids of Object.values(T.hands ?? {})) for (const id of ids) if (!keepIds.includes(id)) rest.push(id);
   for (const id of keepIds) D[id] = { ...(D[id] ?? R0.drums?.[id] ?? {}), ...(hp.talk ? {} : T.hand_solo ?? {}) };
   const percPool = [...(T.lane_pool ?? []).filter((id) => D[id]?.energy_in !== 9), ...keepIds], nPerc = Math.max(0, Math.min(percPool.length, Math.round((T.perc?.[0] ?? 1) + ((T.perc?.[1] ?? 3) - (T.perc?.[0] ?? 1)) * r()))), ownPerc = [];
@@ -332,10 +341,24 @@ const fitTotal = (arc, lo, hi, floor) => {
   for (let n = 0; sum() > hi && n < 64; n++) { const c = body.filter((a) => a.bars - 8 >= (floor[a.name] ?? 8)); if (!c.length) break; c.reduce((x, y) => (y.bars > x.bars ? y : x)).bars -= 8; }
   return arc;
 };
+export const TAKES = { on: 1, skip: ["peak", "intro"], step: 1 };
+function takeOf(g, name, cycle, k) {
+  const T = { ...TAKES, ...(g.takes ?? {}) }, info = g.track_info ?? {}, P = g.melody?.parts ?? {};
+  if (!T.on || (T.skip ?? []).includes(name)) return null;
+  const ids = (info.voices ?? []).filter((id) => PALETTE.parts?.[id]?.length > 1 && P[id] && info.sounds?.[id] && id !== g.melody?.lead_id);
+  if (!ids.length) return null;
+  const r = rng(g.seed, "take", g.mood ?? "", cycle, k), prev = k > 0 ? ids[Math.floor(rng(g.seed, "take", g.mood ?? "", cycle, k - 1)() * ids.length)] : null;
+  let id = ids[Math.floor(r() * ids.length)]; if (id === prev && ids.length > 1) id = ids[(ids.indexOf(id) + 1) % ids.length];
+  const rows = PALETTE.parts[id], i0 = rows.findIndex((v) => v.name === info.sounds[id]); if (i0 < 0) return null;
+  const dir = r() < 0.5 ? -1 : 1, i1 = i0 + dir * T.step >= 0 && i0 + dir * T.step < rows.length ? i0 + dir * T.step : i0 - dir * T.step, v0 = rows[i0], v1 = rows[i1];
+  const part = { ...P[id], gain: Math.round((P[id].gain ?? 0.3) * (v1.gain ?? 1) / (v0.gain ?? 1) * 1000) / 1000, patch: { ...(P[id].patch ?? {}), ...v1.patch } };
+  return { melody: { ...g.melody, parts: { ...P, [id]: part } }, take: { id, from: v0.name, to: v1.name } };
+}
 export function plan(guide, idx, bar0) {
   const base = settingsAt(guide, bar0), n = base.arc.length, cycle = Math.floor(idx / n), g0 = applyAxes(withTrack(withMood(base, idx, n), Math.floor(idx / n))), own = g0.toward_mood ? applyAxes(withTrack(withMood({ ...base, mood_blend: 0 }, idx, n), Math.floor(idx / n))) : g0, ok = own.rhythm?.patch?.kick, g = { ...g0, arc: arcOf(g0, cycle), own_weather: own.axes?.weather, ...(g0.toward_mood && ok ? { rhythm: { ...g0.rhythm, patch: { ...g0.rhythm?.patch, kick: { ...g0.rhythm?.patch?.kick, ...(ok.tune != null ? { tune: ok.tune } : {}), ...(ok.root_hz != null ? { root_hz: ok.root_hz } : {}) } } } } : {}) }, arc = g.arc, a = arc[((idx % n) + n) % n];
   const r = rng(g.seed, "arc", cycle, idx % n), wob = (r() - 0.5) * 0.3 * g.variety;
   const k = ((idx % n) + n) % n; let at = 0; for (let j = 0; j < k; j++) at += arc[j].bars;
+  const tk = takeOf(g, a.name, cycle, k); if (tk) { g.melody = tk.melody; g.track_info = { ...(g.track_info ?? {}), take: tk.take }; }
   return { idx, cycle, at, track: g.track_info ?? null, mood: g.mood ?? null, toward_mood: g.toward_mood ?? null, name: a.name, bars: a.bars, bar0, energy: Math.max(0.05, Math.min(1, (a.energy + wob) * g.energy)), bpm: g.bpm, g };
 }
 

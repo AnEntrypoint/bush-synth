@@ -2,7 +2,7 @@ import { NAMES, seeded, clamp } from "./seed.js";
 const c01 = (x) => clamp(x, 0, 1);
 import { rhythm, shadow } from "./rhythm.js";
 import { bass } from "./bass.js";
-import { melody } from "./melody.js";
+import { melody, BED_PATCH } from "./melody.js";
 import { psy } from "./psy.js";
 import { arrange, lateCap, capPass } from "./arrange.js";
 
@@ -188,6 +188,7 @@ export function section(sec) {
   turns(g, sec, R, dr, bs, parts);
   vacuum(g, sec, R, dr, bs, parts);
   subtract(g, sec, dr, bs, parts);
+  stack(g, sec, R, dr, bs, parts);
   const wash = washes(g, sec, R, parts);
   const moved = motion(g, sec, parts);
   const events = psy(g, sec, R, dr, bs, parts);
@@ -293,7 +294,8 @@ export function section(sec) {
     const tex = out.parts.filter((p) => (BT.ids ?? []).includes(p.id)), used = [];
     if (A.name === "ascetic" && tex.length > 1) { const drop = tex.find((p) => p.id === "bed") ?? tex[tex.length - 1]; out.parts = out.parts.filter((p) => p !== drop); tex.splice(tex.indexOf(drop), 1); }
     tex.forEach((p, i) => { const F = i > 0 && rt() < 0.35 + 0.6 * q ? B : A, m = F.make(p.patch ?? {}, rt());
-      p.patch = { ...(p.patch ?? {}), ...m.patch }; p.sweeps = { ...(p.sweeps ?? {}), ...(m.sweeps ?? {}) }; for (const k of Object.keys(m.patch)) if (!(m.sweeps ?? {})[k]) delete p.sweeps[k];
+      const hp0 = p.patch?.hpf; p.patch = { ...(p.patch ?? {}), ...m.patch }; if (p.id === "bubble" && hp0 != null && +p.patch.hpf > hp0) p.patch.hpf = hp0;
+      p.sweeps = { ...(p.sweeps ?? {}), ...(m.sweeps ?? {}) }; for (const k of Object.keys(m.patch)) if (!(m.sweeps ?? {})[k]) delete p.sweeps[k];
       if (m.gain) p.gain = Math.round(p.gain * m.gain * 1000) / 1000; p.texture = F.name; used.push(p.id + ":" + F.name); });
     out.break_tex = { e: r2(e), quiet: r2(q), used };
   }
@@ -404,9 +406,9 @@ export function section(sec) {
   const VC = g.voice_cap ?? { on: 1, min: 3, max: 5, sections: ["intro", "lock", "break", "peak", "outro"], peak_min: 4, keep: ["kick", "bass", "snare", "hat", "midbass", "midbass_ans"] };
   if (VC.on && out.tracks && (VC.sections ?? []).includes(sec.name)) { const d = c01(g.axes?.density ?? 0.5), lo = sec.name === "peak" ? (VC.peak_min ?? 4) : (VC.min ?? 3), m = Math.round(lo + ((VC.max ?? 5) - lo) * d);
     out.voice_cap = capPass(g, sec, out, { on: 1, max: m, ties: 1, keep: (VC.keep ?? []).flatMap((id) => id === "hat" ? [g.melody?.lead_id, id] : [id]).filter((v, i, a) => v && a.indexOf(v) === i), held_ids: [], held_jobs: [] }); }
-  { const hook = (out.parts ?? []).find((p) => p.id === g.melody?.lead_id); const own = (out.parts ?? []).find((p) => p.id === ANS0?.id); if (own?.via_hook) out.parts = out.parts.filter((p) => p !== own); if (ANS0 && hook?.pattern && !(own && !own.via_hook)) { const n = g.steps || 16, H = hook.pattern.trim().split(/\s+/), Q = ANS0.pattern.trim().split(/\s+/), note = (t) => /[a-g]/.test(t ?? ""); let moved = 0;
-    for (let b0 = 0; b0 < H.length; b0 += n) if (!H.slice(b0, b0 + n).some(note) && Q.slice(b0, b0 + n).some(note)) { for (let i = b0; i < b0 + n && i < H.length; i++) H[i] = Q[i] ?? "."; moved++; (hook.__ab ??= []).push(b0 / n); }
-    if (moved) { hook.pattern = H.join(" "); (out.arrange ??= {}).answer_in_hook = moved; answerColour(g, hook, hook.__ab ?? []); } delete hook.__ab; } }
+  { const hook = (out.parts ?? []).find((p) => p.id === g.melody?.lead_id); const own = (out.parts ?? []).find((p) => p.id === ANS0?.id); if (own?.via_hook) out.parts = out.parts.filter((p) => p !== own); if (ANS0 && hook?.pattern) { const n = g.steps || 16, H = hook.pattern.trim().split(/\s+/), Q = ANS0.pattern.trim().split(/\s+/), note = (t) => /[a-g]/.test(t ?? ""); let moved = 0;
+    const O = own && !own.via_hook ? (own.pattern ?? "").trim().split(/\s+/) : null; for (let b0 = 0; b0 < H.length; b0 += n) if (!H.slice(b0, b0 + n).some(note) && Q.slice(b0, b0 + n).some(note) && !(O && O.slice(b0, b0 + n).some(note))) { for (let i = b0; i < b0 + n && i < H.length; i++) H[i] = Q[i] ?? "."; moved++; (hook.__ab ??= []).push(b0 / n); }
+    if (moved) { hook.pattern = H.join(" "); (out.arrange ??= {}).answer_in_hook = moved; out.arrange.answer_bars = [...(hook.__ab ?? [])]; answerColour(g, hook, hook.__ab ?? []); } delete hook.__ab; } }
   const CT = g.contrast ?? { on: 1, lock_hat: [6, 14], thin_in: ["lock", "outro"], groove_perc: ["congahi", "wood_a", "wood", "rim", "bongo", "congalo"], groove_steps: [3, 11], groove_tail: [15], tail_every: 4, hit: "o" };
   if (CT.on && out.tracks) { const n = g.steps || 16, live = (r) => (r ?? []).some((b) => b && /[xXoDdg]/.test(b));
     if ((CT.thin_in ?? ["lock"]).includes(sec.name) && out.tracks.hat && live(out.tracks.hat)) { const thin = out.tracks.hat.map((b) => b ? b.split(" ").map((x, st) => /[xXoDdg]/.test(x) && !(CT.lock_hat ?? []).includes(st % n) ? "." : x).join(" ") : b); if (live(thin)) out.tracks.hat = thin; }
@@ -481,8 +483,32 @@ export function section(sec) {
     const nm = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), base = 12 * (TR.octave + 1) + root, up = rr() < 0.5; let runs = 0;
     for (let b = TR.phrase * every - 1; b < bars; b += TR.phrase * every) { const d0 = Math.floor(rr() * sc.length); for (let k = 0; k < 6; k++) { const d = up ? d0 + k : d0 + 5 - k, m = base + sc[((d % sc.length) + sc.length) % sc.length] + 12 * Math.floor(d / sc.length); t[b * n + 12 + 2 * k] = nm(m); } runs++; }
     if (runs) out.parts = [...(out.parts ?? []), { id: "screech", voice: "screech_song12", fallback: "screech_song12", grid: 6, pattern: t.join(" "), gain: TR.gain, patch: { osc1_wave: 0, osc2_mix: 0, a: 0.003, d: 0.12, s: 0.3, r: 0.15, filter_mode: 0, cutoff: 6000, reso: 0.05, drive: 0, post_drive: 0, tape: 0, chorus: 0, phaser: 0, hpf: Math.round((g.root_hz || 49) * 6), reverb_wet: Math.round((0.1 + 0.15 * (1 - en)) * 100) / 100, delay_wet: 0 }, triplet: runs }]; } }
+  { const PP = g.melody?.peak_pad; if (PP && (PP.sections ?? ["peak"]).includes(sec.name)) out.parts = peakPad(g, sec, PP, out.parts ?? []); }
+  glides(g, sec, out);
   shadow(g, sec, R, out);
   return out;
+}
+const GLIDE = { track_odds: 0.12, sections: ["lock", "groove", "build"] };
+function glides(g, sec, out) {
+  const own = seeded(g.seed ?? 0, "glide-track", g.mood ?? "", sec.cycle ?? 0)() < GLIDE.track_odds && GLIDE.sections.includes(sec.name);
+  const lines = [out.bass, ...(out.parts ?? [])].filter((p) => typeof p?.pattern === "string" && p.pattern.includes("~"));
+  for (const p of lines) { const t = p.pattern.split(/\s+/), n = (p.grid ?? g.steps ?? 16), from = Math.max(0, t.length - n); let kept = !own;
+    for (let i = t.length - 1; i >= 0; i--) if (t[i].includes("~")) { if (!kept && i >= from) { kept = true; continue; } t[i] = t[i].replace(/~/g, ""); }
+    p.pattern = t.join(" "); }
+  if (!own) for (const p of out.parts ?? []) if (p.patch && +p.patch.glide > 0) delete p.patch.glide;
+  out.glide = own ? 1 : 0;
+}
+function peakPad(g, sec, PP, parts) {
+  const keep = parts.filter((p) => !(PP.replaces ?? []).includes(p.id) && p.id !== "bed");
+  const sc = Array.isArray(g.scale) ? g.scale : SCALES[g.scale] ?? [0, 2, 3, 5, 7, 8, 10], N = g.steps || 16, bars = sec.bars | 0, total = bars * N;
+  const root = Math.round(69 + 12 * Math.log2((g.root_hz || 49) / 440)), base = 12 * (PP.octave ?? 4) + (((root % 12) + 12) % 12);
+  const r = seeded(g.seed ?? 0, "peak-pad", g.mood ?? "", sec.cycle ?? 0), walk = PP.walk ?? [0, 5, 3, 4], start = Math.floor(r() * walk.length), phrase = PP.phrase_bars ?? 4, shape = PP.chord ?? [0, 2, 4, 6];
+  const deg = (d) => sc[((d % sc.length) + sc.length) % sc.length] + 12 * Math.floor(d / sc.length), nm = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  const t = Array(total).fill("-");
+  for (let b = 0; b < bars; b += phrase) { const d0 = walk[(start + b / phrase) % walk.length]; t[b * N] = shape.map((k) => nm(base + deg(d0 + k))).join("+") + "?"; }
+  const S = g.melody?.parts?.sweep ?? {}, voice = PP.voice ?? S.voice ?? "sweep_song12";
+  const en = clamp(sec.energy ?? 0.7, 0, 1), patch = { ...BED_PATCH, a: PP.attack ?? 0.9, r: PP.release ?? 1.6, s: 1, post_lpf: Math.round((PP.lpf ?? 2400) * (0.8 + 0.4 * en)), hpf: PP.hpf ?? 220, reverb_wet: PP.reverb ?? 0.22, delay_wet: 0, width: 1.4, chorus: PP.chorus ?? 0.35, lfo1_amp: 0.1 };
+  return [...keep, { id: "bed", voice, fallback: voice, pattern: t.join(" "), gain: PP.gain ?? 0.4, patch, sweeps: {}, held_pad: 1, floor: 1 }];
 }
 
 function breathe(g, sec, R, dr, parts) {
@@ -494,7 +520,7 @@ function breathe(g, sec, R, dr, parts) {
   const voices = parts.filter((p) => p.pattern && !(B.keep ?? []).includes(p.id)), out = voices.map(() => 0), plan = [], isLead = voices.map((p) => p.id === LD);
   for (let k = 0; k < phrases; k++) {
     const r = R("breath", k), hush = k > 0 && r() < (B.silence ?? 0) * scale * tense;
-    let on = voices.map((_, i) => { const rr = r(); return !hush && !(B.stagger && k < i && !isLead[i]) && !(out[i] < (isLead[i] ? 1 : B.max_rest ?? 2) && rr < (B.rest ?? 0) * scale * tense * (isLead[i] ? lr : 1)); });
+    let on = voices.map((_, i) => { const rr = r(); return (!hush || (isLead[i] && lr <= 0)) && !(B.stagger && k < i && !isLead[i]) && !(out[i] < (isLead[i] ? 1 : B.max_rest ?? 2) && rr < (B.rest ?? 0) * scale * tense * (isLead[i] ? lr : 1)); });
     const cap = Math.max(1, Math.round(B.max_together ?? 2)); let live = on.filter((v, i) => v && !isLead[i]).length;
     for (let i = (k + voices.length - 1) % Math.max(1, voices.length), c = 0; live > cap && c < voices.length; c++, i = (i + voices.length - 1) % voices.length) if (on[i] && !isLead[i]) { on[i] = false; live--; }
     if (!hush && !live && voices.length) on[k % voices.length] = true;
@@ -646,6 +672,30 @@ function subtract(g, sec, dr, bs, parts) {
     for (const id of L.ids ?? []) { const rows = tracks[id], quiet = rows.ring ? "_" : "."; for (let b = from; b < bars; b++) if (rows[b] != null) rows[b] = Array(n).fill(quiet).join(" "); }
   });
   dr.subtract = gone;
+}
+
+export const STACK = { on: 1, sections: ["lock", "groove"], every: 8, min_bars: 16, first: ["kick", "snare"], fill: [[12, "x"], [14, "x"], [15, "X"]], by: { groove: { every: 16, min_bars: 32, kit_on: 1, bass_on: 1 } } };
+function stack(g, sec, R, dr, bs, parts) {
+  const S0 = { ...STACK, ...(g.stack ?? {}) }, S = { ...S0, ...(S0.by?.[sec.name] ?? {}) }, n = g.steps || 16, bars = sec.bars | 0;
+  if (!S.on || !(S.sections ?? []).includes(sec.name) || bars < S.min_bars) return;
+  const tracks = dr.tracks ?? {}, lead = g.melody?.lead_id, r = R("stack"), loops = [];
+  if (!S.kit_on) for (const id of Object.keys(tracks)) if (!(S.first ?? []).includes(id)) loops.push({ ids: [id] });
+  if (bs?.pattern && !S.bass_on) loops.push({ part: bs, bass: 1 });
+  for (const p of parts) if (p?.pattern) loops.push({ part: p, lead: p.id === lead });
+  if (!loops.length) return;
+  for (let i = loops.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [loops[i], loops[j]] = [loops[j], loops[i]]; }
+  loops.sort((a, b) => (b.bass ?? 0) - (a.bass ?? 0));
+  const slots = Math.max(1, Math.floor(bars / S.every) - 1), per = Math.ceil(loops.length / slots), entries = [];
+  loops.forEach((L, i) => {
+    const slot = L.bass ? 0 : Math.min(slots - 1, L.lead ? Math.min(1, Math.floor(i / per)) : Math.floor(i / per)), at = slot * S.every;
+    if (!at) return;
+    entries.push(at);
+    if (L.part?.pattern) { const t = L.part.pattern.trim().split(/\s+/); for (let s = 0; s < Math.min(t.length, at * n); s++) t[s] = "."; let q = at * n; while (t[q] === "-") t[q++] = "."; L.part.pattern = t.join(" "); }
+    for (const id of L.ids ?? []) { const rows = tracks[id], quiet = rows.ring ? "_" : "."; for (let b = 0; b < at; b++) if (rows[b] != null) rows[b] = Array(n).fill(quiet).join(" "); }
+  });
+  const sn = tracks.snare;
+  if (sn) for (const at of new Set(entries)) { const b = at - 1; if (b < 0 || sn[b] == null) continue; const t = sn[b].split(" "); for (const [st, h] of S.fill) if (st < n) t[st] = h; sn[b] = t.join(" "); }
+  dr.stack = [...new Set(entries)].sort((a, b) => a - b);
 }
 
 export const VACUUM = { every: 8, steps: 2, odds: 0.55, min_energy: 0.45, sections: ["lock", "peak"] };

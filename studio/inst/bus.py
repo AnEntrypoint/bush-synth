@@ -1,6 +1,7 @@
 ROOM_G = 0.7129
 VERB_G = 2.1954
 def code(room_g=None, verb_g=None):
+    ts = float(__import__('os').environ.get('BUS_TS', '0.8'))
     rg = ROOM_G if room_g is None else room_g; vg = VERB_G if verb_g is None else verb_g
     return f'''import("stdfaust.lib");
 kg = nentry("kg", 1, 0, 4, 0.001) : si.smooth(ba.tau2pole(0.1));
@@ -47,5 +48,7 @@ top(t, l, r) = l + t * fi.highpass(1, 5500, l), r + t * fi.highpass(1, 5500, r);
 monolow(l, r) = l - s, r + s with {{ s = (l - r) * 0.5 : fi.lowpass(4, 115); }};
 lift10(kl, kr, rl, rr, dl, dr, ml, mr, vl, vr) = lift(kl, kr, ml, mr);
 top3(l, r, t) = top(t, l, r);
-process = hgroup("s0", _, _, _, _, _, _, _, _, _, _ <: (proc : monolow), lift10 : top3 : par(c, 2, fi.highpass(2, 28)));
+ts = nentry("ts", {ts}, 0, 1.5, 0.001);
+blunt(l, r) = l * g, r * g with {{ m = max(abs(l), abs(r)); f = m : an.amp_follower_ar(0.0004, 0.03); w = m : an.amp_follower_ar(0.02, 0.03); g = min(1.0, exp(ts * log((w + 0.00001) / (f + 0.00001)))); }};
+process = hgroup("s0", _, _, _, _, _, _, _, _, _, _ <: (proc : monolow), lift10 : top3 : blunt : par(c, 2, fi.highpass(2, 28)));
 '''

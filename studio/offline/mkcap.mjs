@@ -8,7 +8,7 @@ const g = await import(new URL("scripts/live/gen/index.js", W)), p = await impor
 let src = rd("scripts/live/gen-band.js").replace(/import KITS from [^;]+;/, "const KITS = globalThis.__KITS;").replace(/import SNARES from [^;]+;/, "const SNARES = globalThis.__SNARES;").replace(/export /g, "").replace(/from "\.\/gen\//g, `from "${new URL("scripts/live/gen/", W).href}`);
 src = src.replace(/const loadBand = [^\n]+/, "const loadBand = () => { const X = globalThis.__GEN; BAND = X.band; GEN = X.gen; };");
 fs.writeFileSync("/tmp/gb.mjs", src + "\nexport { update };");
-globalThis.__KITS = KITS; globalThis.__SNARES = YAML.parse(rd("scripts/lib/data/snares.yml")); globalThis.__GEN = { band: LB, gen: { plan: g.plan, section: g.section, sweepAt: p.sweepAt } };
+globalThis.__KITS = KITS; globalThis.__SNARES = YAML.parse(rd("scripts/lib/data/snares.yml")); globalThis.__GEN = { band: LB, gen: { plan: g.plan, section: g.section, sweepAt: p.sweepAt, STYLES: g.STYLES } };
 const GB = await import("/tmp/gb.mjs?" + Date.now());
 const guide = JSON.parse(rd("scripts/lib/data/guide.json"));
 export function capFor(idx, bar0, over = {}) {

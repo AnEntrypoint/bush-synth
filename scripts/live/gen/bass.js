@@ -243,7 +243,10 @@ export const bass = (g, sec, R) => {
   if (P.body_s) patch.s = Math.max(patch.s ?? 0, P.body_s);
   if (g.root_hz) { patch.smear_hz = Math.round(clamp(g.root_hz * 2.8, 90, 220)); patch.smear = Math.round((0.15 + 0.15 * (1 - clamp(+sec.energy || 0, 0, 1))) * 100) / 100; }
   const palSteps = PALS && PM_ && sec.name !== "break" && PALS.length > 1 ? (() => { const i0 = PALS.indexOf(PM_); return PALS.map((_, k) => PALS[(i0 + k) % PALS.length]).map((x) => { const t = { ...x.t }; if (BB) { t.envmod = Math.min(t.envmod ?? 0, BB.envmod_max ?? 1); t.reso = Math.min(t.reso ?? 0, BB.reso_max ?? 0.25); } return { name: x.name, t, db: Math.round((x.db - PM_.db) * 10) / 10 }; }); })() : undefined;
-  return { riff, timbre, pal_steps: palSteps, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: Math.round(P.gain * row.level * tlv * 1000) / 1000, nu: P.nu ?? undefined, patch };
+  const TALK = ["lock", "groove", "peak"].includes(sec.name) && palSteps && palSteps.length > 1 ? (() => { const tk = PAL.talk ?? 0.4, ans = palSteps.slice(1, 4), seq = [];
+    for (let k = 0; k < 8; k++) seq.push(k % 2 === 0 ? palSteps[0] : ans[(k >> 1) % 4 === 3 ? (1 + (k >> 3)) % ans.length : 0] ?? ans[0]);
+    return { seq, bars: tk >= 0.4 ? 1 : 2 }; })() : null;
+  return { riff, timbre, pal_steps: TALK ? TALK.seq : palSteps, pal_bars: TALK ? TALK.bars : 8, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: Math.round(P.gain * row.level * tlv * 1000) / 1000, nu: P.nu ?? undefined, patch };
 };
 
 export const harmonics = (g, sec, line) => {

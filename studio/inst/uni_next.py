@@ -89,10 +89,16 @@ def _mod(t, tier):
     if tier <= 0 or t not in MOD_TARGETS: return '0.0'
     return f'MOD({MOD_TARGETS.index(t)})*{float(MOD_SCALE.get(t, 1.0))}'
 
-def faust_code_ctl(K, tier=0):
+BASS_FIXED = frozenset(k for k in KNOBS if re.match(r'(chorus|crush|decimate|delay_|reverb_|phaser|lfo2_|hiss|ratch|dop|shep|mod\d_|tape$|noise$|body|pluck_|key_lvl|low_shelf|post_drive|drive$|lfo1_(pitch|amp|pw|pan|vowel)$)', k))
+
+LEAD_FIXED = {'sub': 0.0, 'sub_wave': 0.0, 'noise': 0.0, 'pw': 0.5, 'spread': 1.0, 'osc2_ratio': 1.0, 'transpose': 0.0, 'fine': 0.0, 'drive': 0.0, 'fa': 0.001, 'accent': 0.0, 'accent_decay': 0.18, 'vel_to': 0.6, 'lfo1_shape': 0.0, 'lfo1_depth': 1.0, 'lfo1_delay': 0.0, 'lfo1_amp': 0.0, 'lfo1_pw': 0.0, 'lfo1_pan': 0.0, 'lfo2_depth': 1.0, 'lfo2_delay': 0.0, 'lfo2_pitch': 0.0, 'lfo2_cutoff': 0.0, 'lfo2_amp': 0.0, 'lfo2_pw': 0.0, 'lfo2_vowel': 0.0, 'vowel': 0.0, 'crush': 0.0, 'decimate': 0.0, 'post_drive': 0.0, 'low_shelf': 0.0, 'hiss': 0.0, 'delay_lpf': 4200.0, 'delay_pp': 1.0, 'reverb_size': 0.9, 'reverb_damp': 0.5, 'width': 1.7, 'character': 0.5, 'phaser_rate': 0.25, 'phaser_fb': 0.6, 'tape': 0.0, 'level': 1.0}
+LEAD_FIXED = {k: v for k, v in LEAD_FIXED.items() if k in KNOBS}
+
+def faust_code_ctl(K, tier=0, fixed=()):
     nm, kd = names(tier), knobs(tier)
     lanes = ', '.join(f'f{i}, g{i}' for i in range(K))
-    sl = ', '.join(f'hslider("{k}", {float(kd[k]):.6g}, -1e6, 1e6, 0.000001)' for k in nm)
+    fv = fixed if isinstance(fixed, dict) else {}
+    sl = ', '.join((f'{float(fv.get(k, kd[k])):.6g}' if k in fixed else f'hslider("{k}", {float(kd[k]):.6g}, -1e6, 1e6, 0.000001)') for k in nm)
     return faust_code(K, tier).replace('process(', 'uvoice(', 1) + f'\nprocess({lanes}) = uvoice({lanes}, {sl});\n'
 
 MODBANK = ('''

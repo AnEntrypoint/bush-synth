@@ -115,7 +115,7 @@ export const melody = (g, sec, R) => {
   const viaHook = new Set();
   const TK = M.talk ?? DEFAULTS.talk ?? {}, talking = !!TK.on && (TK.sections ?? []).includes(sec.name) && (picked.some((x) => x.id === M.lead_id) || (M.lead_in ?? []).includes(sec.name));
   if (talking) for (const id in M.parts ?? {}) { const P = M.parts[id], J = M.jobs?.[id];
-    if (J?.job !== "answer" || !P || !(P.lead > 0) || e < P.energy_low || e > P.energy_high || picked.some((x) => x.id === id)) continue;
+    if (J?.job !== "answer" || !P || !(P.lead > 0) || e < Math.min(P.energy_low, M.parts?.[M.lead_id]?.energy_low ?? P.energy_low, TK.energy_floor ?? 1) || e > P.energy_high || picked.some((x) => x.id === id)) continue;
     if (!(P.odds > 0) || home("talk-join", id)() >= lerp(TK.join_low, TK.join_high, clamp(e, 0, 1))) viaHook.add(id); picked.push({ id, P, margin: 0 }); }
 
   const playing = picked.sort((a, b) => b.P.lead - a.P.lead || (a.id < b.id ? -1 : 1));
@@ -154,7 +154,7 @@ export const melody = (g, sec, R) => {
       if (shaped && grp === 3 && inv) return pos % 2 === 1 ? answers[v] : inv;
       if (ab <= 0 || phraseBars < 2) return variants[v]; return (bar + 1) % cBars === 0 ? twists[v] : pos % 2 === 1 ? answers[v] : variants[v]; };
     const wrap = (b) => ((Math.round(b) % phraseBars) + phraseBars) % phraseBars;
-    const inTalk = talking && P.lead > 0, speak = inTalk ? talkBars(M.jobs?.[id]?.job === "answer") : new Set(numbers(P.speak_bars).map(wrap)), solo = new Set(!inTalk && P.lead > 0 && leads === 1 ? numbers(P.solo_bars).map(wrap).filter((b) => !speak.has(b)) : []);
+    const inTalk = talking && P.lead > 0, full = id === M.lead_id && M.lead_rest === 0 && sec.name === "peak", speak = full ? new Set(Array.from({ length: phraseBars }, (_, b) => b)) : inTalk ? talkBars(M.jobs?.[id]?.job === "answer") : new Set(numbers(P.speak_bars).map(wrap)), solo = new Set(!inTalk && P.lead > 0 && leads === 1 ? numbers(P.solo_bars).map(wrap).filter((b) => !speak.has(b)) : []);
     const enterBar = Math.min(bars - 1, Math.floor((bars * clamp(row.enter_share + P.enter_share, 0, 1)) / phraseBars) * phraseBars);
     const yields = (bar) => P.lead > 0 && claimed.has(bar) && home("yield", bar % phraseBars)() < M.conversation;
     const exitBar = bars - Math.round(bars * clamp(row.exit_share ?? 0, 0, 1)), modeOf = (bar) => (bar < enterBar || bar >= exitBar || yields(bar) ? 0 : speak.has(bar % phraseBars) ? 1 : solo.has(bar % phraseBars) ? 2 : 0);

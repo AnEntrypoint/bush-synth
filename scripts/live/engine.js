@@ -99,7 +99,7 @@ export class Engine {
     this.clock = createClock({ plan: plan.plan, resolve: plan.resolve });
     this.director = new Director({
       bands: song.bands,
-      gen: { plan: gen.plan, section: gen.section, sweepAt: psy.sweepAt },
+      gen: { plan: gen.plan, section: gen.section, sweepAt: psy.sweepAt, STYLES: gen.STYLES },
       kits: song.kits,
       snares: song.snares,
     });

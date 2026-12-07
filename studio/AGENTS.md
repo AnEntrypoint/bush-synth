@@ -166,3 +166,18 @@ In studio/refs/*.yml a signature's `recipe` numbers are its value at 130 bpm, en
 - gen-band.js voice dedupe: one part per voice, sub first, then the cheapest free song voice, a uni slot last. The beatbox call, a lite bass and the sub all asked for bass_song13 and the rack choked at 493% and went silent.
 - Tried and reverted (no saving shown): gating a mono voice on its note activity (Faust asserts "no vector name for control" with -es 1, any condition); gating the mod matrix (3208: 30.73 vs 30.83 old); a per-patch rest for every melodic part (3208: 30.89 vs 29.27).
 - Load: palette steps measure 22.2-23.7% on a peak, flat. 3208 sits on the cap (28.8-31.3 between identical runs).
+
+- 12-07 bass slot (uni1_a) builds its own binary: uni_next.BASS_FIXED folds the 64 knobs no bass recipe moves (scan of 260 sections, all five moods) into constants. grouch slot 7.2 -> 5.6 points. a bass recipe that starts moving one of them must drop it from BASS_FIXED.
+
+## bus transient blunt (savi 12-07)
+inst/bus.py `blunt`: the master's fast peak follower (0.4 ms) against a slow one (20 ms), gain = (slow/fast)^ts, never above 1. Shapes attacks only, no limiter, no ceiling. ts 0.8 (BUS_TS env). Peak crest, 20 s offline: nerva 20.4→16.6, electry 23.3→18.8, grouch 23.1→18.2, dawn 24.2→23.5, hippy 19.8→18.3. Worst load of 3: 25.38 / 22.89 / 29.90 / 22.52 / 24.95. Held sub x3 on top made grouch worse (19.1).
+
+## no mod bank on unmodulated voices (savi 12-07)
+rack.py NOMOD: sub_song13, bass_song13, midbass_song13, sweep_song13, bass_song12 never carry mods in 260 scanned sections of all five moods, so they compile without the four-lfo mod bank (MT = 0). Grouch peak load, 3 runs each: 29.87/28.58/27.94 -> 28.98/27.25/26.92, levels within 1 dB.
+gen-band ADAPT.hat_db upper clamp 4.9 -> 0: peaks no longer boost hats above the kit (grouch's was +4.3, dawn +3.3).
+Five peaks, worst of 3: nerva 24.96, electry 21.7, grouch 28.53, dawn 25.02, hippy 26.69.
+
+## held pad at peaks: tried, not shipped (savi 12-07)
+No mood defines melody.parts.sweep, so the bed never forms; once forced (wall voice fallback, floor past restraint, held in voice_cap + late cap) it plays sweep_song12 on all five peaks. Three things blanked it: index restraint (needs floor), pluck_thin (osc1_wave 8), voice_cap capPass (held_ids []). Cost, worst of 3: grouch 32.7, nerva 26.42, electry 21.77, dawn 23.38, hippy 28.33. Crest barely moved: nerva 16.5, electry 18.2, grouch 17.5, dawn 22.1, hippy 18.3. Reverted.
+Drum chain enable() on kdrv/kbody/kair/khpf (12-07): grouch 26.4/27.8/28.4 -> 29.4/29.9/29.8, worse. Reverted.
+Pad retry 12-07 (bed forced to sweep_song13, voice still resolved to sweep_song12): grouch 30.65/31.64/31.04, bed at -24 dB. Reverted. Next: a dedicated cheap pad voice (two detuned saws + one lowpass, no mod bank).

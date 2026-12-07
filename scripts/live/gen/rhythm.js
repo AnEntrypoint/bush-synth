@@ -160,7 +160,7 @@ export const rhythm = (g, sec, R) => {
 
 export const shadow = (g, sec, R, out) => {
   const S = g.rhythm?.shadow ?? DEFAULTS.shadow, tracks = out?.tracks, bs = out?.bass;
-  if (!S?.on || !tracks || !bs?.pattern || !list(S.sections).includes(sec.name) || !list(S.styles).includes(g.track_info?.style)) return null;
+  if (!S?.on || !tracks || !bs?.pattern || !list(S.sections).includes(sec.name) || !(list(S.styles).includes(g.track_info?.style) || (g.character?.rhythm?.hands ?? 1) >= (S.hands_any ?? 1.5))) return null;
   const n = Math.max(1, Math.round(g.steps || 16)), energy = clamp01(sec.energy ?? 0.5), BT = String(bs.pattern).trim().split(/\s+/), nBars = Math.min(sec.bars | 0, Math.ceil(BT.length / n));
   const note = (t) => /^[a-g]/.test(t ?? "."), struck = (t) => t && t !== "." && t !== "_";
   const kickRows = tracks.kick ?? [], kickAt = (b, s) => struck(kickRows[b]?.split(" ")[s]);
