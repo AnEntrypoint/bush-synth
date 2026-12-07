@@ -1,5 +1,6 @@
 import { hashOf, NAMES } from "./gen/seed.js";
 import { roleMix } from "./gen/mix.js";
+import { STYLES } from "./gen/plan.js";
 
 let BAND = null, GEN = null, KITS = null, SNARES = null;
 const CAP1 = new Set(["tone", "nw", "sn"]);
@@ -20,10 +21,12 @@ const HAND = ["congahi", "congalo", "bongo", "wood", "wood_g", "wood_a", "wood_b
 const ZAP = { on: 1, peak_db: -19, rich_db: -13.5, sine_db: -25 };
 const AIR = { mid: 0.55, span: 3.3 }, LEVEL = { kit_db: 4, bass_db: 5 };
 const lift = (en, db) => Math.pow(10, (Math.max(0, Math.min(1, en ?? AIR.mid)) - AIR.mid) * db / 20);
-const STYLE_HAT_DB = { "bush-prog": { groove: 3.4, peak: 4.3 }, goa: { lock: -3.2, peak: 1.2 }, halftime: { groove: 4.9, lock: 3.8, peak: -1.8 }, "swamp-dub": { groove: -2, lock: -3.4, peak: -3.1 }, "tech-funk": { groove: 1.4, lock: -1.2 }, zenonesque: { groove: 1, lock: -3.6, peak: 2.6 } };
+const ADAPT = { hat: { groove: [2.32, -4.41, 3.83, -7.92, 9.11], lock: [-0.04, -3.95, 4.4, -11.68, 10.6], peak: [0.9, -5.04, -2.02, 3.85, 2.58] }, hat_db: [-3.6, 4.9], snare: [0.58, -12.3, 0, 7.96, 0], snare_db: [-6.5, 2.8] };
+const plane = (c, a, mid) => { const v = [a.weather, a.pulse, a.lowend, a.density].map((x) => (typeof x === "number" ? x : 0.5) - mid); return c[0] + v.reduce((t, x, i) => t + c[i + 1] * x, 0); };
+const hatDb = (axes, sec) => { const c = ADAPT.hat[sec]; return c ? Math.max(ADAPT.hat_db[0], Math.min(ADAPT.hat_db[1], plane(c, axes ?? {}, 0.5))) : 0; };
+const snareDb = (axes, trim) => Math.max(ADAPT.snare_db[0], Math.min(ADAPT.snare_db[1], plane(ADAPT.snare, axes ?? {}, 0))) - (+trim || 0);
 const WARP = { styles: ["bush-prog", "swamp-dub", "zenonesque", "tech-funk"], base: 0.15, energy: 0.35, brk: 0.3 };
-const STYLE_SNARE_DB = { "bush-prog": 2.8, goa: 1.1, zenonesque: 0.7, "swamp-dub": -6.5, halftime: -20.8, "tech-funk": 2.7 };
-const UNI_LIFT = { bass: 5.2, midbass: 0.4, midbass_ans: 0.5, bubble: 1.3 }, SUB = { voice: "bass_song13", mono_trim: 0.63, gain: 0.537, cutoff: 400, body_hpf: 95, floor_hz: 41, top_hz: 55, cut_lo: 320, cut_hi: 560, weight_db: 3, rests_in: ["break"] };
+const UNI_LIFT = { bass: 5.2, midbass: 0.4, midbass_ans: 0.5, bubble: 1.3 }, SUB = { voice: "sub_song13", mono_trim: 0.63, gain: 0.537, cutoff: 400, body_hpf: 95, floor_hz: 41, top_hz: 55, cut_lo: 320, cut_hi: 560, weight_db: 3, rests_in: ["break"] };
 const TOP = { sections: ["groove", "peak"], d_min: 0.06, db: 6, hp_max: 5000 };
 const dbg = (db) => Math.pow(10, db / 20);
 const octUp = (pattern) => pattern.replace(/(^|\s)([a-g]b?)(-?\d)/g, (m, sp, n, o) => sp + n + (+o + 1));
@@ -100,9 +103,9 @@ export class Director {
     { const HR = KITS[kit.surface]?.hat_ratio; const kg = mg(kit.hits.kick), hg = mg(kit.hits.hat); if (HR != null && kg > 0 && hg > 0) { const f = dbg(HR) * kg / hg; mapHits(kit.hits, ["hat", "ohat"], gainBy(f)); } }
     { const LH = KITS[kit.surface]?.lock_hat; let acc = 1; const LA = LH?.acc_in?.[G.cur.name] ?? LH?.acc; if (LA) { let X = 0, n = 0; for (const id of ["hat", "ohat"]) for (const r of kit.A?.tracks?.[id] ?? []) for (const t of r.split(/\s+/)) if (t === "X") { X++; n++; } else if (t === "x" || t === "o") n++; acc = dbg(LA * (n ? X / n : 0)); } if (LH && (LH.sections ?? ["lock"]).includes(G.cur.name)) mapHits(kit.hits, ["hat", "ohat"], (e) => ({ ...e, g: e.g * (LH.g_in?.[G.cur.name] ?? LH.g) * acc, v: Math.max(e.v ?? 0, LH.v), ghost: 0 })); }
     { const SR = KITS[kit.surface]?.snare_ratio; const kg = mg(kit.hits.kick), sg = mg(kit.hits.snare); if (SR != null && kg > 0 && sg > 0) { mapHits(kit.hits, ["snare"], gainBy(dbg(SR) * kg / sg)); } }
-    { const HT = (STYLE_HAT_DB[A.g.track_info?.style]?.[G.cur.name] ?? 0); if (HT) { const f = dbg(HT); mapHits(kit.hits, ["hat", "ohat"], gainBy(f)); } }
+    { const HT = r2(hatDb(A.g.axes, G.cur.name)); kit.adapt = { hat_db: HT }; if (HT) { const f = dbg(HT); mapHits(kit.hits, ["hat", "ohat"], gainBy(f)); } }
     if (TOP.sections.includes(G.cur.name)) mapHits(kit.hits, ["hat", "ohat", "shaker", "ride"], (e) => ({ ...e, g: e.g * dbg(TOP.db ?? 0), p: e.p && typeof e.p.d === "number" ? { ...e.p, d: Math.max(e.p.d, TOP.d_min ?? 0), ...(typeof e.p.hp === "number" && TOP.hp_max ? { hp: Math.min(e.p.hp, TOP.hp_max) } : {}) } : e.p }));
-    { const ST = STYLE_SNARE_DB[A.g.track_info?.style] ?? 0; if (ST) mapHits(kit.hits, ["snare"], gainBy(dbg(ST))); }
+    { const ST = r2(snareDb(A.g.axes, STYLES[A.g.track_info?.style]?.set?.balance?.trim_db?.snare)); kit.adapt = { ...(kit.adapt ?? {}), snare_db: ST }; if (ST) mapHits(kit.hits, ["snare"], gainBy(dbg(ST))); }
     if (SNT !== 1) mapHits(kit.hits, ["snare"], (e) => e.m === "snare" ? gainBy(SNT)(e) : e);
     for (const id in A.out.feel ?? {}) if (kit.hits[id]) kit.hits[id] = { ...kit.hits[id], fx: { ...(kit.hits[id].fx ?? {}), ...A.out.feel[id] } };
     { const HS = KITS[kit.surface]?.hat_sec?.[G.cur.name]; if (HS) { const f = dbg(HS); mapHits(kit.hits, ["hat", "ohat"], gainBy(f)); } }

@@ -114,7 +114,10 @@ def faust_code(K, tier=0):
     c = _faust_code(K, tier)
     c = re.sub(r'sin\(2\*ma\.PI\*(ph\([^()]*\))\)', r'psin(\1)', c).replace('ma.tanh(x*(1+k*4.0))', 'ftanh(x*(1+k*4.0))')
     c = c.replace('fi.resonbp(', 'fresonbp(')
-    return c.replace('sel(n, i) =', _PSIN + 'sel(n, i) =', 1)
+    c = c.replace('pow(2.0, ', 'fexp2(')
+    c = c.replace('c_keytrack*log(fq/261.63)/log(2.0)', 'select2(c_keytrack != 0.0, 0.0, enable(c_keytrack*log(fq/261.63)/log(2.0), c_keytrack != 0.0))')
+    c = c.replace('loop(y) = sin(2*ma.PI*ph(fr,0.0) + fb*y);', 'loop(y) = fsc(ph(fr,0.0) + fb*y*0.159154943);').replace('sin(2*ma.PI*ph(f,p0) + i*fbsin(f*r, fb))', 'fsc(ph(f,p0) + i*fbsin(f*r, fb)*0.159154943)')
+    return c.replace('sel(n, i) =', _PSIN + 'fexp2(x) = p*select2(e < 0, float(1 << max(0, e)), 1.0/float(1 << max(0, 0 - e))) with { xi = floor(max(-30.0, min(30.0, x))); e = int(xi); u = max(-30.0, min(30.0, x)) - xi; p = 1.0 + u*(0.6931472 + u*(0.2402265 + u*(0.0555041 + u*(0.0096181 + u*0.0013333)))); };\n' + 'fsc(t) = y + 0.225*(y*abs(y) - y) with { v = 2.0*(t - floor(t)) - 1.0; y = -4.0*v*(1.0 - abs(v)); };\n' + 'sel(n, i) =', 1)
 def _faust_code(K, tier=0):
     F = S.FORMANTS
     NM = names(tier)

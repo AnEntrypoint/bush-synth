@@ -172,6 +172,8 @@ export const TRACK = {
 };
 export const pickW = (r, rows) => { const tot = rows.reduce((t, x) => t + Math.max(0, x.weight ?? 1), 0); let x = r() * tot; for (const row of rows) if ((x -= Math.max(0, row.weight ?? 1)) < 0) return row; return rows[rows.length - 1]; };
 export const drawN = (r, pool, lo, hi) => { const n = Math.max(0, Math.min(pool.length, Math.round(lo + (hi - lo) * r()))), p = [...pool], out = []; while (out.length < n && p.length) out.push(p.splice(Math.floor(r() * p.length), 1)[0]); return out; };
+export const SHAPE_LEAN = { "slow-burn": { hold: 1.6 }, deep: { hold: 1.2, offbeat: -1 }, "late-peak": { mutate: 1.5 }, "no-break": { mutate: 1, hits: 1 }, ascetic: { hits: -1.8 }, classic: {} };
+export const shapeLean = (name, ch) => { const L = SHAPE_LEAN[name]; if (!L) return 1; const v = { hold: ch?.melody?.hold ?? 1, offbeat: (ch?.melody?.offbeat ?? 0.5) * 2, hits: ch?.melody?.hits ?? 1, mutate: ch?.rhythm?.mutate ?? 1 }; let w = 1; for (const k in L) w *= Math.pow(Math.max(0.2, v[k]), L[k]); return Math.max(0.15, Math.min(4, w)); };
 export function withTrack(g, cycle) {
   const T = merge(TRACK, g.track ?? {});
   if (!T.on) return g;
@@ -214,6 +216,10 @@ export function withTrack(g, cycle) {
     for (const id of own) { const rowsP = PAL.parts?.[id]; if (!rowsP?.length || !P[id]) continue; const v = near(rowsP); P[id] = { ...P[id], gain: Math.round((P[id].gain ?? 0.3) * (v.gain ?? 1) * 1000) / 1000, patch: { ...(P[id].patch ?? {}), ...v.patch } }; sounds[id] = v.name; }
     if (PAL.bass?.length) { const v = near(PAL.bass); out.bass = { ...(out.bass ?? {}), gain: Math.round((out.bass?.gain ?? 0.33) * Math.min(1.6, v.gain ?? 1) * 1000) / 1000, patch_extra: { ...(out.bass?.patch_extra ?? {}), ...v.patch } }; sounds.bass = v.name; }
   }
+  { const LB = M.lead_band, L = M.lead_id && P[M.lead_id];
+    if (Array.isArray(LB) && L) { const [lo, hi] = LB, pt = { ...(L.patch ?? {}) }, cl = Math.max(L.cutoff_low ?? 0, lo * 3.6);
+      pt.hpf = Math.min(pt.hpf ?? lo, lo); pt.post_lpf = Math.max(hi * 0.9, Math.min(pt.post_lpf ?? hi, hi * 1.25));
+      P[M.lead_id] = { ...L, patch: pt, cutoff_low: Math.round(cl), cutoff_high: Math.round(Math.max(L.cutoff_high ?? 0, cl * 1.6)) }; } }
   out.melody = { ...M, parts: P }; info.voices = [...own];
   const R0 = out.rhythm ?? {}, D = { ...(R0.drums ?? {}) }, rest = [];
   const hp = pickW(r, T.hand_pick ?? [{ name: "none" }]), fam = hp.family ?? hp.name, famIds = T.hands?.[fam] ?? [], keepIds = hp.keep ? drawN(r, famIds, hp.keep, hp.keep) : famIds;
@@ -244,7 +250,7 @@ export function withTrack(g, cycle) {
   if (TOPS) for (const [id, row] of Object.entries(TOPS)) if (D[id] && D[id].energy_in !== 9) D[id] = { ...D[id], ...row };
   info.tops = TOPS ? info.style : null;
   out.rhythm = { ...R0, drums: D, patch: KP }; info.rest = rest;
-  const sh = pickW(r, T.shapes ?? [{ name: "classic" }]); info.shape = sh.name;
+  const sh = pickW(r, (T.shapes ?? [{ name: "classic" }]).map((x) => ({ ...x, weight: (x.weight ?? 1) * shapeLean(x.name, g.character) }))); info.shape = sh.name;
   out.arc = (g.arc ?? BASE.arc).map((a) => ({ ...a, bars: a.bars * (sh.bars?.[a.name] ?? 1), energy: Math.max(0.1, Math.min(1, a.energy + (sh.energy?.[a.name] ?? 0) * sp)) }));
   if (out.mood === "nervasystem" || g.mood === "nervasystem" || info.style === "goa") { const RS = out.rhythm.sections ?? R0.sections ?? {}; out.rhythm = { ...out.rhythm, sections: { ...RS, break: { ...(RS.break ?? {}), drop_span: [0, 0] } }, drums: { ...out.rhythm.drums, kick: { ...(out.rhythm.drums?.kick ?? {}), energy_in: 0 } } }; }
   { const rh = rng(g.seed, "habit", g.mood ?? "", cycle), A = out.axes ?? {}, en = c01(((A.density ?? 0.5) + (A.pulse ?? 0.5)) / 2), reg = c01(((out.root_hz ?? 43.65) - T.sub_hz[0]) / Math.max(1, T.sub_hz[1] - T.sub_hz[0])), one = (a) => a[Math.floor(rh() * a.length)];

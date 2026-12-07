@@ -5,6 +5,7 @@ const c = M.capFor(idx, bar0), P = c.cap;
 if (process.env.AIR) P.kit.air = +process.env.AIR;
 if (process.env.ONLY) { const keep = process.env.ONLY.split(","); P.parts = P.parts.filter((q) => keep.includes(q.id)); for (const sl of [P.kit.A, P.kit.B]) if (sl?.tracks) for (const k in sl.tracks) sl.tracks[k] = sl.tracks[k].map((r) => r.replace(/[xXog]/g, ".")); if (P.bass) P.bass = { ...P.bass, pattern: (P.bass.pattern ?? "").replace(/[a-g][b]?-?\d[!~?]*/g, "."), playing: false }; }
 if (process.env.SET) for (const q of P.parts) Object.assign(q, JSON.parse(process.env.SET));
+if (process.env.PSET) { const X = JSON.parse(process.env.PSET); for (const q of P.parts) if (X[q.id]) { const o = X[q.id]; for (const k in o) q[k] = typeof o[k] === "string" && o[k][0] === "*" ? (q[k] ?? 0) * +o[k].slice(1) : o[k]; } }
 for (const k of (process.env.KILL || "").split(",").filter(Boolean)) {
   if (k === "parts") P.parts = []; else if (k === "bass") P.bass = { ...P.bass, pattern: P.bass.pattern.replace(/[a-g][b]?-?\d[!~?]*/g, "."), playing: false };
   else if (k === "bed") delete P.kit.bed; else if (k === "dub") delete P.kit.dub;
@@ -34,5 +35,5 @@ let pk = 0, ss = 0; for (let i = 0; i < L.length; i++) { const m = (L[i] + R[i])
 console.log(JSON.stringify({ idx, name: c.name, bpm: c.bpm, bars: c.bars, kit: c.live?.kit,
   b20_41: sh(en(0)), sub41_55: sh(en(1)), b55_60: sh(en(2)), b60_150: sh(en(3)), b150_500: sh(en(4)), b500_2k: sh(en(5)), b2_6k: sh(en(6)), b6_16k: sh(en(7)), top2_16k: sh(en(6) + en(7)),
   w150_500: +(side[4] / Math.max(1e-12, en(4))).toFixed(3), w500_2k: +(side[5] / Math.max(1e-12, en(5))).toFixed(3), w2_6k: +(side[6] / Math.max(1e-12, en(6))).toFixed(3),
-  crest: +(20 * Math.log10(pk / Math.sqrt(ss / L.length))).toFixed(1), rmsdB: +(10 * Math.log10(ss / L.length)).toFixed(1) }));
+  crest: +(20 * Math.log10(pk / Math.sqrt(ss / L.length))).toFixed(1), crest999: (() => { const a = Float32Array.from(L, (x, i) => Math.abs((x + R[i]) / 2)).sort(); const q = a[Math.floor(a.length * 0.999)], at = L.findIndex((x, i) => Math.abs((x + R[i]) / 2) === pk); return { q: +(20 * Math.log10(q / Math.sqrt(ss / L.length))).toFixed(1), pkAt: +(at / 48000).toFixed(2) }; })(), rmsdB: +(10 * Math.log10(ss / L.length)).toFixed(1) }));
 process.exit(0);

@@ -122,7 +122,7 @@ for x in subs:
     if x[1] == 'kit': x[4] = 2
 _KV = KCHAIN + '\nklpv(v) = *(kvk * qdark(v)) : + ~ *(1 - kvk * qdark(v));\nkchainv(v) = par(c, 2, kdrv : kbody : kair : klpv(v) : khpf);\n'
 _KV += 'qz = float(qcnt % 2) * 1e-30;   // keeps the one clock counting when every drum sleeps\n'
-_KV += '\nqpan(pn) = *(cos((pn + 1) * ma.PI / 4)), *(sin((pn + 1) * ma.PI / 4));   // savi 11-27: each hit pan, rolled in the lane, constant power\nqrs(v) = select2((v < 0.6) & (qga > 0), qroom, max(qroom, qga)) with { qroom = nentry("q_room", 0, 0, 1, 0.0001); qga = nentry("q_ga", 0, 0, 1, 0.0001); };   // savi 11-27: the drum own room send: a ghost (soft hit) breathes in by q_ga, full hits by q_room\nqsend(v) = _, _ <: _, _, *(qrs(v)), *(qrs(v));\nqf(QV, g, v, age, pn) = QV(g, v) : kchainv(v) : par(c, 2, *(qamp(v, age))) : qpan(pn) : qsend(v);\nqfm(QV, g, v, age, pn) = QV(g, v) : (_, !) : kdrv : kbody : kair : klpv(v) : khpf : *(qamp(v, age)) <: qpan(pn) : qsend(v);   // savi 12-06: a drum whose synth ends <: _,_ is mono, so its chain runs once\n'
+_KV += '\nqpan(pn) = *(cos((pn + 1) * ma.PI / 4)), *(sin((pn + 1) * ma.PI / 4));\nqrs(v) = select2((v < 0.6) & (qga > 0), qroom, max(qroom, qga)) with { qroom = nentry("q_room", 0, 0, 1, 0.0001); qga = nentry("q_ga", 0, 0, 1, 0.0001); };\nqsend(v) = _, _ <: _, _, *(qrs(v)), *(qrs(v));\nqf(QV, g, v, age, pn) = QV(g, v) : kchainv(v) : par(c, 2, *(qamp(v, age))) : qpan(pn) : qsend(v);\nqfm(QV, g, v, age, pn) = QV(g, v) : (_, !) : kdrv : kbody : kair : klpv(v) : khpf : *(qamp(v, age)) <: qpan(pn) : qsend(v);\n'
 import re as _re0
 _re_mono = _re0.compile(r'process\s*=[^;]*<:\s*_\s*,\s*_\s*;')
 _Ks = sorted({x[5] for x in subs if x[1] == 'voice'} | {1, 2})
@@ -420,7 +420,7 @@ class Rack extends AudioWorkletProcessor {
       const G = (globalThis.__coralShed ??= { n: 0 });   // the tab remembers how many it had to rest, so a restarted rack starts there
       if (this.boot === undefined) this.boot = G.n || 0;
       while (this.boot > 0) { const v = pick(); if (!v) break; v.shed = true; sh.push(v); this.boot--; }
-      if (this.lean && awake > 2) { const v = pick(); if (v) { v.shed = true; sh.push(v); } }      this.secs = (this.secs || 0) + 1; if (pct > (this.lean ? 75 : 92) || (slip > 150 && this.secs > 4)) { this.calm = 0; if (pct > 150 || (slip > 400 && this.secs > 4) || ++this.hot >= 2) { this.hot = 0; for (let k = pct > 150 ? 3 : 1; k > 0; k--) { const v = pick(); if (!v) break; v.shed = true; sh.push(v); } } }   // savi 11-26: way over budget rests three a second, no 3 s wait
+      if (this.lean && awake > 2) { const v = pick(); if (v) { v.shed = true; sh.push(v); } }      this.secs = (this.secs || 0) + 1; if (pct > (this.lean ? 75 : 92) || (slip > 150 && this.secs > 4)) { this.calm = 0; if (pct > 150 || (slip > 400 && this.secs > 4) || ++this.hot >= 2) { this.hot = 0; for (let k = pct > 150 ? 3 : 1; k > 0; k--) { const v = pick(); if (!v) break; v.shed = true; sh.push(v); } } }
       else { this.hot = 0; if (pct < (this.lean ? 50 : 72) && !(this.lean && awake >= 2) && sh.length && ++this.calm >= 3) { this.calm = 0; const v = sh.pop(); v.shed = false; } }
       G.n = sh.length; G.hot = pct > 90;
       for (let k = sh.length - 1; k >= 0; k--) if (!sh[k].ready) sh.splice(k, 1);
@@ -505,7 +505,7 @@ _QF = r"""
     const qc = S ? (S.qc || 0) : (H.qc || 0), gen = S ? (S.qgen || 0) : (H.qgen || 0);
     if (!kit || !kit.p) { F.fill(-1, b, b + B); F.fill(0, b + B, b + 2 * B); if (U.on != null) F[U.on >> 2] = 0; return; }   // no room clock yet: wait, never guess the origin
     if (this.qg !== gen) { this.qg = gen; this.qw = {}; this.qq = []; this.qi = 0; }
-    const T0 = currentTime + ((kit && kit.skew) || 0), L = Math.max(1, Math.round(sr * 60 / ((this.bpm || 128) * (+(this.p || {}).grid || 4))));   // savi 12-06 (grouch.yml: a triplet run of six against the 4/4): grid = steps per beat, 4 sixteenths, 6 sixteenth-triplets
+    const T0 = currentTime + ((kit && kit.skew) || 0), L = Math.max(1, Math.round(sr * 60 / ((this.bpm || 128) * (+(this.p || {}).grid || 4))));
     const qw = this.qw ??= {}, Q = this.qq ??= []; this.qi ??= 0;
     const p = this.p || {}, key = (+p.origin || 0) + "|" + p.pattern + "|" + this.bpm + "|" + (this.playing ? 1 : 0);
     const orgOf = (n) => { let o = Math.round(qc + ((+p.origin || 0) / 1000 - T0) * sr); const lp = n * L; if (o < qc - lp) o += Math.floor((qc - o) / lp) * lp - lp; return o; };   // a loop that began long ago: the same phase, one loop back, so the clock's numbers stay small

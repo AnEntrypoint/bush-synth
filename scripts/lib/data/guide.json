@@ -122,7 +122,11 @@
               "reso_high": 0.28
             }
           },
-          "mutate_events": 2
+          "mutate_events": 2,
+          "lead_band": [
+            450,
+            2400
+          ]
         },
         "track": {
           "style_weights": {
@@ -504,7 +508,12 @@
               "gain": 0.107
             }
           },
-          "mutate_events": 3
+          "mutate_events": 3,
+          "lead_band": [
+            450,
+            2400
+          ],
+          "lead_rest": 0.25
         },
         "rhythm": {
           "ghost": 0.8,

@@ -458,7 +458,8 @@ metal = (sq(1.0)*sq(1.304) + sq(1.466)*sq(1.787) + sq(1.932)*sq(2.536)) * 0.5 + 
 env = (0.8*dec(d) + 0.25*air*dec((d*2.5)) + 0.35*dec(0.0025)) * (1 - dec(0.00025));
 ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2)), (fi.bandpass(1, hp, top) : *(1.5))
         :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
-process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+sd(n) = (0.55+0.45*nw)*n*0.6 : fi.highpass(2, hp*0.9) : *(2.2*env);
+process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);   // savi 12-06 (mrmustard "make the hats cheaper"): one filter bank for the middle, the ears split by one cheap high-passed side;   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
 """,
 }
 KICK_WIDE_DSP = """import("stdfaust.lib");
@@ -570,7 +571,8 @@ bright = dec((d*0.3));
 env = (0.5*dec((d*0.3)) + 0.5*dec(d) + 0.2*air*dec((d*2)) + 0.3*dec(0.003)) * (1 - dec(0.0003));
 ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2+0.6*bright)), (fi.bandpass(1, hp, top) : *(1.5))
         :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
-process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+sd(n) = (0.55+0.45*nw)*n*0.6 : fi.highpass(2, hp*0.9) : *(2.2*env);
+process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);   // savi 12-06 (mrmustard "make the hats cheaper"): one filter bank for the middle, the ears split by one cheap high-passed side;   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
 """
 
 def dd_clap(h, vel, acc, rng, sr):
