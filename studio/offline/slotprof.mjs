@@ -12,6 +12,8 @@ let tot = 0; const pp = pr.process.bind(pr);
 pr.process = (i, o, x) => { for (const v of Object.values(pr.voices ?? pr.v ?? {})) {} const t0 = performance.now(); const r = pp(i, o, x); tot += performance.now() - t0; return r; };
 const wrapped = new Set();
 const scan = () => { const seen = new Set(); const walk = (o, path, d) => { if (!o || typeof o !== "object" || d > 4 || seen.has(o) || ArrayBuffer.isView(o)) return; seen.add(o); const proto = Object.getPrototypeOf(o); if (proto && typeof proto.runSlot === "function" && !wrapped.has(proto)) { wrapped.add(proto); const f = proto.runSlot; proto.runSlot = function () { const t0 = performance.now(); const r = f.call(this); const nm = (this.key ?? "?") + (this.slot?.idle ? "(idle)" : ""); T[nm] = (T[nm] ?? 0) + performance.now() - t0; return r; }; } for (const k of Object.keys(o)) if (k !== "w" && k !== "F" && k !== "host") walk(o[k], path + "." + k, d + 1); }; walk(pr, "proc", 0); };
+const wrapO = (o, name) => { if (!o?.w || o.__wp) return; o.__wp = 1; const w = o.w, c = w.compute.bind(w), n = {}; for (const k in w) n[k] = w[k]; n.compute = (...a) => { const t0 = performance.now(); const r = c(...a); T[name] = (T[name] ?? 0) + performance.now() - t0; return r; }; o.w = n; };
+wrapO(pr.bus, "bus"); wrapO(pr.host, "main(kit+voices)");
 scan(); const S = +(process.env.SECS || 20);
 await H.run(S, () => scan());
 const out = { total: +(tot / (S * 10)).toFixed(2) }; for (const k in T) out[k] = +(T[k] / (S * 10)).toFixed(2);

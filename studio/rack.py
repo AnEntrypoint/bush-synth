@@ -72,12 +72,13 @@ import kit as _kit, wasm as _W
 import dawdreamer as _dd
 _band = json.loads(open(os.path.join(ROOT, 'scripts/lib/data/live-band.yml')).read())
 subs = []
+import held as _held
 for s_ in songs:
     for tid, h in (_band.get(s_, {}).get('hits') or {}).items():
         ms = sorted({t.get('m') for tk, ts in h.items() if tk != 'fx' for t in (ts if isinstance(ts, list) else [ts]) if isinstance(t, dict)})
         for m in ms:
             key = f'k:{tid}:{m}'
-            if m in _kit.DD_SYNTH and key not in [x[0] for x in subs]: subs.append([key, 'kit', m, _kit.DD_SYNTH[m], 0, 0, []])
+            if m in _kit.DD_SYNTH and key not in [x[0] for x in subs]: subs.append([key, 'kit', m, _held.held(_kit.DD_SYNTH[m]) if m in _held.MODELS else _kit.DD_SYNTH[m], 0, 0, []])
 import synth as _S
 _MODDST = {'cutoff': 2, 'reso': 3, 'vowel': 5, 'osc1_index': 8}
 def _modwrap(code, curved, init=None, nomod=False):
@@ -171,9 +172,9 @@ if _slots:
     try: _sc = json.load(open(_scache))
     except Exception: _sc = {}
     _byK = {}
-    _FIX = {'uni1_a': _uni.BASS_FIXED}
+    _FIX = {'uni1_a': _uni.BASS_FIXED, 'uni2_a': _uni.MIDBASS_FIXED, 'uni2_b': _uni.MIDBASS_FIXED}
     for _n, _K in _slots:
-        _bk = (_K, _n if _n in _FIX else '')
+        _bk = (_K, ('mb' if _n.startswith('uni2') else _n) if _n in _FIX else '')
         if _bk not in _byK:
             _ssrc = 'import("stdfaust.lib");\n' + _seq.CLOCK + '\n' + _seq.mel_code(_K) + '\ns0 = environment {\n' + _uni.faust_code_ctl(_K, 0, _FIX.get(_n, ())) + '\n};\nprocess = hgroup("s0", ' + ('(_, _)' if _K == 1 else '(_, (_' + ''.join(', _' for _ in range(2 * _K - 2)) + ' :> _))') + f' : qmel{_K} : s0.process);\n'
             _sh = _hl.sha1(_ssrc.encode()).hexdigest()[:12]
