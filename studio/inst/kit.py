@@ -457,7 +457,7 @@ sq(r) = psin((+(min(ma.SR*0.45, base*r*8.0)/ma.SR) : ma.frac) ~ *(1-tr));
 metal = (sq(1.0)*sq(1.304) + sq(1.466)*sq(1.787) + sq(1.932)*sq(2.536)) * 0.5 + (sq(1.0) + sq(1.466) + sq(1.932)) * 0.08;
 env = (0.8*dec(d) + 0.25*air*dec((d*2.5)) + 0.35*dec(0.0025)) * (1 - dec(0.00025));
 ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2)), (fi.bandpass(1, hp, top) : *(1.5))
-        :> fi.highpass(4, hp*0.85) <: _, (enable(_, lp < 19000) : fi.lowpass(2, top)) : select2(lp < 19000) : *(env);
+        :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
 sd(n) = (0.55+0.45*nw)*n*0.6 : fi.highpass(2, hp*0.9) : *(2.2*env);
 process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);   // savi 12-06 (mrmustard "make the hats cheaper"): one filter bank for the middle, the ears split by one cheap high-passed side;   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
 """,
@@ -477,7 +477,8 @@ f = tune + knockHz*dec(pt*1.7) + snapHz*dec(pt*0.55)*dec(pt*0.55);
 ph = (+(f/ma.SR) : ma.frac) ~ *(1-tr);
 env = exp(-2.3*pow(t/d, shape)) + sub*0.6*dec((d*0.8))*(1-dec(0.04));
 ft(v) = y*(27.0 + y*y)/(27.0 + 9.0*y*y) with { y = max(-3.0, min(3.0, v)); };
-body = ft(sat*sin(2*ma.PI*ph)*env)/ft(sat);
+fsin(p) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = p - 0.5; y = ba.if(x > 0.25, 0.5 - x, ba.if(x < -0.25, -0.5 - x, x)); z = 2*ma.PI*y; z2 = z*z; };
+body = ft(sat*fsin(ph)*env)/ft(sat);
 nz = no.noise;
 snap = nz : fi.highpass(2, chz) : *(dec(cms*0.001)) : *(1.6);
 k = click*(0.8 + 0.2*acc);
@@ -570,7 +571,7 @@ metal = (sq(1.0)*sq(1.304) + sq(1.466)*sq(1.787) + sq(1.932)*sq(2.536)) * 0.5 + 
 bright = dec((d*0.3));
 env = (0.5*dec((d*0.3)) + 0.5*dec(d) + 0.2*air*dec((d*2)) + 0.3*dec(0.003)) * (1 - dec(0.0003));
 ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2+0.6*bright)), (fi.bandpass(1, hp, top) : *(1.5))
-        :> fi.highpass(4, hp*0.85) <: _, (enable(_, lp < 19000) : fi.lowpass(2, top)) : select2(lp < 19000) : *(env);
+        :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
 sd(n) = (0.55+0.45*nw)*n*0.6 : fi.highpass(2, hp*0.9) : *(2.2*env);
 process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);   // savi 12-06 (mrmustard "make the hats cheaper"): one filter bank for the middle, the ears split by one cheap high-passed side;   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
 """
@@ -627,11 +628,14 @@ jf(i) = hslider("jf%i",6000,100,20000,0.01); jt(i) = hslider("jt%i",0.05,0.0005,
 sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 pos(x) = max(x, 0);
-shape1 = (1-exp(0-t/att))*exp(0-t/d);
-shape2 = (min(t/a1,1))^2*exp(0-pos(t-a1)/0.012)*0.5 + (t>=t2)*exp(0-pos(t-t2)/d);
+edec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-sso/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
+fsin(p) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = p - 0.5; y = ba.if(x > 0.25, 0.5 - x, ba.if(x < -0.25, -0.5 - x, x)); z = 2*ma.PI*y; z2 = z*z; };
+shape1 = (1-edec(att))*edec(d);
+shape2 = (min(t/a1,1))^2*select2(t < a1, edec(0.012)*exp(a1/0.012), 1)*0.5 + (t>=t2)*edec(d)*exp(t2/d);
 shape = select2(env2>0.5, shape1, shape2);
-zil(i) = sin(2*ma.PI*jf(i)*t + jp(i))*exp(0-t/jt(i)) + 0.6*(t>=jo)*sin(2*ma.PI*jf(i)*pos(t-jo) + jp(i))*exp(0-pos(t-jo)/jt(i));
-js = sum(i, 5, zil(i)) / 3 * (1-exp(0-t/0.0005));
+jph(i) = (+(jf(i)/ma.SR) : ma.frac) ~ *(1-tr);
+zil(i) = edec(jt(i))*(fsin(ma.frac(jph(i) + jf(i)*(sso - 1.0/ma.SR) + jp(i)/(2*ma.PI) + 64)) + 0.6*(t>=jo)*exp(jo/jt(i))*fsin(ma.frac(jph(i) + jf(i)*(sso - jo - 1.0/ma.SR) + jp(i)/(2*ma.PI) + 64)));
+js = sum(i, 5, zil(i)) / 3 * (1-edec(0.0005));
 ch(a, b, c) = x * shape + jing*1.1*js with {
   imp = (abs(a) < dens/ma.SR) * (0.3 + 0.7*abs(b)) * ma.signum(c);
   nz = (imp : fi.pole(gk)) * 0.35 + 0.25*c/3;
@@ -650,7 +654,9 @@ dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.0
 A(0) = 1.0; A(1) = 0.38; A(2) = 0.22; A(3) = 0.14; A(4) = 0.08;
 bend = 1 + bnd*dec(0.015);
 ph(i) = (+(mf(i)*bend/ma.SR) : ma.frac) ~ *(1-tr);
-x = sum(i, 5, A(i)*sin(2*ma.PI*ph(i) + mp(i))*exp(0-t/(d/(1+0.9*i)))) / 1.5;
+edec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-sso/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
+fsin(p) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = p - 0.5; y = ba.if(x > 0.25, 0.5 - x, ba.if(x < -0.25, -0.5 - x, x)); z = 2*ma.PI*y; z2 = z*z; };
+x = sum(i, 5, A(i)*fsin(ma.frac(ph(i) + mp(i)/(2*ma.PI)))*edec(d/(1+0.9*i))) / 1.5;
 tauS(0) = d*0.5; tauS(1) = d*0.3; tauS(2) = d*0.2; aS(0) = 1; aS(1) = 0.55; aS(2) = 0.35;
 skin(n) = n*dec(0.004) <: par(i, 3, fi.resonbp(zf(i), max(0.5, ma.PI*zf(i)*tauS(i)), 1) : *(aS(i))) :> *(6);
 slap(n) = n : fi.bandpass(2, sll, slh) : *(dec(slt)) : *(2.4);

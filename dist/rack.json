@@ -1,8 +1,8 @@
 {
   "file": "rack.wasm",
   "source": "scripts/live/rack-next.program.js",
-  "bytes": 859890,
-  "sha256": "20c9e38a501b3b0f0a7f75b606abc65479655cc6bd68b4482406ab4510503c98",
+  "bytes": 851040,
+  "sha256": "a3aef2dd93c31807d130efa6cedc3dd5f31ce4cd9aff005b5bd9e8f8ebdc7017",
   "valid": true,
   "exports": 12,
   "imports": [

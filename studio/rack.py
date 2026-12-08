@@ -72,13 +72,12 @@ import kit as _kit, wasm as _W
 import dawdreamer as _dd
 _band = json.loads(open(os.path.join(ROOT, 'scripts/lib/data/live-band.yml')).read())
 subs = []
-import held as _held
 for s_ in songs:
     for tid, h in (_band.get(s_, {}).get('hits') or {}).items():
         ms = sorted({t.get('m') for tk, ts in h.items() if tk != 'fx' for t in (ts if isinstance(ts, list) else [ts]) if isinstance(t, dict)})
         for m in ms:
             key = f'k:{tid}:{m}'
-            if m in _kit.DD_SYNTH and key not in [x[0] for x in subs]: subs.append([key, 'kit', m, _held.held(_kit.DD_SYNTH[m]) if m in _held.MODELS else _kit.DD_SYNTH[m], 0, 0, []])
+            if m in _kit.DD_SYNTH and key not in [x[0] for x in subs]: subs.append([key, 'kit', m, _kit.DD_SYNTH[m], 0, 0, []])
 import synth as _S
 _MODDST = {'cutoff': 2, 'reso': 3, 'vowel': 5, 'osc1_index': 8}
 def _modwrap(code, curved, init=None, nomod=False):
