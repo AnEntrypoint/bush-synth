@@ -5,8 +5,7 @@ export const DEFAULTS = {
   harm: { on: 1, voices: ["midbass_song12", "midbass_song13"] },
   answer: { on: 1, form: ["A", "B", "A", "C", "A", "B", "A", "D"], jobs: ["hook", "answer"] },
   dub: { on: 1, sections: ["break"], rim: "rim", rim_steps: [8], rim_hit: "X" },
-  cap: { on: 1, max: 5, keep: ["kick", "bass", "snare", "midbass", "midbass_ans"], held_jobs: ["space"], held_ids: ["bed", "sweep"],
-    sections: { peak: { late: 1, ties: 1, max: 5, kit_one: 1, keep: ["kit", "bass", "acid"], held_jobs: [], held_ids: [] } } },
+  cap: { on: 0 },
 };
 
 const HIT = /[xXoDdgO]/, NOTE = /^[a-g]b?-?\d/;
