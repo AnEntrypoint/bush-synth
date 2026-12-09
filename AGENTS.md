@@ -15,7 +15,7 @@ No comments in code or data files. Say it in names and structure. What code cann
 
 ## Equivalence with upstream
 - director.js and clock.js reproduce upstream bush-doof's sim.js and gen-band.js exactly on 841 ticks (tests/director.test.mjs). Re-capture the fixture only when upstream changes on purpose, from a copy of upstream's sim.js and gen-band.js.
-- Upstream commits pulled: up to bush-doof e736044c.
+- Upstream commits pulled: up to bush-doof a8430abe.
 - Dropped from upstream gen-band.js: the solo logic (world-only).
 
 ## WebAssembly
@@ -2432,3 +2432,7 @@ Comment prose from the upstream files this sync brought in, verbatim. Check a no
 
 ### studio/offline/nofmacpu.cpp (from studio/offline/nofmacpu.cpp)
 - include <cstddef>
+
+## Comments moved out of code (sync e736044c -> a8430abe)
+### studio/offline/_capclip.mjs (from studio/offline/_capclip.mjs)
+
