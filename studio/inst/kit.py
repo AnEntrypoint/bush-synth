@@ -555,7 +555,8 @@ dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.0
 mode(i, x) = x : fi.resonbp(mf(i), max(0.5, ma.PI*mf(i)*mt(i)), 1) : *(ma_(i));
 shell(x) = x <: par(i, 5, mode(i)) :> _ : *(8) : ma.tanh : *(dec(md));
 aw = hslider("aw",0.14,0,1,0.0001); at = hslider("at",0.07,0.01,0.3,0.00001);   // brief 11-26 3-stage hit: click 0-6 ms, body 6-45 ms, then this chamber air 45-130 ms
-ch(shared, own) = (1-st)*shared + st*own <: (shell((_*dec(te)) + kick*tr) : *(mg)), (fi.bandpass(2, clo, chi) : *(dec(ct)) : *(cg*3)), (fi.highpass(2, kf) : *(dec(kt)) : *(kg*3)), (fi.bandpass(1, 700, 6000) : *(dec(at) * (1 - dec(0.012)) * aw)) :> fi.highpass(2, hp);
+cbu = max(chi, clo * 1.01); cbf = sqrt(clo * cbu); cbq = cbf / (cbu - clo); cbp = fi.svf.bp(cbf, cbq) : fi.svf.bp(cbf, cbq) : *(1.505);   // savi 12-08: the clo..chi band as two state-variable bands; fi.bandpass(2) under a per-hit chi was unstable (nan in double, rounding noise in float), so dawdreamer and the rack never nulled
+ch(shared, own) = (1-st)*shared + st*own <: (shell((_*dec(te)) + kick*tr) : *(mg)), (cbp : *(dec(ct)) : *(cg*3)), (fi.highpass(2, kf) : *(dec(kt)) : *(kg*3)), (fi.bandpass(1, 700, 6000) : *(dec(at) * (1 - dec(0.012)) * aw)) :> fi.highpass(2, hp);
 process = no.multinoise(3) : \\(a,b,c).(ch(a,b) <: _, select2(st > 0, _, enable(ch(a,c), st > 0)));   // savi 12-07 (mrmustard: "math way more efficient"): st 0 makes both ears the same chain, so it runs once
 """
 DD_SYNTH['ohat'] = """import("stdfaust.lib");

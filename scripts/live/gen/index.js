@@ -143,6 +143,13 @@ const clearUnder = (pattern, kick, n, struck) => {
   kick.forEach((bar, bi) => bar.split(" ").forEach((k, j) => { const i = bi * n + j; if (struck(k) && t[i] && t[i] !== "." && t[i] !== "-") { t[i] = "."; let q = i + 1; while (t[q] === "-") t[q++] = "."; } }));
   return t.join(" ");
 };
+export const PSY_FORMS = {
+  classic: { lock: "call", groove: "trade", peak: "trade" },
+  "return": { groove: ["call", "reply"], peak: "trade" },
+  "twin-peak": { lock: "call", peak: ["call", "trade"] },
+  "dub-out": { lock: "call", groove: "dub", peak: "trade", break: "dub" },
+  "early-break": { lock: "call", groove: "reply", peak: "trade" },
+};
 export function section(sec) {
   let g = sec.g; const R = (...keys) => rng(g.seed, sec.idx, ...keys);
   { const OP = g.opening ?? OPENING; if (OP.on && sec.name === "intro" && g.rhythm && g.bass) g = openWith(g, sec, OP); }
@@ -247,6 +254,9 @@ export function section(sec) {
     "allpass-drop": { w: 0.8, steps: [12, 15], oct: 5, iv: [0, 12], patch: { osc1_wave: 0, noise: 0.5, phaser: 0.95, phaser_fb: 0.85, phaser_rate: 0.05, filter_mode: 1, cutoff: 900, reso: 0.45, envmod: 0, keytrack: 0, a: 0.001, d: 0.08, s: 0, r: 0.04, hpf: 250, post_lpf: 2600, pitch_env: 24, pitch_time: 0.05, lfo2_pitch: 0, formant: 0 } },
     "filter-rip": { w: 0.6, steps: [12], hold: 1, oct: 3, iv: [0], patch: { osc1_wave: 1, osc2_wave: 1, osc2_mix: 0.4, osc2_cents: 9, a: 0.002, d: 0.4, s: 0.7, r: 0.05, filter_mode: 1, cutoff: 500, reso: 0.78, envmod: 0.6, hpf: 250, post_lpf: 5500, pitch_env: 0, lfo2_shape: 0, lfo2_rate: 160, lfo2_depth: 1, lfo2_cutoff: 1.4, lfo2_pitch: 0, lfo2_vowel: 0, formant: 0, post_drive: 0.2 }, ramp: { cutoff: [500, 2400, 1.4] } },
     "dub-siren": { w: 0.9, steps: [8], hold: 1, oct: 4, iv: [0], patch: { osc1_wave: 5, osc2_mix: 0, a: 0.004, d: 0.5, s: 0.6, r: 0.3, filter_mode: 0, hpf: 200, post_lpf: 7000, drive: 0.45, chorus: 0.5, pitch_env: 24, pitch_time: 0.35, lfo2_pitch: 0, formant: 0, delay_wet: 0.3, delay_fb: 0.5, delay_pp: 1, delay_lpf: 4000, reverb_wet: 0.35 }, siren: 1 },
+    "laser-drop": { w: 1.1, steps: [12, 14], oct: 5, iv: [0, 7], patch: { osc1_wave: 6, osc1_ratio: 1.5, osc1_index: 2.5, fm_env: 1, fm_decay: 0.3, fm_fb: 0, pitch_env: -36, pitch_time: 0.25, filter_mode: 0, cutoff: 12000, reso: 0.2, envmod: 0, keytrack: 0, a: 0.001, d: 0.3, s: 0, r: 0.1, hpf: 200, post_lpf: 9000, lfo2_pitch: 0, formant: 0 } },
+    "ring-chirp": { w: 1, steps: [13, 14, 15], oct: 4, iv: [0, 7, 12], patch: { osc1_wave: 6, osc1_ratio: 7.13, osc1_index: 4, fm_env: 1, fm_decay: 0.06, fm_fb: 0.3, pitch_env: 12, pitch_time: 0.015, filter_mode: 0, cutoff: 12000, reso: 0.2, envmod: 0, keytrack: 0, a: 0.001, d: 0.07, s: 0, r: 0.03, hpf: 600, post_lpf: 11000, lfo2_pitch: 0, formant: 0 } },
+    "fm-gurgle": { w: 0.9, steps: [12], hold: 1, oct: 3, iv: [0], patch: { osc1_wave: 6, osc1_ratio: 0.5, osc1_index: 6, fm_env: 0, fm_fb: 0.15, lfo2_shape: 0, lfo2_rate: 18, lfo2_depth: 1, lfo2_cutoff: 1.2, lfo2_pitch: 0, lfo2_vowel: 0, filter_mode: 1, cutoff: 1200, reso: 0.6, envmod: 0, keytrack: 0, a: 0.005, d: 0.35, s: 0.3, r: 0.1, hpf: 250, post_lpf: 5000, pitch_env: 0, formant: 0 } },
     "tape-doppler": { w: 0.8, steps: [12], oct: 4, iv: [7], patch: { osc1_wave: 2, tape: 0.85, glide: 0.09, a: 0.01, d: 0.3, s: 0, r: 0.2, hpf: 280, post_lpf: 2900, pitch_env: -5, pitch_time: 0.2, lfo2_pitch: 0, formant: 0, dop: 1, dop_rate: 0.45, delay_wet: 0.9, delay_time: 0.115, delay_fb: 0.45, delay_pp: 1, delay_lpf: 3000 } } } };
   const PBASE = g.melody?.parts?.zapfx?.patch;
   if (PF.on && PBASE && PF.sections?.[sec.name]) { out.parts = (out.parts ?? []).filter((p) => p.id !== "zapfx");
@@ -262,22 +272,35 @@ export function section(sec) {
       out.parts = [...(out.parts ?? []), { id: "zapfx", voice: "zapfx_song12", fallback: "zapfx_song12", pattern: t.join(" "), gain: PF.shepard_gain ?? 0.062, patch: { ...PBASE, osc1_wave: 5, osc2_mix: 0, shep: 1, shep_t: shepT, ratch: 0, dop: 0, a: att, d: 0.1, s: 1, r: Math.round((0.3 + 0.7 * (1 - run)) * 100) / 100, filter_mode: 0, hpf: hp, post_lpf: lp, pitch_env: 0, formant: 0, lfo1_pitch: 0, lfo2_pitch: 0, delay_wet: 0, reverb_wet: Math.round((0.12 + 0.28 * (1 - run)) * 100) / 100 }, psyfx: ["shepard-riser"], climax: { from: Math.max(0, from) + 1, bars: len, shep_t: shepT } }];
       for (const p of out.parts) if (p.id === "screech" && p.pattern) { const q = p.pattern.trim().split(/\s+/); for (let i = Math.max(0, from) * n; i < q.length; i++) q[i] = "."; p.pattern = q.join(" "); }
     } else if (rr() < (PF.odds ?? 1) || ["lock", "groove", "peak"].includes(sec.name)) {
-      const FX = g.character?.psy?.fx ?? {}, rows = Object.entries(PF.kinds).map(([name, k]) => ({ name, ...k, weight: k.w * (FX[name] ?? 1) })).filter((x) => x.weight > 0), k1 = pickW(rr, rows), k2 = rr() < (PF.handoff ?? 0) ? pickW(rr, rows.filter((x) => x.name !== k1.name)) : null;
-      const n = g.steps || 16, bars = sec.bars || 16, every = PF.sections[sec.name], t = Array(bars * n).fill("."), rootMidi = Math.round(69 + 12 * Math.log2((g.root_hz || 49) / 440)) % 12;
+      const FX = g.character?.psy?.fx ?? {}, rows = Object.entries(PF.kinds).map(([name, k]) => ({ name, ...k, weight: k.w * (FX[name] ?? 1) })).filter((x) => x.weight > 0), k1d = pickW(rr, rows), k2d = rr() < (PF.handoff ?? 0) ? pickW(rr, rows.filter((x) => x.name !== k1d.name)) : null;
+      const A = g.arc ?? [], ka = A.length ? (((sec.idx ?? 0) % A.length) + A.length) % A.length : -1, form = A[ka]?.form, occ = ka > 0 ? A.slice(0, ka).filter((a) => a.name === sec.name).length : 0;
+      const FR = (PF.forms ?? PSY_FORMS)[form]?.[sec.name], role = (Array.isArray(FR) ? FR[Math.min(occ, FR.length - 1)] : FR) ?? (sec.name === "break" ? "dub" : undefined);
+      let k1 = k1d, k2 = k2d; if (role) { const rp = rng(g.seed, "psypair", g.mood ?? "", sec.cycle ?? 0), p1 = pickW(rp, rows), p2 = pickW(rp, rows.filter((x) => x.name !== p1.name)) ?? p1;
+        if (role === "call") { k1 = p1; k2 = null; } else if (role === "reply") { k1 = p2; k2 = p1; } else { k1 = p1; k2 = p2; } }
+      const n = g.steps || 16, bars = sec.bars || 16, every = role === "dub" ? (PF.sections[sec.name] ?? 4) * 2 : PF.sections[sec.name], t = Array(bars * n).fill("."), rootMidi = Math.round(69 + 12 * Math.log2((g.root_hz || 49) / 440)) % 12;
       const nm = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
       const throws = [];
-      const drive = ["lock", "groove", "peak"].includes(sec.name), BLp = drive ? bassTok(out) : null, step = drive ? (sec.name !== "peak" ? (PF.answer_bars ?? 2) : (c01(g.axes?.density ?? 0.5) < 0.5 ? (PF.answer_bars ?? 2) : every)) : every;
-      for (let b = step - 1, j = 0; b < bars; b += step, j++) { const k = k2 && j % 2 ? k2 : k1;
+      const drive = ["lock", "groove", "peak"].includes(sec.name), BLp = drive ? bassTok(out) : null, step = role === "dub" ? every : drive ? (sec.name !== "peak" ? (PF.answer_bars ?? 2) : (c01(g.axes?.density ?? 0.5) < 0.5 ? (PF.answer_bars ?? 2) : every)) : every;
+      const SC = Array.isArray(g.scale) && g.scale.length ? g.scale : SCALES[g.scale] ?? [0, 3, 5, 7, 10], snap = (m) => { const pc = ((m - rootMidi) % 12 + 12) % 12; let best = 0; for (const d of SC) if (Math.abs(d - pc) < Math.abs(best - pc)) best = d; return m - pc + best; };
+      const ra = rng(g.seed, "psy-answer", sec.cycle ?? 0), ansIv = [7, 12, 5][Math.floor(ra() * 3)];
+      for (let b = step - 1, j = 0; b < bars; b += step, j++) { const ph = j % 4, k = k2 && ph >= 2 ? k2 : k1;
+        let base = rootMidi; if (BLp) for (let st = n - 1; st >= 0; st--) { const m = /^([a-g]#?)/.exec(BLp[b * n + st] ?? ""); if (m) { const pc = NAMES.indexOf(m[1].toUpperCase()); if (pc >= 0) base = pc; break; } }
+        const bend = ph === 1 ? -2 : ph >= 2 ? ansIv : 0;
         let at = k.steps; if (BLp) { const on = (st) => /^[a-g]/.test(BLp[b * n + st] ?? ""); let lo = -1; for (let st = 0; st < n; st++) if (on(st)) lo = st;
           const free = []; for (let st = Math.max(lo + 1, n >> 1); st < n && free.length < k.steps.length; st++) if (!on(st)) free.push(st); if (free.length === k.steps.length) at = free;
           else { at = null; for (let st = n - 1; st > (n >> 1) && !at; st--) if (on(st - 1) && !on(st)) { const run = []; for (let x = st; x < n && !on(x) && run.length < k.steps.length; x++) run.push(x); if (run.length) at = run; } if (!at) continue; } }
-        at.forEach((st, i) => { if (st < n) t[b * n + st] = nm(rootMidi + 12 * (k.oct + 1) + (k.iv[i % k.iv.length] ?? 0)); }); if (k.hold) for (let st = at[at.length - 1] + 1; st < n && !(BLp && /^[a-g]/.test(BLp[b * n + st] ?? "")); st++) t[b * n + st] = "-"; throws.push(b); }
+        at.forEach((st, i) => { if (st < n) t[b * n + st] = nm(snap(base + 12 * (k.oct + 1) + bend + (k.iv[i % k.iv.length] ?? 0))); });
+        if (ph === 3 && !k.hold) { const nt = t[b * n + at[0]]; for (let st = at[at.length - 1] + 1; st < n; st++) if (!(BLp && /^[a-g]/.test(BLp[b * n + st] ?? ""))) t[b * n + st] = nt; }
+        if (k.hold) for (let st = at[at.length - 1] + 1; st < n && !(BLp && /^[a-g]/.test(BLp[b * n + st] ?? "")); st++) t[b * n + st] = "-"; throws.push({ b, ans: ph >= 2, ph }); }
       const lz = laserOf(g, sec, k1.patch, rootMidi, rr);
       const SIR = (k1.siren || k2?.siren) ? (() => { const e = c01(sec.energy ?? 0.5), beat = 60 / (sec.bpm || 132), take = e < 0.4 ? "warp" : e < 0.75 ? "long" : "whoop";
         return { pitch_env: Math.round(12 + 12 * e), pitch_time: take === "whoop" ? 0.18 : take === "long" ? 0.45 : 0.9, r: take === "whoop" ? 0.2 : 0.6, delay_time: Math.round(beat / 8 * 1000) / 1000, reverb_size: sec.name === "break" ? 0.85 : 0.5, hpf: Math.round(Math.max(200, (g.root_hz || 49) * 4) * (1 + 0.5 * e)) }; })() : {};
       const sweeps = {}; for (const [key, ends] of Object.entries(k1.sweep ?? {})) sweeps[key] = [ends[0], ends[1]];
-      const EC = g.character?.psy ?? {}; sweeps.delay_wet = [0.04, 0.04, ...throws.map((b) => ({ at: b, bars: 1, to: EC.throw_wet ?? 0.35, curve: 0.25 }))]; if (k1.ramp) Object.assign(sweeps, ripOf(sec, k1, throws, bars, every, rr));
-      out.parts = [...(out.parts ?? []), { id: "zapfx", voice: "zapfx_song12", fallback: "zapfx_song12", pattern: t.join(" "), gain: Math.round(Math.min(k1.gain ?? 0.3, k2?.gain ?? 0.3) * (drive ? 2 : 1) * 1000) / 1000, patch: { ...PBASE, ...((k1.patch.s ?? 0) === 0 ? { body: PF.body ?? 0.08, body_lvl: PF.body_lvl ?? 0.35, level: PF.body_trim ?? 0.72 } : {}), ...k1.patch, ...lz, ...SIR, delay_wet: 0.04, delay_fb: EC.echo_fb ?? 0.55, delay_pp: 1, reverb_wet: 0.12 }, sweeps, psyfx: k2 ? [k1.name, k2.name] : [k1.name] }];
+      const EC0 = g.character?.psy ?? {}, EC = role === "dub" ? { ...EC0, throw_wet: Math.min(0.7, (EC0.throw_wet ?? 0.35) * 1.4), echo_fb: Math.min(0.8, (EC0.echo_fb ?? 0.55) + 0.1) } : EC0; sweeps.delay_wet = [0.04, 0.04, ...throws.map(({ b, ans }) => ({ at: b, bars: 1, to: Math.min(0.75, (EC.throw_wet ?? 0.35) * (ans ? 1.5 : 0.4)), curve: 0.25 }))];
+      sweeps.reverb_wet = [0.08, 0.08, ...throws.map(({ b, ans }) => ({ at: b, bars: 1, to: ans ? 0.45 : 0.06, curve: 0.25 }))]; sweeps.lfo1_pan = [0.15, 0.15, ...throws.map(({ b, ans }) => ({ at: b, bars: 1, to: ans ? 0.95 : 0.15, curve: 0.25 }))]; if (k1.ramp) Object.assign(sweeps, ripOf(sec, k1, throws.map((x) => x.b), bars, every, rr));
+      { const fb0 = EC.echo_fb ?? 0.55, fz = Math.min(0.88, fb0 + 0.25 + 0.08 * c01(sec.energy ?? 0.5)); sweeps.delay_fb = [fb0, fb0, ...throws.map(({ b, ph }) => ({ at: b, bars: 1, to: ph === 3 ? fz : fb0, curve: ph === 3 ? 2 : 0.25 }))];
+        sweeps.reverb_size = [0.45, 0.45, ...throws.map(({ b, ans }) => ({ at: b, bars: 1, to: ans ? 0.92 : 0.35, curve: 0.25 }))]; }
+      out.parts = [...(out.parts ?? []), { id: "zapfx", voice: "zapfx_song12", fallback: "zapfx_song12", pattern: t.join(" "), gain: Math.round(Math.min(k1.gain ?? 0.3, k2?.gain ?? 0.3) * (drive ? 2 : 1) * 1000) / 1000, patch: { ...PBASE, ...((k1.patch.s ?? 0) === 0 ? { body: PF.body ?? 0.08, body_lvl: PF.body_lvl ?? 0.35, level: PF.body_trim ?? 0.72 } : {}), ...k1.patch, ...((gw) => { const q = k1.patch, o = {}; if (q.osc1_index) o.osc1_index = Math.round(q.osc1_index * (0.7 + 0.6 * gw) * 100) / 100; if (q.phaser_fb) o.phaser_fb = Math.round(Math.min(0.95, q.phaser_fb * (0.8 + 0.25 * gw)) * 100) / 100; if (q.formant) o.formant = Math.round(Math.min(1, q.formant * (0.8 + 0.3 * gw)) * 100) / 100; return o; })(A.length > 1 && ka >= 0 ? ka / (A.length - 1) : 0.5), ...lz, ...SIR, delay_wet: 0.04, delay_fb: EC.echo_fb ?? 0.55, delay_pp: 1, reverb_wet: 0.12 }, sweeps, psyfx: k2 ? [k1.name, k2.name] : [k1.name], ...(role ? { psy_role: role, form } : {}) }];
     }
   }
 
@@ -307,7 +330,7 @@ export function section(sec) {
   if (BT.on && sec.name === "break" && out.parts?.length) {
     const cy = Math.max(0, Math.floor(sec.cycle ?? 0)), form = Math.floor(rng(g.seed, "breakform", cy, sec.idx ?? 0)() * 3), n = g.steps || 16, bars = sec.bars || 16;
     const keep = (id) => id === "sub" || id === "bubble", lay = out.parts.filter((p) => !keep(p.id) && p.pattern);
-    const drop = form === 1 ? (lay.find((p) => p.id === "zapfx") ?? lay.find((p) => p.id === "sweep")) : form === 2 ? (lay.find((p) => p.id === "sweep") ?? lay.find((p) => p.id === "bed")) : null;
+    const drop = form === 1 ? (lay.find((p) => p.id === "zapfx" && p.psy_role !== "dub") ?? lay.find((p) => p.id === "sweep")) : form === 2 ? (lay.find((p) => p.id === "sweep") ?? lay.find((p) => p.id === "bed")) : null;
     if (drop && out.parts.filter((p) => !keep(p.id)).length > 1) out.parts = out.parts.filter((p) => p !== drop);
     const mel = out.parts.filter((p) => p.pattern && p.id !== "sub"), k = mel.length;
     if (k > 1 && bars >= 8) { const ROT = ["bubble", "sweep", "zapfx", "bed"], ri = (p) => { const x = ROT.indexOf(p.id); return x < 0 ? 4 : x; }; mel.sort((a, b) => ri(a) - ri(b)); mel.push(...mel.splice(0, cy % k)); const lead = 0, step = Math.max(1, Math.floor(bars / (k + 1) / 2) * 2);
@@ -339,7 +362,7 @@ export function section(sec) {
   const er = rng(hash(`${g.seed ?? 0}|screech-echo|${sec.cycle ?? 0}`)), eDry = er() < ECHO.dry, eStep = ECHO.steps[Math.floor(er() * ECHO.steps.length)], eWet = ECHO.wet[0] + er() * (ECHO.wet[1] - ECHO.wet[0]), eFb = ECHO.fb[0] + er() * (ECHO.fb[1] - ECHO.fb[0]);
   for (const p of out.parts ?? []) if (p.id === "screech") { if (p.patch) { p.patch.delay_wet = eDry ? 0 : r2(eWet); p.patch.delay_fb = r2(eFb); if (p.patch.delay_time && !eDry) p.patch.delay_time = Math.min(1.5, Math.round(p.patch.delay_time * eStep / ECHO.from * 1000) / 1000); }
     const dw = p.sweeps?.delay_wet; if (Array.isArray(dw)) p.sweeps.delay_wet = dw.map((x) => (typeof x === "number" ? (eDry ? 0 : Math.min(x, 0.2)) : x && typeof x === "object" ? { ...x, to: eDry ? 0 : Math.min(x.to ?? 0, 0.2) } : x)); }
-  const SW = g.snarework ?? { on: 1, straight: 1, drag: 0, fill_every: 32, roll_every: 64, break_roll: 2 };
+  const SW = g.snarework ?? { on: 1, straight: 1, drag: 0, fill_every: 32, roll_every: 64, break_roll: 4, build: 8, into: 16, intro: "x" };
   { const AR0 = g.arc ?? [], nx0 = AR0.length ? AR0[((sec.idx ?? 0) + 1) % AR0.length] : null;
     if (SW.on && out.tracks && ["break", "lock"].includes(sec.name) && (nx0?.name ?? nx0) === (AR0.some((x) => (x?.name ?? x) === "peak") ? "peak" : "groove") && sec.bars && !(out.tracks.snare ?? []).length) out.tracks.snare = Array.from({ length: sec.bars }, () => Array(g.steps || 16).fill(".").join(" ")); }
   if (SW.on && out.tracks?.snare?.length && sec.bars) {

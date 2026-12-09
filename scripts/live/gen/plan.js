@@ -248,14 +248,18 @@ export function withTrack(g, cycle) {
     if (Array.isArray(LB) && L) { const [lo, hi] = LB, pt = { ...(L.patch ?? {}) }, cl = Math.max(L.cutoff_low ?? 0, lo * 3.6);
       pt.hpf = Math.round(Math.min(pt.hpf ?? lo, lo * 0.6)); pt.post_lpf = Math.round(Math.max(hi * 1.5, Math.min(pt.post_lpf ?? hi * 2, hi * 2.5)));
       P[M.lead_id] = { ...L, patch: pt, cutoff_low: Math.round(cl), cutoff_high: Math.round(Math.max(L.cutoff_high ?? 0, cl * 1.6)) }; } }
-  if (T.motif !== 0) { const ch = g.character?.melody ?? {}, lean = (ch.lean ?? [0, 4, 6]).filter((d) => typeof d === "number"), len = Math.max(3, Math.min(6, Math.round(3 + 2 * (ch.hits ?? 1) * r()))), mot = [0];
+  if (T.motif !== 0) { const ch = g.character?.melody ?? {}, lean = [...new Set((ch.lean ?? [0, 4, 6]).filter((d) => typeof d === "number").map((d) => Math.max(0, Math.min(7, Math.round(d)))))], len = Math.max(3, Math.min(6, Math.round(3 + 2 * (ch.hits ?? 1) * r()))), mot = [0];
     for (let i = 1; i < len; i++) { const leap = r() < (ch.leap ?? 0.5) / ((ch.leap ?? 0.5) + (ch.step ?? 0.5)), prev = mot[i - 1];
       let d = leap ? lean[Math.floor(r() * lean.length)] ?? 4 : Math.max(0, Math.min(7, prev + (r() < 0.5 ? -1 : 1))); if (d === prev && i > 1 && mot[i - 2] === prev) d = (prev + 2) % 7; mot.push(d); }
     const jobs = M.jobs ?? {}, shift = r() < 0.5 ? 3 : 4; let rot = 1;
     for (const id of Object.keys(P)) { if (!own.has(id) || !Array.isArray(P[id]?.cell_degrees) || id === "bubble") continue;
       const job = jobs[id]?.job, cd = id === M.lead_id ? mot : job === "answer" ? mot.map((d) => (d + shift) % 7) : mot.map((_, i) => mot[(i + rot++) % mot.length]);
-      P[id] = { ...P[id], cell_degrees: cd, cell_size: Math.min(P[id].cell_size ?? 2, cd.length) }; }
+      P[id] = { ...P[id], cell_degrees: cd, cell_size: Math.min(P[id].cell_size ?? 2, cd.length), ...(id === M.lead_id || job === "answer" ? { motif: cd } : {}) }; }
     info.motif = mot; }
+  if (T.groove_draw !== 0) { const GR = { straight: [1, 0.3, 0.7, 0.3], offbeat: [0.3, 0.4, 1, 0.4], tresillo: [1, 0.2, 0.2, 1, 0.2, 0.2, 1, 0.2], push: [0.6, 0.2, 0.5, 1], dub: [1, 0.1, 0.1, 0.1, 0.2, 0.1, 0.9, 0.1] }, keys = Object.keys(GR), out2 = {};
+    for (const id of Object.keys(P)) { if (!own.has(id) || !P[id] || P[id].cycle_steps > 32) continue; const rg = rng(g.seed, "song-groove", g.mood ?? "", cycle, id), k = keys[Math.floor(rg() * keys.length)];
+      P[id] = { ...P[id], hits: r2(Math.max(1, (P[id].hits ?? 4) * (0.75 + 0.55 * rg()))), euclid: r2(Math.max(0, Math.min(1, (P[id].euclid ?? 0.5) + (rg() - 0.5) * 0.5))), step_weight: GR[k] }; out2[id] = k; }
+    info.grooves = out2; }
   out.melody = { ...M, parts: P }; info.voices = [...own];
   const R0 = out.rhythm ?? {}, D = { ...(R0.drums ?? {}) }, rest = [];
   const hl = Math.max(0.25, Math.min(4, g.character?.rhythm?.hands ?? 1)), hp = pickW(r, (T.hand_pick ?? [{ name: "none" }]).map((x) => ({ ...x, weight: (x.weight ?? 1) * (x.name === "none" ? 1 / hl : hl) }))), fam = hp.family ?? hp.name, famIds = T.hands?.[fam] ?? [], keepIds = hp.keep ? drawN(r, famIds, hp.keep, hp.keep) : famIds;
@@ -351,8 +355,24 @@ export function applyAxes(g) {
   return out;
 }
 
+export const FORMS = {
+  classic: { mid: ["lock", "groove", "break", "peak"], w: () => 1 },
+  "return": { mid: ["groove", "break", "groove", "peak"], w: (d, p, wx) => 0.5 + 0.7 * wx },
+  "twin-peak": { mid: ["lock", "peak", "break", "peak"], w: (d, p) => 0.25 + 0.9 * d * p, lift: [0, -0.1, 0, 0.05], scale: [1, 0.6, 1, 0.75] },
+  "dub-out": { mid: ["lock", "groove", "peak", "break"], w: (d, p, wx) => 0.25 + 0.8 * wx * (1 - d) },
+  "early-break": { mid: ["lock", "break", "groove", "peak"], w: (d, p) => 0.35 + 0.45 * (1 - p) },
+};
+function formOf(g, cycle, raw) {
+  const F = g.forms ?? FORMS, ok = raw.length === 6 && raw[0].name === "intro" && raw[5].name === "outro";
+  if (!ok || g.form === "off") return raw;
+  const A = g.axes ?? {}, d = c01(A.density ?? 0.5), p = c01(A.pulse ?? 0.5), wx = c01(A.weather ?? 0.5), by = Object.fromEntries(raw.map((a) => [a.name, a]));
+  const keys = Object.keys(F).filter((k) => F[k].mid.every((n) => by[n])), ws = keys.map((k) => Math.max(0, typeof F[k].w === "function" ? F[k].w(d, p, wx) : +F[k].w || 0)), tot = ws.reduce((a, b) => a + b, 0);
+  let x = rng(g.seed, "form", cycle)() * tot, key = g.form && F[g.form] ? g.form : keys[keys.length - 1]; if (!(g.form && F[g.form])) for (let i = 0; i < keys.length; i++) { x -= ws[i]; if (x <= 0) { key = keys[i]; break; } }
+  const f = F[key], mid = f.mid.map((n, i) => ({ ...by[n], bars: Math.max(8, Math.round((by[n].bars * (f.scale?.[i] ?? 1)) / 8) * 8), energy: c01(by[n].energy + (f.lift?.[i] ?? 0)), form: key }));
+  return [{ ...by.intro, form: key }, ...mid, { ...by.outro, form: key }];
+}
 export function arcOf(g, cycle) {
-  const m = Array.isArray(g.arc_minutes) ? g.arc_minutes : null, nb = Array.isArray(g.arc_bars) ? g.arc_bars : null, raw = g.arc ?? BASE.arc;
+  const m = Array.isArray(g.arc_minutes) ? g.arc_minutes : null, nb = Array.isArray(g.arc_bars) ? g.arc_bars : null, raw = formOf(g, cycle, g.arc ?? BASE.arc);
   if (!nb && (!m || !(m[1] > 0))) { const TL = g.track_bars ?? [210, 290];
     return fitTotal(raw.map((a) => (a.name === "break" && g.track_info?.style === "zenonesque" ? { ...a, bars: g.dub_break_bars ?? 32 } : { ...a, bars: Math.max(a.bars, IO_FLOOR(g)[a.name] ?? 0) })), Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, IO_FLOOR(g)); }
   const L = nb ?? m, lo = Math.max(1, Math.min(L[0], L[1])), hi = Math.max(lo, L[1]), u = lo + (hi - lo) * rng(g.seed, "length", cycle)();

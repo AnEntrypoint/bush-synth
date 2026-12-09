@@ -17,10 +17,10 @@ const patchHits = (hits, patch) => {
   return out;
 };
 const HAND = ["congahi", "congalo", "bongo", "wood", "wood_g", "wood_a", "wood_b"], TUNES = [0.71, 0.8, 0.89, 1, 1.12, 1.26, 1.41], RINGS = [0.55, 0.75, 1, 1.35, 1.8];
-const ZAP = { on: 1, peak_db: -19, rich_db: -13.5, sine_db: -25 };
+const ZAP = { on: 1, peak_db: -16, rich_db: -13.5, sine_db: -25 };
 const AIR = { mid: 0.55, span: 3.3 }, LEVEL = { kit_db: 4, bass_db: 5 };
 const lift = (en, db) => Math.pow(10, (c01(en ?? AIR.mid) - AIR.mid) * db / 20);
-const ADAPT = { hat: { groove: [2.32, -4.41, 3.83, -7.92, 9.11], lock: [-0.04, -3.95, 4.4, -11.68, 10.6], peak: [0.9, -5.04, -2.02, 3.85, 2.58] }, hat_db: [-3.6, 0], snare: [0.58, -12.3, 0, 7.96, 0], snare_db: [-6.5, 2.8] };
+const ADAPT = { hat: { groove: [2.32, -4.41, 3.83, -7.92, 9.11], lock: [-0.04, -3.95, 4.4, -11.68, 10.6], peak: [0.9, -5.04, -2.02, 3.85, 2.58] }, hat_db: [-3.6, 0], snare: [0.58, -12.3, 0, 7.96, 0], snare_db: [-3.5, 5.8] };
 const plane = (c, a, mid) => { const v = [a.weather, a.pulse, a.lowend, a.density].map((x) => (typeof x === "number" ? x : 0.5) - mid); return c[0] + v.reduce((t, x, i) => t + c[i + 1] * x, 0); };
 const hatDb = (axes, sec) => { const c = ADAPT.hat[sec]; return c ? Math.max(ADAPT.hat_db[0], Math.min(ADAPT.hat_db[1], plane(c, axes ?? {}, 0.5))) : 0; };
 const snareDb = (axes, trim) => Math.max(ADAPT.snare_db[0], Math.min(ADAPT.snare_db[1], plane(ADAPT.snare, axes ?? {}, 0))) - (+trim || 0);

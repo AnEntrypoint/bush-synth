@@ -20,6 +20,7 @@ const motifOf = (P, cycleSteps, hits, pool, r) => {
   }
   scored.sort((a, b) => b.score - a.score || a.s - b.s);
   const steps = scored.slice(0, hits).map((x) => x.s).sort((a, b) => a - b);
+  const MO = numbers(P.motif); if (MO.length > 1 && MO.every((d) => pool.includes(d))) return { steps, cell: MO, from, to };
   const cell = [r() < (P.root_start ?? 1) ? pool[0] : pick(r, pool)];
   for (let i = 1; i < whole(P.cell_size, 1, 64); i++) { const was = cell[i - 1], k = pool.indexOf(was); cell.push(k >= 0 && r() < (P.step_odds ?? 0) ? pool[clamp(k + (r() < 0.5 ? -1 : 1), 0, pool.length - 1)] : pick(r, pool)); }
   return { steps, cell, from, to };
