@@ -46,7 +46,7 @@ No comments in code or data files. Say it in names and structure. What code cann
 
 ## Build policy
 - Pages does not build, so every change that reaches the rack or the voices is built here before it is pushed: studio/wasm.py (voices, preview.program.js), studio/rack.py (rack-next.program.js), then scripts/build-wasm.mjs (dist/rack.wasm, dist/rack.json).
-- The build runs on Kaggle (kaggle/run.py, kernel admincoas/bush-synth-dawdreamer) from a fresh bush-synth-src dataset version, or locally with the Python 3.11 DawDreamer build. The Kaggle build of commit 1287418's sources gave rack-next.program.js and voices.json byte-identical to the local build; preview.program.js differs only in its WASM blobs.
+- The build runs on Kaggle under the heclgang account (GPU kernel heclgang/bush-synth-dawdreamer, datasets heclgang/bush-synth-src and heclgang/dawdreamer-wheel-cp313-pypi; kaggle/run.py) from a fresh bush-synth-src dataset version, or locally with the Python 3.11 DawDreamer build. The Kaggle build of commit 1287418's sources gave rack-next.program.js and voices.json byte-identical to the local build; preview.program.js differs only in its WASM blobs.
 
 ## Regenerating the rack
 - studio/rack.py rebuilds scripts/live/rack-next.program.js and wasm.py rebuilds scripts/preview.program.js; both import DawDreamer 0.9.0.
@@ -2696,3 +2696,7 @@ Comment prose from the upstream files this sync brought in, verbatim. Faust trai
 - savi 12-07 (cleanup): the hat's six level rules (kick ratio, lock level, axis trim, top lift, section, material) are one gain list, multiplied in order, applied once
 - savi 12-06: the call and answer step through their palettes like the bass
 - savi 12-06: one part per voice, the sub first, then the cheapest free song voice, a uni slot last: a beatbox call, a lite bass and the sub all asked for bass_song13 and the rack stalled at 493%
+
+## Kaggle build (heclgang, GPU)
+- Account: heclgang, deliberately (GPU kernel). The admincoas datasets and kernel are not visible to it.
+- Run 12-10 (kernel heclgang/bush-synth-dawdreamer, Tesla T4): studio/wasm.py and studio/rack.py exit 0. rack-next.program.js sha256 ce9964e1 equals the committed file byte for byte; voices.json 3f72b9be equals local. preview.program.js differs only in WASM blobs.
