@@ -167,6 +167,7 @@ export const MELODY = {
   fm: 1, fm_low_energy: 0.7, fm_high_energy: 1.25, fm_params: ["osc1_index", "osc2_index"],
   space: 1, space_low_energy: 1.5, space_high_energy: 0.6, feedback: 1, reverb: 0, drive: 0,
   slide: 1, accent: 1, soft: 0.35, soft_low_energy: 1.4, soft_high_energy: 0.7, mutate_events: 2, mutate_move: 0.5,
+  range: { on: 1, jobs: ["hook", "answer"], span_low: 17, span_high: 24, peak_open: 4, energy_open: 2, span_max: 28, anchor: 0.35, chord_degrees: [0, 2, 4], strong_steps: 8, state_every: 2, develop: { keep: 2, transpose: 3, invert: 1.5, expand: 1, retro: 1 }, transpose: [1, 2, -1, 3, -2, 4], expand: 1.5, contour_bars: [8, 16], contour_peak: [0.5, 0.8], reach_low: 2, reach_high: 6, peak_reach: 2, settle: 0.85, passing: 0.45, neighbour: 0.4, chroma: 0.05, chroma_below: 0.7, displace: 0.09, displace_low: 0.4, vary: 0.5 },
   talk: { on: 1, sections: ["lock", "groove", "peak"], join_low: 0.5, join_high: 0.95, turn_bars: 2, keep_low: 0.35, keep_high: 0.65, gap_low: 3, gap_high: 5, burst_low: 2, burst_high: 4, echo_steps: [1.5, 3, 4.5, 6, 9, 12], echo_share: 0.5, echo_floor: 0.06, fb_max: 0.6 },
   limits: {
     cutoff: [40, 12000], reso: [0, 0.95], envmod: [0, 6], osc1_index: [0, 8], osc2_index: [0, 8],
@@ -261,7 +262,6 @@ export const MELODY = {
       cell_degrees: [0, 4, 1, 6], cell_size: 2, sample_hold: 0, leap: 0.1, leap_octaves: 1,
       hold_steps: 48, slide: 0.3, slide_reach: 64, accent: 0, phrase_accent: 0.2,
       speak_bars: [0, 1, 2, 3], solo_bars: [], solo_octave: 0, solo_keep: 1, enter_share: 0,
-
       by_style: { "bush-prog": { sections: ["intro", "lock", "groove", "peak", "break", "outro"], odds: 1, speak_bars: [2, 3], phrase_bars: 4, cutoff_low: 260, cutoff_high: 1100, vowel_env: 0.5 } },
       fill: 0, fill_lines: [[0]], fill_stride: 4, drop: 0, drop_steps: 4,
       cutoff_low: 300, cutoff_high: 1700, closed_share: 0.4, reso_low: 0.5, reso_high: 0.95, delay_steps: 1.5,
@@ -283,7 +283,6 @@ export const MELODY = {
       cell_degrees: [0, 0, 4, 2, 6], cell_size: 3, sample_hold: 0.08, leap: 0.06, leap_octaves: 1,
       hold_steps: 1, slide: 0.1, slide_reach: 2, accent: 0.1, phrase_accent: 0.6,
       speak_bars: [0, 1, 2, 3], solo_bars: [], solo_octave: 0, solo_keep: 1, enter_share: 0,
-
       by_style: { "bush-prog": { sections: ["intro", "lock", "groove", "peak", "break", "outro"], odds: 1, speak_bars: [2, 3], phrase_bars: 4, cutoff_low: 260, cutoff_high: 1100, vowel_env: 0.5 } },
       fill: 0.15, fill_lines: [[4, 0], [6, 0], [0, 0, 0]], fill_stride: 2, drop: 0.5, drop_steps: 4,
       cutoff_low: 220, cutoff_high: 900, closed_share: 0.55, reso_low: 0.5, reso_high: 0.62, delay_steps: 3, lfo1_steps: 32,

@@ -1,6 +1,6 @@
 import { NAMES, seeded, clamp, r2, c01, tok } from "./seed.js";
 const bassTok = (out) => tok(out.bass?.pattern);
-import { rhythm, shadow, handFollow } from "./rhythm.js";
+import { rhythm, shadow, handFollow, groove } from "./rhythm.js";
 import { bass } from "./bass.js";
 import { melody, BED_PATCH } from "./melody.js";
 import { psy } from "./psy.js";
@@ -549,6 +549,7 @@ export function section(sec) {
   shadow(g, sec, R, out);
   handFollow(g, sec, out);
   answerGap(sec, out, g.steps || 16);
+  groove(g, sec, out);
   return out;
 }
 function answerGap(sec, out, n) {

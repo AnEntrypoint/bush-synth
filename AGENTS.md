@@ -15,7 +15,7 @@ No comments in code or data files. Say it in names and structure. What code cann
 
 ## Equivalence with upstream
 - director.js and clock.js reproduce upstream bush-doof's sim.js and gen-band.js exactly on 841 ticks (tests/director.test.mjs). Re-capture the fixture only when upstream changes on purpose, from a copy of upstream's sim.js and gen-band.js.
-- Upstream commits pulled: up to bush-doof 4c9e04eb.
+- Upstream commits pulled: up to bush-doof 51d29304.
 - Dropped from upstream gen-band.js: the solo logic (world-only).
 
 ## WebAssembly
@@ -2700,3 +2700,112 @@ Comment prose from the upstream files this sync brought in, verbatim. Faust trai
 ## Kaggle build (heclgang, GPU)
 - Account: heclgang, deliberately (GPU kernel). The admincoas datasets and kernel are not visible to it.
 - Run 12-10 (kernel heclgang/bush-synth-dawdreamer, Tesla T4): studio/wasm.py and studio/rack.py exit 0. rack-next.program.js sha256 ce9964e1 equals the committed file byte for byte; voices.json 3f72b9be equals local. preview.program.js differs only in WASM blobs.
+
+## Comments moved out of code (sync 4c9e04eb -> 51d29304)
+Comment prose from the generator files this sync brought in, verbatim. Check a note against the code before relying on it.
+
+### scripts/live/gen/defaults.js
+- every generator layer's default knobs, apart from the generators so the clock loads only these
+- savi 12-07 (mrmustard: hand drums double the bass groove, congas sparse)
+- mrmustard 11-28 "tight and dry instead of rolling off"
+- mrmustard 11-29 "distorted basses are extremely uncommon in this genre": clean, harmonics from the open filter and waveforms
+
+### scripts/live/gen/index.js
+- savi 12-07 (mrmustard: one shared rounding/clamp path)
+- savi 12-07 (mrmustard: one bass-line reader)
+- savi 12-07 (mrmustard: "a driving kick/snare 4 on the floor, which we're never getting"): lock, groove and peak drive on a four-on-the-floor kick; the turns, vacuums and stack cut their holes after
+- savi 12-06 (grouch.yml "dub siren whoop"): a folded sine swept up, megaphone high-pass, a short tempo echo
+- savi 12-09 (mrmustard: psy "about 50% there"): three new families
+- Shepard riser: three sines an octave apart climb in Faust, the top one fading as a new one enters at the bottom; held the whole break
+- savi 12-07 (mrmustard: psy answers the bass): every driving section answers
+- savi 12-08 (mrmustard: "psy call-and-response that changes with the layout"): a track draws one pair of effects and the arc form decides
+- how they talk across it: one calls alone early, the pair trades later, a section after the break replies with the order swapped, dub-out spaces them wide and wet
+- savi 12-09 round 4: intro and outro get a far-off wet call every 8 bars, answered from the trees   // savi 12-09: every break swells wet into the drop
+- savi 12-07 (mrmustard: "make the psy call-and-response audible in the driving sections, the way I want psy to answer the bass"): in lock, groove and peak the effects
+- come twice as often and land in the gap after the bass's last note of that bar, so each throw answers the line it follows; the effect plays 6 dB hotter there
+- savi 12-07 (mrmustard: psy answers the bass, audibly): one answer every 2 bars in lock and groove, and in the peaks of sparse tracks, which have the gaps and the load room   // savi 12-07: the peak is already full, its psy keeps the gap placement and the lift but not the doubled rate: dirty-hippy peak 2 ran 31.8-36.6% doubled
+- savi 12-09 round 4: a track talks in 4- or 8-bar sentences; the 8-bar one's second answer climbs a 3rd   // savi 12-09 (mrmustard: psy 50% there): a 4-bar sentence: call, call bent, answer up a 5th/octave/4th off the bass's last note, then a stutter turnaround
+- savi 12-07 (mrmustard: "psychedelic effects ... should also call and respond"): two effects trade phrase ends, a call then its answer
+- savi 12-07 (mrmustard: psy answers the bass): no room after the last note: the answer takes the latest gap after a bass note, never over the bass
+- savi 12-09 round 5: a one-note effect answers with a pickup from a step below, so the answer is a gesture, not a blip
+- grouch.yml adapt: sweep 12+12*energy semis, echo beat/8, take by energy, wider room in the break
+- savi 12-09 round 5: an effect keeps its own echo and room; the dialogue only adds wet on top (tape-doppler had lost its 0.9 echo to a flat 0.04)
+- savi 12-09: the call dry and close, the answer wet and flung wide; the ramp line had been swallowed by this comment
+- savi 12-09 round 2: the turnaround's echo freezes and rings into the next call, then lets go
+- savi 12-09 round 3: the answer speaks in the second effect's own voice, not just its rhythm
+- savi 12-09 round 3: the call echoes on 8ths, the answer on dotted 8ths, the turnaround's echo time dives so the tape pitch drops into the next call
+- savi 12-09 round 2: the call sits close in a small room, the answer answers from far off in the trees
+- savi 12-07: a bubble rises from below its note, so no texture lifts its floor over its own
+- a ghost drag before 2 or 4, a 16th fill on every 4th bar's last beat, a crescendo roll on every 8th, and the break ends on a two-bar snare roll into the drop
+- a fill only on a 32-bar phrase's last bar, a roll only on a 64-bar one, no drags or ghosts (~97% straight)
+- savi 12-09 (mrmustard: snares "should feature and drive tracks more often"): 16 intro bars of backbeat, an 8-bar build, a 4-bar break roll
+- mrmustard 11-28 "95% of the tracks must center around their snare build": a break into the peak always carries the snare build, even when its kit dealt no snare lane
+- savi 12-06 (grouch.yml "dub delay accelerating into a pad"): over a groove or peak's last two bars the hook's echo time falls to a quarter and its feedback and send climb, so the throw speeds up and smears into a wash; deeper with energy
+- savi 12-07: zapfx kept: restraint was dropping the psy effects in 19 of 36 driving sections
+- savi 12-07 (mrmustard: psy answers the bass): the answer plays in the bass's gaps, so restraint no longer counts or drops it
+- savi 12-07 (mrmustard: leads actually trading phrases): in groove and peak the hook and its answer take 2- or 4-bar turns, never together; with no answer voice of its own the answer's turns ride the hook's voice in its colour
+- savi 12-07 (mrmustard: leads actually trading phrases): with no answer voice at the peak, the hook answers itself, displaced, in its answer colour
+- savi 12-06 (lanmower's savi: the answer lead reached the mix in 5 of 61 sections): when arranging drops the answer but keeps the hook, the answer's bars play through the hook's own voice in the bars the hook rests, so the two still trade at no extra voice
+- mrmustard 11-28 "groove is really naive": 64 identical bars. AB-AC phrase memory on the drums in groove and peak:
+- bar 2 of each 4 answers on the hat, bar 4 turns over with a hat pickup and a ghost snare, every 8th an open hat lift;
+- which steps move is dealt per track seed, so tracks differ
+- mrmustard 11-28 "we got no snare, that should be rarer than 5% of the time": a lock, groove or peak that came out of
+- every pass above with no snare hit gets the straight backbeat (2 and 4) back on every bar
+- savi 12-07: zapfx throws are lone bars by design: this lone-bar cut was deleting every one
+- savi 12-06 (grouch.yml "plain sine ... ending in a triplet run of six notes against the 4/4"): the rack plays this part on a 6-per-beat grid
+- savi 12-07 (arrangement list, mrmustard "fix all of them"): DJ intro/outro, lead/bass interlock, 16-bar turnarounds
+- a DJ can mix in and out on the kick: intro and outro keep four-on-the-floor, and the intro's first 16 bars are drums and bass alone
+- the lead plays in the bass's gaps: a lead note on a bass onset moves to the next free step of its bar, or rests
+- a turnaround closes every 16-bar phrase of the driving sections: the snare rolls 12, 14, 15 into the next one
+- savi 12-07 (mrmustard: 8-bar turnarounds): a track that keeps its floor turns bar 8 of each 8 with a snare pickup, longer as the energy rises
+- savi 12-07 (mrmustard: "dry and wet reverbs mixed in a phrase talking to each other like instruments talking"; measured in gaudi & grouch "distance": mid width trades 0.28 / 0.43 per 8-bar phrase and opens to 0.7 in the breaks):
+- in the driving sections the melodic parts take turns in the room: one half steps into its reverb for an 8-bar phrase while the other plays dry, then they swap
+- savi 12-07 (mrmustard: "the same naive echo material over every track"): no melodic part keeps a standing echo: one without a throw gesture rests at a 3% send
+- savi 12-07 (mrmustard: rows 9-12 arrangement journeys)
+- savi 12-07 (mrmustard: psy answers the bass, audibly): reseated after the bass's last edits
+- savi 12-07 (mrmustard: glides are rare in the genre, "a meaningful part of the arrangement and very seldomly used, not even most tracks"): about one track in eight owns a glide, and only its last slide into the next section survives
+- savi 12-07 (mrmustard "the pad takes the screech's place at grouch's peak. every other part stays"): a mood's guide row melody.peak_pad seats a held chord pad
+- in the voices it names. chords move by the mood's own scale, one per phrase, held bar to bar; the pad rides as role "pad" in mix.js, loud enough to fill the floor
+- savi 12-06 (mrmustard: lift the lead into the mids): a mood with melody.lead_rest lets its lead rest a phrase at a time at that share of the others' odds and never counts toward max_together
+- savi 12-07 (mrmustard: "a driving kick/snare 4 on the floor"): 95% of tracks keep every kick and turn bar 8 with a snare pickup; the rest drop it
+- savi 12-06 (mrmustard: call and response as deep as the artists'): a borrowed answer bar is the hook voice in another colour: its filter opens and its resonance drops for that bar, by how talkative the mood is; no extra voice
+- savi 12-07 (mrmustard: "most sounds in this genre repeats out to a sequence like a beat-box type of thing where it 'all comes together' eventually, and the snare leads it all"): the lock builds like a beatbox: kick and snare first, then one loop in every 8 bars in a seeded order, each brought in by a snare pickup in the bar before
+- groove carries the build on: the kit and bass stay, the melodic loops come in one every 16 bars, so the whole track comes together only at the peak
+- savi 12-07 (mrmustard: "the usual arrangements that then repeat to make it all make sense, it sounds random ... no strong snare work ... driving basslines"):
+- the phrase machine. in lock, groove and peak a track is a few short cells that repeat: every percussion lane loops its first 1 or 2 bars,
+- the snare holds a hard backbeat on 2 and 4 under its cell, the bass plays a call bar and an answer bar over and over; only the turnaround
+- (the last bar of each 4, its back half) and the 8th bar keep what the generator wrote, so fills and changes land where a dj expects them.
+- the bass voice trades with the line: call bar on one palette bass, answer bar on another
+- blocks run A A B A: the third 8-bar block of every 32 takes its cell from its own first bars, then the fourth returns to A
+- a hat cell keeps its offbeat 8ths and at most hat_extra other hits a bar: the driving pulse, not a 16th spray (it also eases the rack)
+- the push rides only peaks without the answer midbass, which already fills the 16ths and the rack
+
+### scripts/live/gen/plan.js
+- savi 12-07 (mrmustard: one shared rounding/clamp path)
+- savi 12-07 (mrmustard: "get rid of the distinct artists and ranges ... focus on getting the entire creative range ... in-genre for grouch/dirty"):
+- no presets picked by name. each track draws its own point between the genre's poles, a separate weight for every setting two levels deep,
+- so its rhythm can sit near one pole, its bass near the other and its lead in between; every number stays inside what the poles span
+- savi 12-06 (mrmustard: arrangement per mood, adaptive): each mood leans its track shapes by its own character: a holding mood burns slow and deep, a mutating one peaks late or never breaks, a sparse one goes ascetic
+- savi 12-07 (mrmustard: "the sounds themselves are tropes repeated ad nauseum ... proper track-to-track variety without leaving the genre"):
+- a track never takes a named voice whole. it breeds one: two in-genre voices from the palette, every number blended at its own point
+- between them and nudged up to breed_jitter either way, wave shapes and modes from whichever parent leads; the result stays inside
+- the space the palette's voices span, but no two tracks land on the same sound
+- savi 12-07 (mrmustard: bubbles must read as bubbles): a track that doesn't own the bubble still voices its break bubbles from the palette, picked by material alone so no other draw moves
+- savi 12-07 (mrmustard: "we need a breakthrough"): heard as 8-bit because hippy's and dawn's leads drew palette voices high-passed at 900 Hz over 500-800 Hz notes; every mood's lead now keeps its fundamental and its air
+- savi 12-06 (mrmustard: lift grouch's and nervasystem's leads into 500 Hz-2 kHz): a mood's [low, high] band fits whatever palette voice its lead drew, the voice kept, its filters moved
+- savi 12-07 (mrmustard breakthrough 4: one riff per track): each track draws one motif from its mood's character (lean degrees, step vs leap, hits) and every
+- melodic part quotes it: the lead plays it, the answer plays it moved a 4th or 5th, the rest take its rotations, so the track repeats one idea and mutates it
+- savi 12-08 (mrmustard: "vary rhythms and note selection per song"): each track draws its own groove for every melodic part: a hit count, how
+- strictly the hits keep an even spread, and an accent grid from the genre's own pockets (straight, offbeat, 3-3-2, push, dub), so two tracks
+- of one mood never share a riff's rhythm; the lead and its answer play the track's motif as written instead of re-picking notes from the pool
+- savi 12-07 (mrmustard: grouch/dirty hippy grooves): a mood's character.rhythm.hands leans the hand-drum draw, 1 = as before
+- savi 12-07 (mrmustard: "always-swingy ... swingy percussive random messes"): the genre drives mostly straight. a track swings
+- only when its own draw says so (swing_odds, about one in five); the rest sit near straight with just the pole's pocket
+- savi 12-07: measured gaudi & grouch "distance": hats sit within 5 ms of a straight grid: one track in twenty leans, lightly
+- savi 12-06 (mrmustard: every track 210–290 bars): an arc with no length of its own still lands inside it
+- savi 12-07 (mrmustard: DJ intro/outro): intro and outro never under 32 bars so elements can stage in and out every 8-16 bars
+- savi 12-07 (mrmustard: Grouch's method, "takes"): outside the peak, each section re-voices one of the track's own parts with the palette take beside its own, seeded per section, never the same part twice running; the peak keeps the track's own voices
+
+### scripts/live/gen/rhythm.js
+- savi 12-07 (mrmustard: one shared rounding/clamp path)
+- savi 12-07 (mrmustard: hand drums double the bass groove, still sparse): off-bass hand hits slide onto nearby bass onsets, a few more join only to reach the share

@@ -100,6 +100,57 @@ function drumBars(id, g, sec, R, P, row) {
   return any ? out : null;
 }
 
+const groovePass = (g, sec, P, tracks, rings, poly) => {
+  const GV = P.groove; if (!GV?.on || !tracks.kick && !Object.keys(tracks).length) return null;
+  const n = Math.max(1, Math.round(g.steps || 16)), name = sec.name, en = c01(sec.energy ?? 0.5), style = g.track_info?.style ?? "", ST = GV.styles?.[style] ?? GV.styles?.default ?? {};
+  const rs = seeded(g.seed, "rhythm-groove", sec.cycle, sec.bar0 ?? 0, name), kind = GV.kinds?.[name] ?? GV.kinds?.default ?? 0;
+  const struck = (t) => !!t && t !== "." && t !== "_", acc = (t) => t === "x" || t === "X" || t === "D" || t === "d";
+  const K = (tracks.kick ?? []).map((r) => String(r ?? "").split(" ")), kickAt = (b, s) => struck(K[b]?.[s]);
+  const lanes = Object.keys(tracks).filter((id) => id !== "kick" && !rings?.[id] && !poly?.[id]);
+  const rows = {}; for (const id of lanes) rows[id] = tracks[id].map((r) => (r ? r.split(" ") : null));
+  const okRow = (c) => c && c.length === n && !c.includes("_"), lit = (id) => rows[id].some((c) => okRow(c) && c.some(acc));
+  const cap = Math.max(1, Math.round(GV.cap ?? n)), count = (c) => c.filter(struck).length;
+  const pick = (w) => { const e = Object.entries(w).filter(([, v]) => v > 0), t = e.reduce((a, [, v]) => a + v, 0); let u = rs() * t; for (const [k, v] of e) if ((u -= v) <= 0) return k; return e[e.length - 1]?.[0]; };
+  const info = { devices: [], ghosts: 0 };
+  const SY = GV.sync ?? {}, DW = {}; for (const d of Object.keys(SY.devices ?? {})) DW[d] = (SY.devices[d].weight ?? 1) * (ST[d] ?? 1) * (SY.kinds?.[name]?.[d] ?? 1);
+  const nDev = Math.min(Math.round(SY.max ?? 2), Math.floor((SY.count?.[name] ?? kind) * (SY.max ?? 2) * (0.6 + 0.4 * en) + rs()));
+  for (let i = 0; i < nDev; i++) {
+    const dev = pick(DW); if (!dev) break; DW[dev] = 0; const D = SY.devices[dev], cand = list(D.lanes).filter((id) => rows[id] && lit(id)); if (!cand.length) continue;
+    const id = cand[Math.floor(rs() * cand.length)], R = rows[id], every = list(D.every)[Math.floor(rs() * list(D.every).length)] ?? 1, on = (b) => b % every === every - 1;
+    const free = (c, b, t) => t >= 0 && t < n && c[t] === "." && !kickAt(b, t);
+    if (dev === "anticipate") { const at = list(D.steps).filter(() => rs() < (D.share ?? 0.5)); if (!at.length) at.push(list(D.steps)[list(D.steps).length - 1]);
+      R.forEach((c, b) => { if (!okRow(c) || !on(b) || !c.some(acc)) return; for (const t of at) if (free(c, b, t) && count(c) < cap) c[t] = D.token ?? "x"; }); }
+    else if (dev === "displace") { const dd = list(D.moves)[Math.floor(rs() * list(D.moves).length)] ?? 1;
+      R.forEach((c, b) => { if (!okRow(c) || !on(b)) return; const xs = []; c.forEach((t, s) => { if (t === "X") xs.push(s); }); if (!xs.length) { const ix = []; c.forEach((t, s) => { if (t === "x") ix.push(s); }); if (ix.length) xs.push(ix[Math.floor(rs() * ix.length)]); }
+        for (const s of xs) { const t = s + dd; if (t < 0 || t >= n || kickAt(b, t)) continue; if (c[t] === "." || c[t] === "x" || c[t] === "o" || c[t] === "g") { c[s] = c[s] === "X" ? "x" : c[s]; c[t] = "X"; } } }); }
+    else if (dev === "three") { const span = list(D.span)[Math.floor(rs() * list(D.span).length)] ?? 2, ph = Math.floor(rs() * 3), cyc = Math.max(span, every * span);
+      R.forEach((c, b) => { if (!okRow(c) || b % cyc < cyc - span || !c.some(acc)) return;
+        for (let s = 0; s < n; s++) { const hot = ((b % span) * n + s) % 3 === ph; if (hot && struck(c[s])) c[s] = "X"; else if (hot && free(c, b, s) && rs() < (D.fill ?? 0.5) && count(c) < cap) c[s] = "x"; else if (!hot && c[s] === "X") c[s] = "x"; } }); }
+    else if (dev === "push") { const dir = rs() < (D.early ?? 0.5) ? -1 : 1;
+      R.forEach((c, b) => { if (!okRow(c) || !on(b)) return; const hs = []; c.forEach((t, s) => { if (acc(t)) hs.push(s); }); const o = c.slice();
+        for (const s of hs) { const t = s + dir; if (t >= 0 && t < n && o[t] === "." && c[t] === "." && !kickAt(b, t)) { c[t] = c[s]; c[s] = "."; } } }); }
+    info.devices.push(dev + ":" + id);
+  }
+  const GH = GV.ghost ?? {}, amt = kind * (ST.ghost ?? 1) * Math.max(0, 1 + (GH.energy ?? 0) * (en - 0.5)), reach = Math.max(1, Math.round(list(GH.reach)[0] + rs() * (list(GH.reach)[1] - list(GH.reach)[0])));
+  const before = c01((GH.before ?? 0.5) + (rs() - 0.5) * (GH.lean ?? 0.4)), phrase = Math.max(1, Math.round(GH.vary_phrase ?? 4)), hands = new Set(list(GH.hands));
+  for (const id of lanes) {
+    const lw = GH.lanes?.[id] ?? 0; if (lw <= 0 || !lit(id)) continue;
+    const M = list(GH.motif_bars)[Math.floor(rs() * list(GH.motif_bars).length)] ?? 1, W = Array.from({ length: M + 1 }, () => Array.from({ length: n }, () => rs())), want = lw * amt * (GH.per_bar ?? 1);
+    rows[id].forEach((c, b) => {
+      if (!okRow(c) || !c.some(acc)) return;
+      const slot = b % phrase === phrase - 1 && W[M][0] < (GH.vary ?? 0) ? M : b % M, w = W[slot], k = Math.min(hands.has(id) ? (GH.hands_max ?? 1) : n, Math.floor(want + w[1]));
+      if (k <= 0) return;
+      const near = []; for (let s = 0; s < n; s++) { if (c[s] !== "." || kickAt(b, s)) continue; let bf = 0, af = 0; for (let d = 1; d <= reach; d++) { if (acc(c[s + d])) bf = 1; if (acc(c[s - d])) af = 1; } if (bf || af) near.push([s, w[s] * (bf ? before : 0) + w[s] * (af ? 1 - before : 0) + (bf && af ? 0.2 : 0)]); }
+      near.sort((x, y) => y[1] - x[1]);
+      let put = 0; for (const [s] of near) { if (put >= k || count(c) >= cap) break; c[s] = w[(s + 7) % n] < (GH.flicker ?? 0) ? "g" : "o"; put++; info.ghosts++; }
+    });
+  }
+  for (const id of lanes) rows[id].forEach((c, b) => { if (c) tracks[id][b] = c.join(" "); });
+  for (const id of Object.keys(tracks)) { if (id === "kick" || !Array.isArray(tracks[id])) continue; tracks[id].forEach((r, b) => { if (!r) return; const c = r.split(" "); if (!okRow(c)) return; let hit = 0; for (let s = 0; s < n; s++) if ((c[s] === "o" || c[s] === "g") && kickAt(b, s)) { c[s] = "."; hit = 1; } if (hit) tracks[id][b] = c.join(" "); }); }
+  const SW = GV.swing ?? {}, swing = Math.round((SW.kinds?.[name] ?? 1) * (ST.swing ?? 1) * (1 + (rs() - 0.5) * 2 * (SW.jitter ?? 0)) * 1e3) / 1e3;
+  info.swing = swing; return { swing, info };
+};
+
 export const rhythm = (g, sec, R) => {
   const P = g.rhythm, kit = P.kit_ids[P.kit] ? P.kit : Object.keys(P.kit_ids)[0], ids = list(P.kit_ids[kit]);
   const row = merge(P.sections.default, P.sections[sec.name] ?? {}), tracks = {};
@@ -242,4 +293,9 @@ export const handFollow = (g, sec, out) => {
   for (const [id, b, s] of free) { if (D >= goal || res.added >= room) break; const c = rows[id][b]; if (hit(c[s])) continue; const was = c[s]; c[s] = F.token ?? "o"; if (run(c, s) > (F.run_max ?? 2)) { c[s] = was; continue; } res.added++; D++; }
   for (const id of ids) rows[id].forEach((c, b) => { if (c) T[id][b] = c.join(" "); });
   res.share = +(D / E).toFixed(3); out.hand_follow = res; return res;
+};
+export const groove = (g, sec, out) => {
+  const P = g.rhythm; if (!P?.groove?.on || !out?.tracks) return out;
+  const r = groovePass(g, sec, P, out.tracks, out.rings, out.poly); if (!r) return out;
+  out.swing = Math.round(Math.max(0, Math.min(P.swing_max, (out.swing ?? 0) * r.swing)) * 1e3) / 1e3; out.groove = r.info; return out;
 };
