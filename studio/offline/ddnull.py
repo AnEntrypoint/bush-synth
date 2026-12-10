@@ -12,7 +12,7 @@ def wrapped(key, NI):
 ENG = {}
 def proc(key, NI):
     if key in ENG: return ENG[key]
-    e = dd.RenderEngine(SR, B); pb = e.make_playback_processor('pb', np.zeros((NI, B), np.float32)); fp = e.make_faust_processor('fp')
+    e = dd.RenderEngine(SR, B); e.set_bpm(60.0); pb = e.make_playback_processor('pb', np.zeros((NI, B), np.float32)); fp = e.make_faust_processor('fp')
     try: fp.compile_flags = FLAGS
     except Exception as ex: print('flags not set', ex)
     if os.environ.get('OPT') is not None: fp.opt_level = int(os.environ['OPT'])
@@ -24,7 +24,8 @@ def proc(key, NI):
 def load(cap, r):
     Z, NI, NO = len(r['zones']), r['NI'], r['NO']; row = Z + (NI + NO) * B
     m = np.memmap(os.path.join(cap, f'i{r["id"]}.f32'), np.float32, 'r').reshape(-1, row)
-    z = m[:, :Z]; x = m[:, Z:Z + NI * B].reshape(-1, NI, B).transpose(1, 0, 2).reshape(NI, -1); y = m[:, Z + NI * B:].reshape(-1, NO, B).transpose(1, 0, 2).reshape(NO, -1)
+    z = np.array(m[:, :Z]); x = m[:, Z:Z + NI * B].reshape(-1, NI, B).transpose(1, 0, 2).reshape(NI, -1)
+    y = lambda: m[:, Z + NI * B:].reshape(-1, NO, B).transpose(1, 0, 2).reshape(NO, -1)
     return z, x, y
 def render(r, z, x):
     e, pb, fp, names = proc(r['key'], r['NI']); NI, NO = r['NI'], r['NO']
@@ -39,21 +40,22 @@ def render(r, z, x):
         for zi, nm in pmap.items():
             col = z[s0:s1, zi]
             if np.all(col == col[0]): fp.set_automation(nm, np.full(1, col[0], np.float32))
-            else: fp.set_automation(nm, np.repeat(col, B).astype(np.float32))
+            else: fp.set_automation(nm, np.ascontiguousarray(col, np.float32), ppqn=SR // B)
         fp.reset() if hasattr(fp, 'reset') else None
         t = time.perf_counter(); e.render(n / SR); wall += time.perf_counter() - t
-        o = e.get_audio(); o = o[:NO, :n] if NOWRAP else o[NI:NI + NO, :n]
+        o = e.get_audio(); o = np.array(o[:NO, :n] if NOWRAP else o[NI:NI + NO, :n])
         if o.shape[1] < n: o = np.pad(o, ((0, 0), (0, n - o.shape[1])))
         out.append(o)
     return np.concatenate(out, 1), wall, len(pmap), len(r['zones'])
 def db(p, q): return 10 * np.log10(p / q) if q > 0 and p > 0 else (-300.0 if q > 0 else None)
 def nulls(y, ref):
-    d = (y - ref).astype(np.float64); r = ref.astype(np.float64); W = 2 * SR; rows = []
-    for w0 in range(0, r.shape[1] - W // 2, W):
-        rs = (r[:, w0:w0 + W] ** 2).sum(); n = r[:, w0:w0 + W].size
-        if rs / n < 1e-7: continue
-        rows.append(db((d[:, w0:w0 + W] ** 2).sum(), rs))
-    return rows, db((d ** 2).sum(), (r ** 2).sum()), db((y.astype(np.float64) ** 2).sum(), (r ** 2).sum())
+    W = 2 * SR; rows = []; D = R = Y = 0.0
+    for w0 in range(0, ref.shape[1], W):
+        r = ref[:, w0:w0 + W].astype(np.float64); v = y[:, w0:w0 + W].astype(np.float64); d = v - r
+        rs = (r ** 2).sum(); ds = (d ** 2).sum(); D += ds; R += rs; Y += (v ** 2).sum()
+        if w0 >= ref.shape[1] - W // 2 or rs / r.size < 1e-7: continue
+        rows.append(db(ds, rs))
+    return rows, db(D, R), db(Y, R)
 res = {}; timing = {c: [] for c in a.caps}
 for run in range(a.runs):
     order = a.caps if run % 2 == 0 else a.caps[::-1]
@@ -67,9 +69,9 @@ for run in range(a.runs):
             tot += wall * (len(z) - r['start']) / len(z)
             name = IDX['mods'].get(r['key'], r['key']); n_of[name] = n_of.get(name, 0) + 1; tag = f'{name} #{n_of[name]}' if name.startswith('uni') else name
             if run == 0:
-                s = r['start'] * B; win, whole, lvl = nulls(out[:, s:], y[:, s:])
+                s = r['start'] * B; yy = y(); win, whole, lvl = nulls(out[:, s:], yy[:, s:]); del yy
                 res[(os.path.basename(cap), tag)] = dict(windows=len(win), worst=max(win) if win else None, median=float(np.median(win)) if win else None, whole=whole, level=lvl, zones=f'{pm}/{nz}')
-                if os.environ.get('DUMP'): np.save(f"/workspace/ddcap/dump_{os.path.basename(cap)}_{tag.replace(' ','').replace('#','_')}.npy", np.stack([out[:, s:], y[:, s:]])); print('  win', [round(float(v), 1) for v in win], flush=True)
+                if os.environ.get('DUMP'): np.save(f"/workspace/ddcap/dump_{os.path.basename(cap)}_{tag.replace(' ','').replace('#','_')}.npy", np.stack([out[:, s:], y()[:, s:]])); print('  win', [round(float(v), 1) for v in win], flush=True)
                 print(json.dumps({'cap': os.path.basename(cap), 'inst': tag, **{k: (round(v, 1) if isinstance(v, float) else v) for k, v in res[(os.path.basename(cap), tag)].items()}}), flush=True)
             del z, x, y, out
         timing[cap].append(100 * tot / clip); print(f'TIME run {run + 1} {os.path.basename(cap)} {100 * tot / clip:.2f}% of realtime', flush=True)

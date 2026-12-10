@@ -43,10 +43,14 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   pan = held(trig, max(-1, min(1, pc + (dice(69621) * 2 - 1) * pw)));
 };'''
 VEL = '''qamp(v, age) = select2(v >= 0.95, (0.3 + 0.7 * v) * exp(0 - age / (ma.SR * (0.04 + 0.3 * v))), 1);
-qdark(v) = select2(v >= 0.95, 0.12 + 0.88 * pow(max(v, 0.001), 1.4), 1);'''
+qdark(v) = select2(v >= 0.95, 0.12 + 0.88 * qp14(v), 1);
+qp12(x) = max(0.0, x*(0.608925 + x*(0.799879 + x*(-0.632226 + x*0.228655))) - 0.00421703);
+qp14(x) = max(0.0, x*(0.337804 + x*(1.18322 + x*(-0.789069 + x*0.273178))) - 0.0040112);
+qp15(x) = max(0.0, x*(0.23965 + x*(1.2591 + x*(-0.746364 + x*0.251932))) - 0.00332022);
+qp2v(x) = (0.4352837 + x*(0.361803 + x*(0.1522779 + x*(0.03736431 + x*0.01326208))));'''
 import re as _re
 _acc = lambda e: f'select2(QVH >= 0.999, {e}, 1)'
-_DK = _acc('0.35 + 0.65 * pow(QVH, 1.2)'); _BT = _acc('pow(2, 1.2 * (QVH - 1))'); _CK = _acc('pow(QVH, 1.5)')
+_DK = _acc('0.35 + 0.65 * qp12(QVH)'); _BT = _acc('qp2v(QVH)'); _CK = _acc('qp15(QVH)')
 VOICING = {**{k: _DK for k in ('d', 'tail', 'md', 'ct', 'kt', 'slt')},
            **{k: _BT for k in ('hp', 'fc', 'lo', 'hi', 'hp2', 'chi', 'kf', 'sll', 'slh', 'pl', 'ph', 'nhi', 'lp')},
            'pe': _acc('0.55 + 0.45 * QVH'), 'cms': _acc('0.6 + 0.4 * QVH'), 'bnd': _acc('0.6 + 0.4 * QVH'), 'tone': _acc('0.55 + 0.45 * QVH'),
@@ -74,17 +78,20 @@ def mel_code(K):
   widx = select2(wi < 0, int(min(4095, wi)), 4096);
   rd(c) = int(max(0, min(4095, bank + 2 * (max(0, k) % n) + c)));
   c0 = rwtable(4097, 0.0, widx, wv, rd(0)) * due; c1 = rwtable(4097, 0.0, widx, wv, rd(1)) * due;
+  rdn = int(max(0, min(4095, bank + 2 * ((max(0, k) + 1) % n))));
+  nh = rwtable(4097, 0.0, widx, wv, rdn) < -0.5;
   on = c0 > 0.5; hold = c0 < -0.5; chord = c1 > 0.5;
   fl = int(max(0, c0) / 256); m0 = max(0, c0) - fl * 256;
   acc = fl % 2; sl = int(fl / 2) % 2; sft = int(fl / 4) % 2;
-  dur = L * select2(sft, 0.6, 0.32);
+  dur = select2(nh, L * select2(sft, 0.6, 0.32), L + sw + 1);
   g = select2(sft, 0.8 + 2 * acc, nentry("q_gg", 0.2, 0, 4, 0.001));
   cnt = (+(on)) ~ _;
   held(t, x) = select2(t, _, x) ~ _;
   onj(j) = {on};
   nj(j) = select2((j == 1) & chord, m0, c1);
-  rem(j) = (\\(r).(select2(onj(j), select2(hold & (r > 0), max(r - 1, 0), r + L), dur))) ~ _;
-  fq(j) = 440 * pow(2, (held(onj(j), nj(j)) - 69) / 12) * select2(held(onj(j), sl), 1, -1);
+  rem(j) = (\\(r).(select2(onj(j), select2(hold & (r > 0), max(r - 1, 0), select2(nh, L * 0.6, L + sw + 1)), dur))) ~ _;
+  fq(j) = 440 * qx2((held(onj(j), nj(j)) - 69) / 12) * select2(held(onj(j), sl), 1, -1);
+  qx2(x) = p*select2(e < 0, float(1 << max(0, e)), 1.0/float(1 << max(0, 0 - e))) with {{ xi = floor(max(-30.0, min(30.0, x))); e = int(xi); u = max(-30.0, min(30.0, x)) - xi; p = 1.0 + u*(0.6931472 + u*(0.2402265 + u*(0.0555041 + u*(0.0096181 + u*0.0013333)))); }};
   gt(j) = (rem(j) > 0) * held(onj(j), g);
 }};'''
 

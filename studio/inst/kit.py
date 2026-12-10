@@ -427,30 +427,30 @@ DD_SYNTH = {
 'snare': """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); vh = hslider("vh",1,0,1,0.0001); tune = hslider("tune",180,40,1000,0.001) * pow(2, 30*(vh-1)/1200); d = hslider("d",0.15,0.005,4,0.00001);
 sn = hslider("sn",0.5,0,1,0.0001); tone = hslider("tone",0.5,0,1,0.0001); b2 = hslider("b2",1.5,0.5,4,0.0001);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 xpd = hslider("pd",0.6,0,2,0.0001); xpt = hslider("pt",0.012,0.002,0.08,0.00001); xgt = hslider("gt",0.085,0,0.5,0.0001); xgr = hslider("gr",0.014,0.002,0.2,0.0001);
 xsl = hslider("sl",2000,500,6000,0.1); xsh = hslider("sh",5200,2000,12000,0.1); xsg = hslider("sg",1,0,4,0.0001); xst = hslider("st",1,0,2,0.0001); xwd = hslider("wd",1,0,2,0.0001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
-dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
 drop = 1 + xpd*dec(xpt);
 gate_t = ba.if(xgt > 0, gfb ~ _, 1) with { kg = exp(-1.0/(max(xgr, 0.00001)*ma.SR)); gfb(y) = ba.if(t < xgt, 1.0, y*kg); };
 ft(v) = y*(27.0 + y*y)/(27.0 + 9.0*y*y) with { y = max(-3.0, min(3.0, v)); };
 psin(q) = 0.225*(y*abs(y) - y) + y with { x = 2.0*q - 1.0; y = 0.0 - 4.0*x*(1.0 - abs(x)); };
 osc(fr) = psin((+(fr/ma.SR) : ma.frac) ~ *(1-tr));
 body = (osc(tune*drop)*dec((d*0.55)) + 0.6*osc(tune*b2*drop)*dec((d*0.35)) + 0.3*xwd*osc(tune*2.31*drop)*dec((d*0.2))) : *(2.2) : ft : *(0.5);
-nd = d*(0.3 + 0.4*sn);   // mrmustard 11-28: shorter, drier: wires ring about half as long
+nd = d*(0.3 + 0.4*sn);
 wk = 0.7 + 0.6*tone;
 wires(n) = n : fi.bandpass(2, xsl*wk, min(ma.SR*0.45, xsh*wk)) : fi.lowpass(4, min(ma.SR*0.45, xsh*wk)) : *(4.2*1.4*xsg);
 stick(n) = n : fi.highpass(2, 2200) : fi.lowpass(3, 6000) : *(4.0*0.8*xst*dec(0.0012));
 ch(n) = ((1-0.55*sn)*body + sn*1.1*wires(n)*dec(nd)*dec(nd)*(0.5+0.8*dec(0.008)))*(1-0.85*dec(0.0018))*gate_t + stick(n);
-process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));
 """,
 'hat': """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); vh = hslider("vh",1,0,1,0.0001); base = hslider("base",400,50,4000,0.001) * pow(2, 30*(vh-1)/1200); d = hslider("d",0.05,0.002,4,0.00001);
 hp = hslider("hp",7000,1000,16000,0.01); nw = hslider("nw",0.5,0,1,0.0001); air = hslider("air",0,0,1,0.0001);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
-dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
 lp = hslider("lp",20000,1000,20000,0.01); top = min(ma.SR*0.45, min(16500, lp));
 psin(q) = 0.225*(y*abs(y) - y) + y with { x = 2.0*q - 1.0; y = 0.0 - 4.0*x*(1.0 - abs(x)); };
 sq(r) = psin((+(min(ma.SR*0.45, base*r*8.0)/ma.SR) : ma.frac) ~ *(1-tr));
@@ -459,7 +459,7 @@ env = (0.8*dec(d) + 0.25*air*dec((d*2.5)) + 0.35*dec(0.0025)) * (1 - dec(0.00025
 ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2)), (fi.bandpass(1, hp, top) : *(1.5))
         :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
 sd(n) = (0.55+0.45*nw)*n*0.6 : fi.highpass(2, hp*0.9) : *(2.2*env);
-process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);   // savi 12-06 (mrmustard "make the hats cheaper"): one filter bank for the middle, the ears split by one cheap high-passed side;   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);
 """,
 }
 KICK_WIDE_DSP = """import("stdfaust.lib");
@@ -531,7 +531,7 @@ def dd_hat(h, vel, acc, rng, sr):
 
 DD_SYNTH['clap'] = """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); fc = hslider("fc",800,100,8000,0.01); tail = hslider("tail",0.1,0.005,2,0.00001);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 o(i) = hslider("o%i",0,0,0.2,0.000001); g(i) = hslider("g%i",0,0,2,0.0001);
 r(i) = hslider("r%i",0,0,1,0.000001); rg(i) = hslider("rg%i",0,0,2,0.0001); last = hslider("last",0,0,0.2,0.000001);
@@ -540,7 +540,7 @@ burst(i) = g(i) * (t >= o(i)) * exp(0-pos(t-o(i))/0.0035) * (1-exp(0-pos(t-o(i))
 refl(i) = rg(i) * (t >= last + r(i)) * exp(0-pos(t-last-r(i))/0.0025);
 env = sum(i, 6, burst(i)) + (t >= last)*exp(0-pos(t-last)/tail)*(1-exp(0-pos(t-last)/0.0004)) + sum(i, 16, refl(i));
 ch(n) = n <: (fi.bandpass(2, fc*0.6, fc*1.7)), (fi.bandpass(2, fc*2.1, min(ma.SR*0.45, fc*6.5)) : *(0.55)), (fi.highpass(2, 9500) : *(0.15)) :> *(env) : fi.highpass(2, 300);
-process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));
 """
 DD_SYNTH['rim'] = """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); te = hslider("te",0.0006,0.00005,0.05,0.000001); kick = hslider("kick",0,0,4,0.001);
@@ -549,22 +549,22 @@ mg = hslider("mg",0.55,0,2,0.0001); md = hslider("md",10,0.0002,10,0.000001);
 clo = hslider("clo",1000,20,20000,0.01); chi = hslider("chi",4000,40,20000,0.01); ct = hslider("ct",0.001,0.00005,1,0.000001); cg = hslider("cg",0.7,0,2,0.0001);
 kf = hslider("kf",3000,200,20000,0.01); kt = hslider("kt",0.001,0.00005,0.1,0.000001); kg = hslider("kg",0.5,0,2,0.0001);
 hp = hslider("hp",250,20,5000,0.01); st = hslider("st",0,0,1,0.0001);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
-dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
 mode(i, x) = x : fi.resonbp(mf(i), max(0.5, ma.PI*mf(i)*mt(i)), 1) : *(ma_(i));
 shell(x) = x <: par(i, 5, mode(i)) :> _ : *(8) : ma.tanh : *(dec(md));
-aw = hslider("aw",0.14,0,1,0.0001); at = hslider("at",0.07,0.01,0.3,0.00001);   // brief 11-26 3-stage hit: click 0-6 ms, body 6-45 ms, then this chamber air 45-130 ms
-cbu = max(chi, clo * 1.01); cbf = sqrt(clo * cbu); cbq = cbf / (cbu - clo); cbp = fi.svf.bp(cbf, cbq) : fi.svf.bp(cbf, cbq) : *(1.505);   // savi 12-08: the clo..chi band as two state-variable bands; fi.bandpass(2) under a per-hit chi was unstable (nan in double, rounding noise in float), so dawdreamer and the rack never nulled
+aw = hslider("aw",0.14,0,1,0.0001); at = hslider("at",0.07,0.01,0.3,0.00001);
+cbu = max(chi, clo * 1.01); cbf = sqrt(clo * cbu); cbq = cbf / (cbu - clo); cbp = fi.svf.bp(cbf, cbq) : fi.svf.bp(cbf, cbq) : *(1.505);
 ch(shared, own) = (1-st)*shared + st*own <: (shell((_*dec(te)) + kick*tr) : *(mg)), (cbp : *(dec(ct)) : *(cg*3)), (fi.highpass(2, kf) : *(dec(kt)) : *(kg*3)), (fi.bandpass(1, 700, 6000) : *(dec(at) * (1 - dec(0.012)) * aw)) :> fi.highpass(2, hp);
-process = no.multinoise(3) : \\(a,b,c).(ch(a,b) <: _, select2(st > 0, _, enable(ch(a,c), st > 0)));   // savi 12-07 (mrmustard: "math way more efficient"): st 0 makes both ears the same chain, so it runs once
+process = no.multinoise(3) : \\(a,b,c).(ch(a,b) <: _, select2(st > 0, _, enable(ch(a,c), st > 0)));
 """
 DD_SYNTH['ohat'] = """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); vh = hslider("vh",1,0,1,0.0001); base = hslider("base",400,50,4000,0.001) * pow(2, 30*(vh-1)/1200); d = hslider("d",0.3,0.002,4,0.00001);
 hp = hslider("hp",7000,1000,16000,0.01); nw = hslider("nw",0.5,0,1,0.0001); air = hslider("air",0,0,1,0.0001);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
-dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
 lp = hslider("lp",20000,1000,20000,0.01); top = min(ma.SR*0.45, min(16500, lp));
 psin(q) = 0.225*(y*abs(y) - y) + y with { x = 2.0*q - 1.0; y = 0.0 - 4.0*x*(1.0 - abs(x)); };
 sq(r) = psin((+(min(ma.SR*0.45, base*r*8.0)/ma.SR) : ma.frac) ~ *(1-tr));
@@ -574,7 +574,7 @@ env = (0.5*dec((d*0.3)) + 0.5*dec(d) + 0.2*air*dec((d*2)) + 0.3*dec(0.003)) * (1
 ch(n) = ((1-nw)*0.35*metal + (0.55+0.45*nw)*n*0.6) <: (fi.bandpass(2, hp, min(top, hp*1.9)) : *(2.0)), (fi.highpass(2, min(top*0.8, max(hp*1.7, 8000))) : *(1.2+0.6*bright)), (fi.bandpass(1, hp, top) : *(1.5))
         :> fi.highpass(4, hp*0.85) <: _, fi.lowpass(2, top) : select2(lp < 19000) : *(env);
 sd(n) = (0.55+0.45*nw)*n*0.6 : fi.highpass(2, hp*0.9) : *(2.2*env);
-process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);   // savi 12-06 (mrmustard "make the hats cheaper"): one filter bank for the middle, the ears split by one cheap high-passed side;   // savi 11-27 (mrmustard): ~19% shared by both ears; 40% overshot to -2.8/-3.1 dB side, this aims at the ~-1.3 reference
+process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.45*(b+c)), sd(0.45*(b-c))) <: (+), (-);
 """
 
 def dd_clap(h, vel, acc, rng, sr):
@@ -626,13 +626,14 @@ lo = hslider("lo",3000,100,20000,0.01); hi = hslider("hi",7000,100,20000,0.01); 
 ar = hslider("ar",0,0,2,0.0001); arlo = hslider("arlo",9000,100,20000,0.01); arhi = hslider("arhi",19000,100,23000,0.01);
 jing = hslider("jing",0,0,2,0.0001); jo = hslider("jo",0.005,0,0.05,0.000001);
 jf(i) = hslider("jf%i",6000,100,20000,0.01); jt(i) = hslider("jt%i",0.05,0.0005,2,0.000001); jp(i) = hslider("jp%i",0,0,7,0.0001);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 pos(x) = max(x, 0);
 edec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-sso/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
 fsin(p) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = p - 0.5; y = ba.if(x > 0.25, 0.5 - x, ba.if(x < -0.25, -0.5 - x, x)); z = 2*ma.PI*y; z2 = z*z; };
 shape1 = (1-edec(att))*edec(d);
-shape2 = (min(t/a1,1))^2*select2(t < a1, edec(0.012)*exp(a1/0.012), 1)*0.5 + (t>=t2)*edec(d)*exp(t2/d);
+rise = min(t/a1,1);
+shape2 = rise*rise*select2(t < a1, edec(0.012)*exp(a1/0.012), 1)*0.5 + (t>=t2)*edec(d)*exp(t2/d);
 shape = select2(env2>0.5, shape1, shape2);
 jph(i) = (+(jf(i)/ma.SR) : ma.frac) ~ *(1-tr);
 zil(i) = edec(jt(i))*(fsin(ma.frac(jph(i) + jf(i)*(sso - 1.0/ma.SR) + jp(i)/(2*ma.PI) + 64)) + 0.6*(t>=jo)*exp(jo/jt(i))*fsin(ma.frac(jph(i) + jf(i)*(sso - jo - 1.0/ma.SR) + jp(i)/(2*ma.PI) + 64)));
@@ -642,16 +643,16 @@ ch(a, b, c) = x * shape + jing*1.1*js with {
   nz = (imp : fi.pole(gk)) * 0.35 + 0.25*c/3;
   x = (nz : fi.bandpass(2, lo, hi) : *(2.6)) + (nz : fi.highpass(2, hp2) : *(1.6)) + ar*0.8*(nz : fi.bandpass(2, arlo, arhi) : *(3.0));
 };
-process = no.multinoise(6) : \\(a,b,c,e,f,g).(ch(a,b,c), ch(0.7*a+0.7*e, 0.7*b+0.7*f, 0.7*c+0.7*g));   // savi 11-27 (mrmustard): ~50% shared grains (19% left it 0.5 dB wide): track three's shaker-only intro/break read +0.1 dB side above 5 kHz
+process = no.multinoise(6) : \\(a,b,c,e,f,g).(ch(a,b,c), ch(0.7*a+0.7*e, 0.7*b+0.7*f, 0.7*c+0.7*g));
 """
 DD_SYNTH['membrane'] = """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); d = hslider("d",0.2,0.005,4,0.000001); bnd = hslider("bnd",0.08,0,1,0.00001);
 mf(i) = hslider("mf%i",200,10,20000,0.001); mp(i) = hslider("mp%i",0,0,7,0.0001); zf(i) = hslider("zf%i",200,10,20000,0.001);
 s = hslider("s",0.5,0,4,0.0001); sll = hslider("sll",1400,50,20000,0.01); slh = hslider("slh",8000,100,22000,0.01); slt = hslider("slt",0.007,0.0005,0.1,0.000001);
 st = hslider("st",0,0,1,0.0001); dl = hslider("dl",0,0,64,1);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
-dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };   // exp(0-t/T) as a one-pole: the exp runs at control rate (faustdoc: optimizing)
+dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
 A(0) = 1.0; A(1) = 0.38; A(2) = 0.22; A(3) = 0.14; A(4) = 0.08;
 bend = 1 + bnd*dec(0.015);
 ph(i) = (+(mf(i)*bend/ma.SR) : ma.frac) ~ *(1-tr);
@@ -698,7 +699,7 @@ nz = hslider("nz",0.5,0,1,0.0001); sw = hslider("sw",0,0,0.1,0.000001); bell = h
 cpl = hslider("pl",6000,100,22000,0.01); cph = hslider("ph",12000,100,23000,0.01);
 af(i) = hslider("af%i",500,10,20000,0.001); ap(i) = hslider("ap%i",0,0,1,0.0001); bf(i) = hslider("bf%i",500,10,20000,0.001); bp(i) = hslider("bp%i",0,0,1,0.0001);
 qf(i) = hslider("qf%i",1000,10,22000,0.001); qp(i) = hslider("qp%i",0,0,7,0.0001);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 acc(f) = (+(f/ma.SR) : ma.frac) ~ *(1-tr);
 sqw(f, p) = ma.signum(sin(2*ma.PI*(acc(f) + p)));
@@ -712,7 +713,7 @@ DD_SYNTH['fm_perc'] = """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); vh = hslider("vh",1,0,1,0.0001); f = hslider("f",400,10,10000,0.001) * pow(2, 30*(vh-1)/1200); d = hslider("d",0.1,0.002,4,0.00001);
 ix = hslider("ix",3,0,40,0.0001); rt = hslider("rt",1.4,0.01,20,0.0001); tone = hslider("tone",0.5,0,2,0.0001);
 nlo = hslider("nlo",1200,10,22000,0.01); nhi = hslider("nhi",9000,10,23000,0.01);
-sso = hslider("so",0,0,0.02,0.00001);   // mrmustard 11-25: sample-start offset (s): the hit starts this far into its own envelopes
+sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 bend = 1 + 0.06*exp(0-t/0.006);
 idx = ix*exp(0-t/(d*0.3));

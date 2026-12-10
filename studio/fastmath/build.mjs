@@ -19,7 +19,7 @@ const def = (name, type, locs, body, exp) => { FN[name] = imports.length + funcs
 const LN2HI = 6.93147180369123816490e-01, LN2LO = 1.90821492927058770002e-10;
 def("exp64", 2, [[0x7c, 2]], [...g(0), ...k(-700), op.max, ...k(709), op.min, ...te(0), ...k(Math.LOG2E), op.mul, op.nearest, ...st(1),
   ...g(0), ...g(1), ...k(LN2HI), op.mul, op.sub, ...g(1), ...k(LN2LO), op.mul, op.sub, ...st(2),
-  ...horner(2, Array.from({ length: 8 }, (_, i) => 1 / fact(i))),
+  ...horner(2, Array.from({ length: 7 }, (_, i) => 1 / fact(i))),
   ...g(1), 0xb0, ...I64(1023), 0x7c, ...I64(52), 0x86, 0xbf, op.mul]);
 const logc = Array.from({ length: 5 }, (_, i) => 2 / (2 * i + 1));
 def("log64", 2, [[0x7e, 1], [0x7c, 4]], [...g(0), ...k(0), op.gt, ...g(0), ...k(1e300), op.lt, 0x71, 0x45, ...IF(0x40), ...g(0), ...call(IMP.log), ...RET, ...END,
@@ -48,7 +48,9 @@ const w1 = (name, f) => def("_" + name + "f", 0, [], [...g(0), 0xbb, ...f, 0xb6]
 w1("sin", call(FN.sin64)); w1("cos", call(FN.cos64)); w1("tan", call(FN.tan64)); w1("tanh", call(FN.tanh64));
 w1("exp", call(FN.exp64)); w1("log", call(FN.log64)); w1("log10", [...call(FN.log64), ...k(Math.LOG10E), op.mul]);
 const F32K = (v) => [0x43, ...Buffer.from(new Float32Array([v]).buffer)];
-def("_powf", 1, [], [...g(0), ...F32K(0), 0x5e, ...g(0), ...F32K(1e30), 0x5d, 0x71,
+def("_powf", 1, [], [...g(1), ...F32K(2), 0x5b, ...IF(0x40), ...g(0), ...g(0), 0x94, ...RET, ...END,
+  ...g(0), ...F32K(2), 0x5b, ...IF(0x40), ...g(1), 0xbb, ...k(Math.LN2), op.mul, ...call(FN.exp64), 0xb6, ...RET, ...END,
+  ...g(0), ...F32K(0), 0x5e, ...g(0), ...F32K(1e30), 0x5d, 0x71,
   ...IF(F64), ...g(1), 0xbb, ...g(0), 0xbb, ...call(FN.log64), op.mul, ...call(FN.exp64), ...ELSE, ...g(0), 0xbb, ...g(1), 0xbb, ...call(IMP.pow), ...END, 0xb6], true);
 const mod = [0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
   ...sec(1, vec(types)),

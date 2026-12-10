@@ -97,6 +97,8 @@ LEAD_FIXED = {k: v for k, v in LEAD_FIXED.items() if k in KNOBS}
 MIDBASS_FIXED = {"sub_wave": 0.0, "noise": 0.0, "uni1": 1.0, "spread": 0.6, "osc2_ratio": 2.0, "fm_fb": 0.0, "transpose": 0.0, "fine": 0.0, "reso": 0.15, "drive": 0.0, "fs": 0.0, "accent_decay": 0.2, "lfo1_depth": 1.0, "lfo1_delay": 0.0, "lfo1_pitch": 0.0, "lfo1_amp": 0.0, "lfo1_pw": 0.0, "lfo1_pan": 0.0, "lfo1_vowel": 0.0, "lfo2_depth": 1.0, "lfo2_delay": 0.0, "lfo2_pitch": 0.0, "lfo2_cutoff": 0.0, "lfo2_amp": 0.0, "lfo2_pw": 0.0, "lfo2_vowel": 0.0, "crush": 0.0, "decimate": 0.0, "post_drive": 0.0, "low_shelf": 0.0, "hiss": 0.0, "delay_lpf": 3500.0, "reverb_size": 0.5, "reverb_damp": 0.5, "key_lvl": 0.0, "body": 0.0, "body_lvl": 1.0, "tape": 0.0, "level": 1.0, "lv": 0.0, "ratch": 0.0, "ratch_r0": 4.0, "ratch_r1": 60.0, "ratch_t": 1.0, "dop": 0.0, "dop_rate": 0.5, "shep": 0.0, "shep_t": 8.0, "smear": 0.0, "smear_hz": 130.0, "mod1_shape": 0.0, "mod1_rate": 0.25, "mod1_depth": 0.0, "mod1_dst": 0.0, "mod2_shape": 0.0, "mod2_rate": 0.25, "mod2_depth": 0.0, "mod2_dst": 0.0, "mod3_shape": 0.0, "mod3_rate": 0.25, "mod3_depth": 0.0, "mod3_dst": 0.0, "mod4_shape": 0.0, "mod4_rate": 0.25, "mod4_depth": 0.0, "mod4_dst": 0.0}
 MIDBASS_FIXED = {k: v for k, v in MIDBASS_FIXED.items() if k in KNOBS and not k.startswith('mod')}
 
+ACID_FIXED = {"osc2_cents": 6.0, "sub": 0.0, "sub_wave": 0.0, "noise": 0.0, "pw": 0.5, "detune": 20.0, "spread": 1.0, "osc2_ratio": 1.0, "transpose": 0.0, "fine": 0.0, "drive": 0.0, "a": 0.001, "fa": 0.001, "accent": 0.0, "accent_decay": 0.18, "vel_to": 0.6, "lfo1_shape": 0.0, "lfo1_depth": 1.0, "lfo1_delay": 0.0, "lfo1_pitch": 0.0, "lfo1_amp": 0.0, "lfo1_pw": 0.0, "lfo1_pan": 0.0, "lfo2_depth": 1.0, "lfo2_delay": 0.0, "lfo2_pitch": 0.0, "lfo2_cutoff": 0.0, "lfo2_amp": 0.0, "lfo2_pw": 0.0, "lfo2_vowel": 0.0, "vowel": 0.0, "crush": 0.0, "decimate": 0.0, "post_drive": 0.0, "low_shelf": 0.0, "hiss": 0.0, "delay_lpf": 4200.0, "delay_pp": 1.0, "width": 1.7, "character": 0.5, "phaser_rate": 0.25, "phaser_fb": 0.6, "tape": 0.0}
+
 def faust_code_ctl(K, tier=0, fixed=()):
     nm, kd = names(tier), knobs(tier)
     lanes = ', '.join(f'f{i}, g{i}' for i in range(K))
@@ -119,6 +121,7 @@ mb_bank(s1, r1, d1, t1, s2, r2, d2, t2, s3, r3, d3, t3, s4, r4, d4, t4) = core ~
 '''
 
 _PSIN = 'psin(t) = -4.0*v*(1.0-abs(v)) with { v = 2.0*ma.frac(t)-1.0; };\nfresonbp(fc, q, g) = fi.tf2(g*c/d, 0.0, -g*c/d, 2.0*(1.0 - c*c)/d, (1.0 - c/q + c*c)/d) with { x = ma.PI*fc/ma.SR; c = 1.0/(x*(1.0 + x*x*(0.33333333 + x*x*0.13333333))); d = 1.0 + c/q + c*c; };\nftanh(x) = y*(27.0+y*y)/(27.0+9.0*y*y) with { y = max(-3.0, min(3.0, x)); };\n'
+_FSN = 'fsn(t) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = ma.frac(t) - 0.5; y = select2(x > 0.25, select2(x < -0.25, x, -0.5 - x), 0.5 - x); z = 2*ma.PI*y; z2 = z*z; };\n'
 def faust_code(K, tier=0):
     c = _faust_code(K, tier)
     c = re.sub(r'sin\(2\*ma\.PI\*(ph\([^()]*\))\)', r'psin(\1)', c).replace('ma.tanh(x*(1+k*4.0))', 'ftanh(x*(1+k*4.0))')
@@ -126,7 +129,9 @@ def faust_code(K, tier=0):
     c = c.replace('pow(2.0, ', 'fexp2(')
     c = c.replace('c_keytrack*log(fq/261.63)/log(2.0)', 'select2(c_keytrack != 0.0, 0.0, enable(c_keytrack*log(fq/261.63)/log(2.0), c_keytrack != 0.0))')
     c = c.replace('loop(y) = sin(2*ma.PI*ph(fr,0.0) + fb*y);', 'loop(y) = fsc(ph(fr,0.0) + fb*y*0.159154943);').replace('sin(2*ma.PI*ph(f,p0) + i*fbsin(f*r, fb))', 'fsc(ph(f,p0) + i*fbsin(f*r, fb)*0.159154943)')
-    return c.replace('sel(n, i) =', _PSIN + 'fexp2(x) = p*select2(e < 0, float(1 << max(0, e)), 1.0/float(1 << max(0, 0 - e))) with { xi = floor(max(-30.0, min(30.0, x))); e = int(xi); u = max(-30.0, min(30.0, x)) - xi; p = 1.0 + u*(0.6931472 + u*(0.2402265 + u*(0.0555041 + u*(0.0096181 + u*0.0013333)))); };\n' + 'fsc(t) = y + 0.225*(y*abs(y) - y) with { v = 2.0*(t - floor(t)) - 1.0; y = -4.0*v*(1.0 - abs(v)); };\n' + 'sel(n, i) =', 1)
+    c = c.replace('sin(2*ma.PI*t)', 'fsn(t)').replace('sin(ma.PI*pp)^2*sin(2*ma.PI*(', 'fsn(0.5*pp)^2*fsn((')
+    c = c.replace('cos(2.0*ma.PI*rph)', 'fsn(rph + 0.25)').replace('sin(2*ma.PI*ph(max(0.01, c_dop_rate), 0.0))', 'fsn(ph(max(0.01, c_dop_rate), 0.0))')
+    return c.replace('sel(n, i) =', _PSIN + _FSN + 'fexp2(x) = p*select2(e < 0, float(1 << max(0, e)), 1.0/float(1 << max(0, 0 - e))) with { xi = floor(max(-30.0, min(30.0, x))); e = int(xi); u = max(-30.0, min(30.0, x)) - xi; p = 1.0 + u*(0.6931472 + u*(0.2402265 + u*(0.0555041 + u*(0.0096181 + u*0.0013333)))); };\n' + 'fsc(t) = y + 0.225*(y*abs(y) - y) with { v = 2.0*(t - floor(t)) - 1.0; y = -4.0*v*(1.0 - abs(v)); };\n' + 'sel(n, i) =', 1)
 def _faust_code(K, tier=0):
     F = S.FORMANTS
     NM = names(tier)
@@ -285,11 +290,11 @@ tw(x, o) = de.fdelay(2048, ma.SR*(0.006 + TP*(0.0022*sin(2*ma.PI*ph(0.6, o)) + 0
   : fi.lowpass(1, 15000.0 - 9000.0*TP) : \\(y).(sat(y, TP*0.6));
 st_tape(l, r) = select2(TP > 0.0005, l, enable(tw(l, 0.0), TP > 0.0005)), select2(TP > 0.0005, r, enable(tw(r, 0.07), TP > 0.0005));
 tone(x) = select2(c_post_lpf < 17999.0, x, enable(fi.lowpass(2, max(100.0, c_post_lpf), x), c_post_lpf < 17999.0));
-shelf(x) = select2(abs(c_low_shelf) > 0.0005, x, enable(fi.low_shelf(c_low_shelf, 140.0, x), abs(c_low_shelf) > 0.0005));   // savi 12-06 (mrmustard: optimise the math): a flat shelf runs no biquad
+shelf(x) = select2(abs(c_low_shelf) > 0.0005, x, enable(fi.low_shelf(c_low_shelf, 140.0, x), abs(c_low_shelf) > 0.0005));
 eq = tone : shelf : fi.highpass(2, max(10.0, c_hpf));
 st_eq = eq, eq;
 SM = c_smear;
-dsp(x) = x : fi.highpass(2, max(60.0, c_smear_hz)) <: _, (fi.tf1(-0.62, 1.0, -0.62) : fi.tf1(-0.81, 1.0, -0.81) : fi.tf1(-0.9, 1.0, -0.9) : fi.tf1(-0.95, 1.0, -0.95)) : -;
+dsp(x) = x : fi.highpass(2, max(60.0, c_smear_hz)) <: _, (fi.tf2(0.5022, -1.43, 1.0, -1.43, 0.5022) : fi.tf2(0.855, -1.85, 1.0, -1.85, 0.855)) : -;
 smr(x) = x + SM*enable(dsp(x), SM > 0.0005)*(-1.0);
 st_smear = smr, smr;
 hz(sd) = rnd(sd) : fi.lowpass(1, 7000.0);
@@ -299,7 +304,7 @@ dlf(x) = x : fi.lowpass(1, c_delay_lpf) : fi.highpass(1, 150.0);
 ppd(xl, xr) = loop ~ (_, _) with {{
   loop(fl, fr) = (xl*(1-PP) + (xl+xr)*0.5*PP + (fl*(1-PP) + fr*PP)*FB : dlf : de.fdelay(131072, D)),
                  (xr*(1-PP) + fr*FB*(1-PP) + fl*PP : dlf : de.fdelay(131072, D)); }};
-st_delay(l, r) = (l, r, (ppd(l, r) : enable(_, c_delay_wet > 0.0005), enable(_, c_delay_wet > 0.0005))) : (_, _, *(c_delay_wet), *(c_delay_wet)) : ro.interleave(2,2) : +, +;   // wet 0 adds exact silence
+st_delay(l, r) = (l, r, (ppd(l, r) : enable(_, c_delay_wet > 0.0005), enable(_, c_delay_wet > 0.0005))) : (_, _, *(c_delay_wet), *(c_delay_wet)) : ro.interleave(2,2) : +, +;
 st_reverb(l, r) = l + rl*c_reverb_wet, r + rr*c_reverb_wet with {{
   rv = (l*0.35, r*0.35) : re.zita_rev1_stereo(40.0, 200.0, 9000.0 - c_reverb_damp*6000.0, 1.2 + c_reverb_size*6.0, 1.0 + c_reverb_size*5.0, 48000.0) : enable(_, c_reverb_wet > 0.0005), enable(_, c_reverb_wet > 0.0005);
   rl = rv : _, !; rr = rv : !, _; }};

@@ -19,7 +19,7 @@ export function capFor(idx, bar0, over = {}) {
   const ctx = { world: { state: {} }, place: { state: { music: { gen: 1, at }, gen: { n: 1, guide: G0, cur, next } }, objects },
     self: { session: {}, state: {} }, now: () => at + 1000, sleep() {}, spawn: (id, spec) => { objects[id] = { ...spec, audio: { ...spec.audio } }; } };
   for (let i = 0; i < 4; i++) GB.update(ctx);
-  return { cap: objects["live-rack"]?.audio?.params, name: s0.name, bars: s0.bars, bpm: s0.bpm, live: ctx.self.state.live };
+  return { cap: objects["live-rack"]?.audio?.params, name: s0.name, bars: s0.bars, bpm: s0.bpm, live: ctx.self.state.live, gen: ctx.place.state.gen };
 }
 if (import.meta.url === "file://" + process.argv[1]) {
   let bar0 = 0; const out = [];

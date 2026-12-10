@@ -171,7 +171,7 @@ if _slots:
     try: _sc = json.load(open(_scache))
     except Exception: _sc = {}
     _byK = {}
-    _FIX = {'uni1_a': _uni.BASS_FIXED, 'uni2_a': _uni.MIDBASS_FIXED, 'uni2_b': _uni.MIDBASS_FIXED}
+    _FIX = {'uni1_a': _uni.BASS_FIXED, 'uni1_b': _uni.ACID_FIXED, 'uni2_a': _uni.MIDBASS_FIXED, 'uni2_b': _uni.MIDBASS_FIXED}
     for _n, _K in _slots:
         _bk = (_K, ('mb' if _n.startswith('uni2') else _n) if _n in _FIX else '')
         if _bk not in _byK:
@@ -483,7 +483,7 @@ _FSEQ = r"""
         if (W === p.A || !V.qset) { const hs = T.X || T.x, h = Array.isArray(hs) ? hs[0] : hs;   // the lane's sound: its main take, set once, then Faust plays it
           if (h) { kit.strike(V, { ...h, v: 1 }); V.qset = true; if (V.ui.q_gen != null) F[V.ui.q_gen >> 2] = V.qg2 = (V.qg2 || 0) + 1; } }   // a new sound: the lane records afresh
         V.play = null; V.cap = null; V.live = 1e15; V.vk = 1; }
-      { let near = Q.q.length > 0; const tk = [].concat((kit.hitsT[id] || {}).X || (kit.hitsT[id] || {}).x || [])[0], tp = (tk && tk.p) || {}, T60 = 6.9, dry = (tk && tk.m) === "snare" ? Math.min(T60 * 0.55 * (+tp.d || 0.15), +tp.gt > 0 ? +tp.gt + T60 * (+tp.gr || 0.014) : 9) : (tk && tk.m) === "hat" ? T60 * (+tp.d || 0.05) * (+tp.air > 0 ? 2.5 : 1) : 9, ring = Math.min(0.9, Math.max(0.1, Math.min(1.25 * (+(tk && tk.len) || 0.72), dry) + 0.05)), back = Math.ceil(ring * sr / L) + 1;   // a drum sleeps once its own take is 60 dB down: from its decay knobs where the model is known (snare, hat), else its measured length
+      { let near = Q.q.length > 0; const tk = [].concat((kit.hitsT[id] || {}).X || (kit.hitsT[id] || {}).x || [])[0], tp = (tk && tk.p) || {}, T60 = 5.76, dry = (tk && tk.m) === "snare" ? Math.min(T60 * 0.55 * (+tp.d || 0.15), +tp.gt > 0 ? +tp.gt + T60 * (+tp.gr || 0.014) : 9) : (tk && tk.m) === "hat" ? T60 * (+tp.d || 0.05) * (+tp.air > 0 ? 2.5 : 1) : 9, ring = Math.min(0.9, Math.max(0.1, Math.min(1.25 * (+(tk && tk.len) || 0.72), dry) + 0.05)), back = Math.ceil(ring * sr / L) + 1;   // a drum sleeps once its own take is 60 dB down: from its decay knobs where the model is known (snare, hat), else its measured length
         for (const W of W2) { const k = wk(W), w = k && qw[k], hm = w && Q.hm && Q.hm[w.bank]; if (!hm || near) continue;
           const k0 = Math.floor((qc - w.org) / L); for (let j = k0 - back; j <= k0 + 2 && !near; j++) if (j >= 0 && hm[j % w.n]) near = true; }
         if (V.ui.on != null && near !== V.on) { F[V.ui.on >> 2] = near ? 1 : 0; V.on = near; } }
@@ -521,8 +521,9 @@ _QF = r"""
       for (const k in qw) if (qw[k].bank === bank) delete qw[k];
       const st = this.steps || [], n = Math.max(1, Math.min(1024, st.length)), hm = new Uint8Array(n);
       for (let s = 0; s < n; s++) { let v0 = 0, v1 = 0; const x = this.playing ? st[s] : null;
-        if (x) { if (x.hold) v0 = -1; else if (!x.rest && x.notes && x.notes.length) { v0 = x.notes[0] + 256 * ((x.accent ? 1 : 0) + (x.slide ? 2 : 0) + (x.soft ? 4 : 0)); v1 = x.notes[1] || 0; hm[s] = 1; } }
+        if (x) { if (x.hold) { v0 = -1; if (s && hm[s - 1]) hm[s] = 1; } else if (!x.rest && x.notes && x.notes.length) { v0 = x.notes[0] + 256 * ((x.accent ? 1 : 0) + (x.slide ? 2 : 0) + (x.soft ? 4 : 0)); v1 = x.notes[1] || 0; hm[s] = 1; } }
         Q.push(bank + 2 * s, v0, bank + 2 * s + 1, v1); }
+      for (let s = 0; s < n && hm[n - 1] && st[s] && st[s].hold && !hm[s] && this.playing; s++) hm[s] = 1;
       qw[key] = { bank, org: orgOf(n), n, hm, at: this.qn = (this.qn || 0) + 1 }; }
     else { const o = orgOf(qw[key].n); if (Math.abs(o - qw[key].org) > sr * 0.003) qw[key].org = o; }   // follow the room clock past 3 ms
     const ws = Object.values(qw).sort((x, y) => x.at - y.at), wA = ws[0], wB = ws[1] || ws[0];
@@ -534,7 +535,7 @@ _QF = r"""
     if (this.qi >= Q.length) { Q.length = 0; this.qi = 0; } const wrote = i > 0;
     for (; i < B; i++) { F[b + i] = -1; F[b + B + i] = 0; }
     for (let c = 2; c < 2 * this.K; c++) F.fill(0, b + c * B, b + c * B + B);
-    let near = Q.length > 0 || wrote; const back = Math.ceil(1.6 * sr / L), ahead = Math.ceil(0.4 * sr / L) + 1;   // a part's release tail: 1.6 s after its last note it sleeps
+    let near = Q.length > 0 || wrote; const back = Math.ceil(1.6 * sr / L), ahead = Math.ceil(0.4 * sr / L) + 1;   // a part's release tail: 1.6 s after its last note or held step it sleeps
     for (const w of [wA, wB]) { if (!w || near) continue; const k0 = Math.floor((qc - w.org) / L); for (let j = k0 - back; j <= k0 + ahead && !near; j++) if (j >= 0 && w.hm[j % w.n]) near = true; }
     if (S) S.idle = this.shed || !near;
     if (U.on != null) F[U.on >> 2] = !this.shed && near ? 1 : 0;

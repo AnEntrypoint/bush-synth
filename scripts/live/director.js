@@ -17,7 +17,7 @@ const patchHits = (hits, patch) => {
   return out;
 };
 const HAND = ["congahi", "congalo", "bongo", "wood", "wood_g", "wood_a", "wood_b"], TUNES = [0.71, 0.8, 0.89, 1, 1.12, 1.26, 1.41], RINGS = [0.55, 0.75, 1, 1.35, 1.8];
-const ZAP = { on: 1, peak_db: -16, rich_db: -13.5, sine_db: -25 };
+const ZAP = { on: 1, peak_db: -16, rich_db: -13.5, sine_db: -25, perc_db: 6 };
 const AIR = { mid: 0.55, span: 3.3 }, LEVEL = { kit_db: 4, bass_db: 5 };
 const lift = (en, db) => Math.pow(10, (c01(en ?? AIR.mid) - AIR.mid) * db / 20);
 const ADAPT = { hat: { groove: [2.32, -4.41, 3.83, -7.92, 9.11], lock: [-0.04, -3.95, 4.4, -11.68, 10.6], peak: [0.9, -5.04, -2.02, 3.85, 2.58] }, hat_db: [-3.6, 0], snare: [0.58, -12.3, 0, 7.96, 0], snare_db: [-3.5, 5.8] };
@@ -105,7 +105,7 @@ function buildBass(A, G, kit) {
 function buildParts(r, A, G, el, me) {
   const prog = c01((el - A.x.start) / (A.x.bars * 240 / A.x.bpm));
   const parts = (A.out.parts ?? []).filter((p) => !deadSwell(p)).map((p) => { const sw = {}; for (const k in p.sweeps ?? {}) sw[k] = r3(GEN.sweepAt(p.sweeps[k], prog * A.x.bars, A.x.bars));
-    return { id: p.id, gain: p.id === "zapfx" && ZAP.on ? r2(Math.pow(10, (ZAP.peak_db - ((p.patch?.osc1_wave ?? p.osc1_wave) === 0 ? ZAP.sine_db : ZAP.rich_db)) / 20)) : r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * (UNI_LIFT[p.id] ?? 1)), rest_s: restOf(p), voice: p.bars === "beatbox" ? p.voice : slotOf(p.id, p.voice ?? p.id + "_song12"), fallback: p.fallback ?? p.id + "_song12", bpm: A.x.bpm, swing: r.audio.params.kit?.hits?.hat?.fx?.sw ?? A.out.swing ?? A.g.swing ?? 0, origin: Math.round(A.origin + (+A.g.pocket_ms || 0)), pattern: p.pattern ?? REST, playing: !!p.pattern, mods: p.mods ?? [], ...(p.grid ? { grid: p.grid } : {}), ...(p.patch ?? {}), ...sw }; }).map(clean);
+    return { id: p.id, gain: p.id === "zapfx" && ZAP.on ? r2(Math.pow(10, (ZAP.peak_db + (((p.patch?.s ?? p.s) ?? 1) === 0 ? ZAP.perc_db : 0) - ((p.patch?.osc1_wave ?? p.osc1_wave) === 0 ? ZAP.sine_db : ZAP.rich_db)) / 20)) : r2((p.gain ?? 0.3) * A.g.mix.parts * (A.out.trim?.[p.id] ?? 1) * (UNI_LIFT[p.id] ?? 1)), rest_s: restOf(p), voice: p.bars === "beatbox" ? p.voice : slotOf(p.id, p.voice ?? p.id + "_song12"), fallback: p.fallback ?? p.id + "_song12", bpm: A.x.bpm, swing: r.audio.params.kit?.hits?.hat?.fx?.sw ?? A.out.swing ?? A.g.swing ?? 0, origin: Math.round(A.origin + (+A.g.pocket_ms || 0)), pattern: p.pattern ?? REST, playing: !!p.pattern, mods: p.mods ?? [], ...(p.grid ? { grid: p.grid } : {}), ...(p.patch ?? {}), ...sw }; }).map(clean);
   const st = A.out.bass?.pal_steps, bb = me.bbase;
   if (st?.length && bb?.playing && bb.voice === SLOT.bass) { const k = stepOf(A, el, A.out.bass?.pal_bars) % st.length; if (k !== me.bstep) { me.bstep = k; const q = st[k]; r.audio.params.bass = clean({ ...bb, ...q.t, id: "bass", hpf: Math.max(bb.hpf ?? 0, +q.t.hpf || 0), gain: r2(bb.gain * dbg(q.db)), timbre: q.name }); } }
   { const bsw = A.out.bass?.sweeps, cur = r.audio.params.bass; if (bsw && cur?.playing) { let d = null; for (const k in bsw) { const v = r3(GEN.sweepAt(bsw[k], prog * A.x.bars, A.x.bars)); if (Math.abs((cur[k] ?? -1e9) - v) > 0.002) (d ??= {})[k] = v; } if (d) r.audio.params.bass = { ...cur, ...d }; } }
