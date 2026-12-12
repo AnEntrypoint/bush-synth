@@ -43,13 +43,15 @@ export function shape(part, bar, secBars) {
   return out;
 }
 
-export function psy(g, sec, R, dr, bs, parts) {
+export function psy(g, sec, R, dr, bs, parts, changes) {
   const S0 = settings(g), FG = figures(g, S0, sec), S = FG ? merge(merge(S0, Object.fromEntries(KINDS.map((k) => [k, { weight: (S0[k]?.weight ?? 0) * FG.w[k] }]))), { filter: { bars: FG.filter.bars, close_to: FG.filter.close_to, open_to: FG.filter.open_to, curve: FG.filter.curve, close_odds: FG.filter.close_odds }, throw: FG.throw, bubble: { bars: FG.bubble.bars } }) : S0, B = budget(g, sec), n = g.steps || 16, bars = sec.bars | 0, P = B.phrase, K = Math.floor(bars / P), events = [];
   const skip = Math.max(1, Math.round(S.skip_phrases)), cands = K - skip;
   if (!(B.per16 > 0)) return events;
   const tracks = dr?.tracks ?? {}, list = parts ?? [], limits = g.melody?.limits ?? {}, jobs = g.melody?.jobs ?? {};
   const fit = (k, v) => { const l = limits[k]; return r4(Array.isArray(l) ? clamp(v, l[0], l[1]) : v); };
   const throwTok = S.throw.token || g.rhythm?.throw_token || "D";
+  const CS = S.chords ?? {}, CHG = (changes ?? []).filter((c) => c >= 1 && c < bars);
+  const snapEnd = (k, def) => { if (!CS.on || !CHG.length) return def; const c = CHG.filter((x) => x > k * P && x <= k * P + P && Math.abs(x - 1 - def) <= (CS.reach_bars ?? P)).sort((a, z) => Math.abs(a - 1 - def) - Math.abs(z - 1 - def))[0]; return c != null && R("psy", "snap", k)() < (CS.snap ?? 1) ? c - 1 : def; };
 
   if (S.own_throws) for (const rows of Object.values(tracks)) for (let b = 0; b < rows.length; b++) {
     if (typeof rows[b] === "string" && /[Dd]/.test(rows[b])) rows[b] = rows[b].split(" ").map((t) => (t === "D" || t === throwTok ? "X" : t === "d" ? "x" : t)).join(" ");
@@ -76,17 +78,17 @@ export function psy(g, sec, R, dr, bs, parts) {
 
   const make = {
     throw(k, r, last) {
-      const bar = k * P + (S.throw.at === "mid" ? Math.floor(P / 2) - 1 : P - 1);
+      const def = k * P + (S.throw.at === "mid" ? Math.floor(P / 2) - 1 : P - 1), bar = snapEnd(k, def);
       if (bar + 1 >= bars) return null;
       const pool = [];
-      for (const id of S.throw.lanes ?? []) {
+      for (const from of bar !== def ? [Math.max(S.throw.from_step, n - Math.round(CS.drum_pickup ?? 4)), S.throw.from_step] : [S.throw.from_step]) { if (pool.length) break; for (const id of S.throw.lanes ?? []) {
         const rows = tracks[id];
         if (!rows || id === last || typeof rows[bar] !== "string" || typeof rows[bar + 1] !== "string") continue;
         const t = rows[bar].split(" ");
         let step = -1;
-        for (let s = Math.max(0, Math.round(S.throw.from_step)); s < n; s++) if (t[s] === "X" || t[s] === "x") step = s;
+        for (let s = Math.max(0, Math.round(from)); s < n; s++) if (t[s] === "X" || t[s] === "x") step = s;
         if (step >= 0) pool.push({ id, rows, t, step });
-      }
+      } }
       const c = pick(r, pool);
       if (!c) return null;
       const quiet = c.rows.ring ? "_" : ".";
@@ -99,7 +101,7 @@ export function psy(g, sec, R, dr, bs, parts) {
       return { kind: "throw", bar, bars: 2, target: c.id, step: c.step, catch: Math.round(S.throw.catch_steps) };
     },
     filter(k, r, last) {
-      const len = clamp(Math.round(S.filter.bars), 1, P), fa = FG?.filter.at ?? "end", at = k * P + (fa === "start" ? 0 : fa === "mid" ? Math.max(0, Math.floor(P / 2) - len) : P - len), key = S.filter.param;
+      const len = clamp(Math.round(S.filter.bars), 1, P), fa = FG?.filter.at ?? "end", at = fa === "end" ? Math.max(0, snapEnd(k, k * P + P - 1) + 1 - len) : k * P + (fa === "start" ? 0 : Math.max(0, Math.floor(P / 2) - len)), key = S.filter.param;
       const pool = list.filter((p) => p.pattern && p.id !== last && !gated.includes(p) && allowed(S.filter.parts, p.id) && typeof p.patch?.[key] === "number" && count(p, at, at + len, sounds) > 0);
       const p = pick(r, pool);
       if (!p) return null;
@@ -147,7 +149,7 @@ export function psy(g, sec, R, dr, bs, parts) {
     },
     stutter(k, r, last) {
       const ns = FG?.stutter.steps ?? 4, ev = FG?.stutter.every ?? 1, ok = (b) => list.filter((p) => p.pattern && p.id !== last && p.id !== "bed" && !gated.includes(p) && count(p, b, b + 1, onset) > 0);
-      let lb = k * P + (FG?.stutter.at === "mid" ? Math.floor(P / 2) - 1 : P - 1);
+      let lb = snapEnd(k, k * P + (FG?.stutter.at === "mid" ? Math.floor(P / 2) - 1 : P - 1));
       if (lb >= bars) return null;
       if (!ok(lb).length && lb > k * P) lb--;
       const pool = ok(lb);
@@ -215,4 +217,44 @@ export function psy(g, sec, R, dr, bs, parts) {
     p.pattern = out.join(" ");
   }
   return events;
+}
+
+const rowOf = (S, name) => ({ ...(S?.sections?.default ?? {}), ...(S?.sections?.[name] ?? {}) });
+
+export function chordThrows(g, sec, changes, grid, R) {
+  const S = settings(g).chords, bars = sec.bars | 0;
+  if (!S?.on) return grid.map((b, j) => ({ b, j }));
+  const row = rowOf(S, sec.name), r = R("psy", "chords"), C = (changes ?? []).filter((c) => c >= 1 && c < bars), out = [], shape = row.kind ?? "zap";
+  for (const c of C) { r(); out.push({ b: c, c, kind: shape, shape }); }
+  const keep = C.length ? (row.off ?? 0) : (row.solo ?? 1), clear = row.clear_bars ?? 1;
+  const off = grid.map((b, j) => ({ b, j })).filter((x) => !out.some((y) => x.b >= y.b - 1 - clear && x.b <= y.b + clear) && r() < keep);
+  const cap = C.length ? Math.max(Math.round(row.min_off ?? 1), Math.floor((row.off_ratio ?? 1) * out.length)) : off.length;
+  for (let i = 0; i < Math.min(cap, off.length); i++) out.push(off[Math.floor(((i + r()) * off.length) / Math.min(cap, off.length))]);
+  out.sort((a, z) => a.b - z.b);
+  const tail = Math.max(1, Math.round(row.tail_bars ?? 2));
+  out.forEach((x, i) => { if (x.c == null) return; const gap = (out[i + 1]?.b ?? bars) - x.b; x.gap = gap; x.tail = dubTail(row, gap); if (gap >= tail) x.kind = "dub"; });
+  return out;
+}
+
+export const chordSemis = (SC) => (ch) => { const L = SC.length; return (ch?.tones ?? []).map((d) => SC[((d % L) + L) % L] + 12 * Math.floor(d / L)); };
+
+export function dubTail(row, gap, fb0 = 0.55) {
+  const top = Math.min(0.88, row.fb_top ?? 0.84), g = clamp((gap - 1) / Math.max(1, row.fb_bars ?? 6), 0, 1);
+  return { fb: r4(fb0 + (top - fb0) * Math.sqrt(g)), bars: Math.max(1, Math.min(4, Math.round(gap / 2))) };
+}
+
+export function throwNotes(g, sec, sl, o, R) {
+  const row = rowOf(settings(g).chords, sec.name), n = o.n, r = R("psy", "chordnote", sl.c), c0 = sl.c * n, end = o.bars * n, shape = sl.shape ?? sl.kind;
+  const pcs = [...new Set(o.semis.map((s) => ((s % 12) + 12) % 12))];
+  if (!pcs.length) return null;
+  const open = (i) => i >= 0 && i < end && !o.busy(i) && o.free(i);
+  const order = r() < (row.land ?? 0) ? [c0, c0 - 1, c0 + 1] : [c0 - 1, c0, c0 + 1], over = (i) => i >= 0 && i < end && !o.busy(i), at0 = order.find(open) ?? order.find(over);
+  if (at0 == null) return null;
+  const sorted = pcs.slice().sort((a, z) => a - z), start = Math.floor(r() * sorted.length), up = (i) => o.lo + sorted[(start + i) % sorted.length] + 12 * Math.floor((start + i) / sorted.length);
+  const sp = r() < 0.5 ? 2 : 3, want = 1, at = [at0];
+  for (let q = 1; q < want; q++) { const i = at0 + q * sp; if (!open(i) || i >= c0 + n) break; at.push(i); }
+  const notes = at.map((i, q) => ({ i, m: up(q) }));
+  const hold = Math.round(shape === "dub" ? Math.max(row.hold ?? 0, Math.min(n, (sl.gap ?? 1) * 2)) : Math.min(n >> 1, 1 + Math.max(0, Math.round(row.steps ?? 1) - 1) * 2));
+  if (hold) for (let i = at0 + 1; i < Math.min(end, c0 + hold); i++) { if (o.busy(i) || !o.free(i)) break; notes.push({ i, h: 1 }); }
+  return notes;
 }

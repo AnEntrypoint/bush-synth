@@ -17,7 +17,7 @@ for (let i = 0; i < N; i++) {
       if (["hat", "shaker", "ride"].includes(id) && n >= 14) { if (nx >= 8) hb = true; lanes16++; }
       if (id === "snare" && nx) sn = true; if (/conga|bongo/.test(id) && n) hand = true;
       r.forEach((t, st) => { if (!struck(t)) return; k.hits++; if (st % 4) k.off++;
-        if (t === "o" || t === "g") { k.ghosts++; if (struck(kr[st])) coll++; if (b < 8) map.push(id + st + ":" + (b % 2)); }
+        if (t === "o" || t === "g") { k.ghosts++; if (struck(kr[st])) coll++; else k.gOff = (k.gOff ?? 0) + 1; if (b < 8) map.push(id + st + ":" + (b % 2)); }
         if (t === "X" || t === "D") { k.acc++; if (st % 4) k.accOff++; } }); }
     if (hb) hard++; if (sn) k.snBars++; if (hand) k.handBars++;
   }
@@ -26,5 +26,6 @@ for (let i = 0; i < N; i++) {
 }
 const r = (x) => Math.round(x * 1000) / 1000;
 for (const [n, k] of Object.entries(K)) console.log(n.padEnd(7), JSON.stringify({ secs: k.secs, ghostPerBar: r(k.ghosts / k.bars), accOffShare: r(k.accOff / (k.acc || 1)), offShare: r(k.off / (k.hits || 1)), hitsPerBar: r(k.hits / k.bars), snareBarShare: r(k.snBars / k.bars), handBarShare: r(k.handBars / k.bars) }));
+for (const [n, k] of Object.entries(K)) console.log(n.padEnd(7), JSON.stringify({ secs: k.secs, ghostPerBar: r(k.ghosts / k.bars), offKickGhostPerBar: r((k.gOff ?? 0) / k.bars), accOffShare: r(k.accOff / (k.acc || 1)), offShare: r(k.off / (k.hits || 1)), hitsPerBar: r(k.hits / k.bars), snareBarShare: r(k.snBars / k.bars), handBarShare: r(k.handBars / k.bars) }));
 const S = Object.values(songs); console.log(JSON.stringify({ sections: N, throws, hard16BarShare: r(hard / bars), dense16LaneBars: lanes16, kickCollisions: coll, songs: S.length, distinctGhostMapsPerSong: S.map((x) => x.maps2.size + "/" + x.secs).join(" ") }));
 if (process.env.KEYS) console.log(keys);

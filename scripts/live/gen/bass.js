@@ -176,15 +176,29 @@ export const bass = (g, sec, R) => {
     const ph = whole(A.phrase_bars, 1, 4096), win = whole(A.window_steps, 0, steps), moves = numbers(A.moves).length ? numbers(A.moves) : [0];
     for (let i = 0; i < out.length; i++) {
       const m = HTOK.exec(out[i]); if (!m) continue;
-      const b = Math.floor(i / steps), s = i % steps, ends = (b + 1) % ph === 0 && s >= steps - win, midi = midiOf(m);
-      const semi = midi - root, oct = 12 * Math.floor(semi / 12), within = semi - oct;
+      const b = Math.floor(i / steps), s = i % steps, ends = (b + 1) % ph === 0 && s >= steps - win, midi = midiOf(m), base = sec.chords ? rootAt(centreOf(b)) : root;
+      const semi = midi - base, oct = 12 * Math.floor(semi / 12), within = semi - oct;
       const to = ends ? moves.reduce((best, mv) => (Math.abs(within - mv) < Math.abs(within - best) ? mv : best), moves[0]) : (numbers(A.keep).includes(within) ? within : 0);
-      out[i] = tokenOf(root + oct + to) + m[3].replace(ends ? /$^/ : /~/g, "");
+      out[i] = tokenOf(base + oct + to) + m[3].replace(ends ? /$^/ : /~/g, "");
+    }
+  }
+  {
+    const SUB = [41, 55], floor = Math.ceil(69 + 12 * Math.log2(SUB[0] / 440)), ph = whole(A?.phrase_bars ?? 4, 1, 4096), win = whole(A?.window_steps ?? 8, 0, steps);
+    const inKey = new Set((g.scale?.length ? g.scale : [0]).map((v) => ((v % 12) + 12) % 12)), ok = (m) => inKey.has((((m - root) % 12) + 12) % 12);
+    const VOC = [0, 7, 10, 12], nr = seeded(g.seed, "bass-voc", g.mood ?? "", sec.cycle, sec.bar0 ?? 0);
+    for (let i = 0; i < out.length; i++) {
+      const m = HTOK.exec(out[i]); if (!m) continue;
+      const b = Math.floor(i / steps), s = i % steps, ends = (b + 1) % ph === 0 && s >= steps - win, base = sec.chords ? rootAt(centreOf(b)) : root;
+      let midi = midiOf(m); const oct = 12 * Math.floor((midi - base) / 12), within = midi - base - oct;
+      if (within === 1 && ends) { if (oct >= 0 && nr() < 0.5) midi = base + oct + 1; }
+      else if (!VOC.includes(within) || (within !== 0 && !ok(midi))) { const c = VOC.map((v) => base + oct + v).filter(ok).sort((x, y) => Math.abs(x - midi) - Math.abs(y - midi)); midi = c[0] ?? base + oct; }
+      while (midi < floor) midi += 12;
+      out[i] = tokenOf(midi) + m[3];
     }
   }
   const D = layer?.drop;
   if (D && D.odds > 0) {
-    const every = whole(D.every, 1, 4096), hi = midiAt(D.from_hz), lo = midiAt(D.to_hz);
+    const every = whole(D.every, 1, 4096), hi = midiAt(D.from_hz), lo = Math.max(midiAt(D.to_hz), Math.ceil(69 + 12 * Math.log2(41 / 440)));
     const free = [13, 14, 15].filter((s) => !kicks.has(s));
     for (let b = every - 1; b < bars - 1 && free.length >= 2; b += every) {
       if (seeded(g.seed, "bass-drop-hit", sec.cycle, sec.bar0 ?? 0, b)() >= D.odds) continue;
@@ -263,6 +277,7 @@ export const bass = (g, sec, R) => {
       const seg = out.slice(i0, i0 + turn), L = seg.length; for (let j = 0; j < L; j++) out[i0 + j] = seg[(j - c.shift % L + L) % L];
       for (let j = i0; j < i0 + L; j++) if (out[j] === "-" && (j === i0 || out[j - 1] === ".")) out[j] = "."; }
     TALK.cast = [...cast.values()].map((c) => c.nick); }
+  if ((sec.how === "drop" || sec.how === "peak") && sec.chords?.length) { const ch = sec.chords.filter((c) => c.change !== false || c.bar === 0); for (const c of ch) { const b = c.bar | 0, base = rootAt(centreOf(b)); for (let i = b * steps; i < Math.min((b + 1) * steps, out.length); i++) { const m = HTOK.exec(out[i]); if (!m) continue; const midi = midiOf(m), oct = 12 * Math.floor((midi - base) / 12); if (midi - base - oct === 7) out[i] = tokenOf(base + oct) + m[3]; break; } } }
   return { riff, timbre, pal_steps: TALK ? TALK.seq : palSteps, pal_bars: TALK ? TALK.bars : 8, cast: TALK?.cast, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: r3(P.gain * row.level * tlv), nu: P.nu ?? undefined, patch: sec.name === "break" ? { ...(patch ?? {}), sub: 0, hpf: Math.max(patch?.hpf ?? 0, 140) } : patch };
 };
 

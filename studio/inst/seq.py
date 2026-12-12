@@ -12,6 +12,9 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   p = qcnt - org - nu;
   k = select2(p >= 0, -1 - int((-1 - p) / L), int(p / L));
   ph = p - k * L;
+  // savi 11-27 (mrmustard "no hit is worked out in JS"): every hit's dice are rolled here, a hash of the step and the lane's seed,
+  // so every page hears the same take. q_hv: velocity wander, q_p/q_pw: where the lane sits and how far each hit strays,
+  // q_hm: late humanize (samples, x0..2.5 per hit, the old JS triangle roll)
   seed = int(nentry("q_seed", 0, 0, 100000, 1)); hvA = nentry("q_hv", 0, 0, 0.3, 0.0001);
   pc = nentry("q_p", 0, -1, 1, 0.0001); pw = nentry("q_pw", 0, 0, 1, 0.0001); hmS = nentry("q_hm", 0, 0, 2000, 1);
   kk = max(0, k) % 65536;
@@ -20,6 +23,9 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   due = (p >= 0) & (ph == (k % 2) * sw + jit);
   widx = select2(wi < 0, int(min(2047, wi)), 2048);
   cell = rwtable(2049, 0.0, widx, wv, int(max(0, min(2047, bank + (max(0, k) % n)))));
+  // stage 1 of the score in Faust (mrmustard 11-26): the lane's Euclid ring is worked out here from six dials per window
+  // (hits, loop, turn, keep share x1000, velocity, head velocity), not written as steps. Cell 0 lets the ring play,
+  // -1 (a rested bar, a fill's cut) holds it, a written hit plays as written. Dials, not tables: near free per sample.
   rk0 = select2(qinB, nentry("q_ra0", 0, 0, 4000, 1), nentry("q_rb0", 0, 0, 4000, 1));
   rk1 = select2(qinB, nentry("q_ra1", 0, 0, 4000, 1), nentry("q_rb1", 0, 0, 4000, 1));
   rk2 = select2(qinB, nentry("q_ra2", 0, 0, 4000, 1), nentry("q_rb2", 0, 0, 4000, 1));
@@ -30,7 +36,8 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   pos = (max(0, k) + er) % en;
   keep = ((pos * 40503 + er * 9973 + en * 613 + int(max(0, k) / en) * 7) % 1000) < rk3;
   rv = ((ek > 0) & (((pos * ek) % en) < ek) & keep) * select2(pos == 0, rk4, rk5) / 1000;
-  v = select2(cell > 0, select2(cell < 0, rv, 0), cell) * due;
+  ca = int(max(0, cell) / 4);
+  v = select2(cell > 0, select2(cell < 0, rv, 0), cell - 4 * ca) * due;
   trig = v > 0;
   held(t, x) = select2(t, _, x) ~ _;
   age = (+(1) : *(1 - trig)) ~ _;
@@ -40,7 +47,7 @@ LANE = '''qlane(wi, wv) = trig, gate, vel, age, pan with {
   vdA = nentry("q_vd", 0, 0, 0.3, 0.0001);
   vd = 1 - vdA * (0.1 + 0.9 * dice(7349)) * (1 - 0.6 * (dice(2551) < 0.35));
   vel = held(trig, min(1, max(0.15, v0 * hv * vd)) * (v0 > 0));
-  pan = held(trig, max(-1, min(1, pc + (dice(69621) * 2 - 1) * pw)));
+  pan = held(trig, max(-1, min(1, pc + (dice(69621) * 2 - 1) * pw)) + 4 * ca);
 };'''
 VEL = '''qamp(v, age) = select2(v >= 0.95, (0.3 + 0.7 * v) * exp(0 - age / (ma.SR * (0.04 + 0.3 * v))), 1);
 qdark(v) = select2(v >= 0.95, 0.12 + 0.88 * qp14(v), 1);

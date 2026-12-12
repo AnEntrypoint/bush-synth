@@ -126,7 +126,7 @@ class Kit extends AudioWorkletProcessor {
   snareRide() { const la = this.la || {}, S = this.v.snare, ks = la.kick, ss = la.snare; if (!S || !ks || !ss) return;
     const R = this.sr8 ??= { k: 0, s: 0, db: 0 }; R.k = Math.max(ks.hold, R.k * 0.95); if (!(ss.hold > 1e-9) || !(R.k > 1e-9)) return;
     R.s = Math.max(ss.hold, R.s * 0.891); if (ss.hold < R.s * 0.1) return; const m = 10 * Math.log10(R.s / R.k); R.held = Math.round(m * 10) / 10;
-    const e = (this.snareDb ?? -16) - m; R.db = Math.max(-24, Math.min(0, R.db + (e < 0 ? Math.max(-0.75, e * 0.3) : Math.min(0.2, e * 0.08)))); S.rd = Math.pow(10, R.db / 20); }
+    const e = (this.snareDb ?? -16) - m; R.db = Math.max(-24, Math.min(6, R.db + (e < 0 ? Math.max(-0.75, e * 0.3) : Math.min(0.2, e * 0.08)))); S.rd = Math.pow(10, R.db / 20); }
   gate(V, on) { const o = V.ui.gate; if (o != null) V.F[o >> 2] = on; }
   process(_in, outputs) {
     const L = outputs[0][0], R = outputs[0][1] || outputs[0][0], B = L.length;

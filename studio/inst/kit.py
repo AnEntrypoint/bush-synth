@@ -70,6 +70,7 @@ PRESETS = {
     'perc_shaker_egg':   dict(model='shaker', decay=0.045, tone=0.45, humanize_ms=5.0, humanize_vel=0.15, pan_spread=0.25, variants=8),
 }
 
+
 def _filt(x, kind, f, sr, order=2):
     f = np.clip(np.atleast_1d(np.asarray(f, float)), 15, sr * 0.45)
     return signal.sosfilt(signal.butter(order, f if len(f) > 1 else f[0], kind, fs=sr, output='sos'), x, axis=-1)
@@ -101,6 +102,7 @@ def _metal(L, sr, base, rng, ratios=RATIOS_808):
 
 def _hz(note): return 440.0 * 2 ** ((note - 69) / 12.0)
 
+
 def _res(x, f, tau, sr):
     f = min(float(f), sr * 0.45); r = np.exp(-1.0 / (max(float(tau), 1e-4) * sr)); w = 2 * np.pi * f / sr
     return signal.lfilter([1 - r], [1, -2 * r * np.cos(w), r * r], x)
@@ -114,6 +116,7 @@ def _svf_sweep(exc, f, q, sr):
     for i in range(len(e)):
         hp = e[i] - lp - dm * bp; bp += gg[i] * hp; lp += gg[i] * bp; out[i] = bp
     return out
+
 
 def v_kick(h, vel, acc, rng, sr):
     d = h['decay'] * (0.6 + 0.4 * vel); tune = h['tune']; tone = h['tone']
@@ -423,6 +426,7 @@ VOICES = dict(kick=v_kick, snare=v_snare, clap=v_clap, rim=v_rim, tom=v_tom, hat
               noise_burst=v_noise_burst, glitch=v_glitch, drop=v_drop)
 MODELS = tuple(VOICES)
 
+
 DD_SYNTH = {
 'snare': """import("stdfaust.lib");
 gate = hslider("gate",0,0,1,1); vh = hslider("vh",1,0,1,0.0001); tune = hslider("tune",180,40,1000,0.001) * pow(2, 30*(vh-1)/1200); d = hslider("d",0.15,0.005,4,0.00001);
@@ -441,8 +445,8 @@ body = (osc(tune*drop)*dec((d*0.55)) + 0.6*osc(tune*b2*drop)*dec((d*0.35)) + 0.3
 nd = d*(0.3 + 0.4*sn);
 wk = 0.7 + 0.6*tone;
 wires(n) = n : fi.bandpass(2, xsl*wk, min(ma.SR*0.45, xsh*wk)) : fi.lowpass(4, min(ma.SR*0.45, xsh*wk)) : *(4.2*1.4*xsg);
-stick(n) = n : fi.highpass(2, 2200) : fi.lowpass(3, 6000) : *(4.0*0.8*xst*dec(0.0012));
-ch(n) = ((1-0.55*sn)*body + sn*1.1*wires(n)*dec(nd)*dec(nd)*(0.5+0.8*dec(0.008)))*(1-0.85*dec(0.0018))*gate_t + stick(n);
+stick(n) = enable(n : fi.highpass(2, 2200) : fi.lowpass(3, 6000), dec(0.0012) > 0.000001) : *(4.0*0.8*xst*dec(0.0012));
+ch(n) = ((1-0.55*sn)*body + sn*1.1*enable(wires(n), dec(nd)*dec(nd) > 0.00001)*dec(nd)*dec(nd)*(0.5+0.8*dec(0.008)))*(1-0.85*dec(0.0018))*gate_t + stick(n);
 process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));
 """,
 'hat': """import("stdfaust.lib");
@@ -783,6 +787,7 @@ def _shot(model, h, vel, acc, rng, sr):
     x = _fade(x, sr, 6 if x.shape[1] > sr * 0.05 else 2)
     return x * vel ** h['vel_curve'] * (1 + h['accent'] if acc else 1.0)
 
+
 _ENGINES = {}
 
 def _sync(v, p):
@@ -847,6 +852,7 @@ def _faust(code, audio, sr, autos):
     if o.shape[1] < n: o = np.pad(o, ((0, 0), (0, n - o.shape[1])))
     return o.astype(np.float32)
 
+
 def resolve(p):
     pre = p.get('preset')
     if pre is not None and pre not in PRESETS: raise ValueError(f"kit: unknown preset {pre!r}; one of {sorted(PRESETS)}")
@@ -864,6 +870,7 @@ def resolve(p):
 
 def _q(v):
     return float('%.3g' % v) if isinstance(v, (int, float, np.floating)) else v
+
 
 def drum(events, n, p):
     sr = int(p['sr']); P = resolve(p); curves = p.get('curves') or {}; model = P['model']
@@ -938,5 +945,6 @@ def drum(events, n, p):
     m = float(np.abs(out).max())
     lift = 10 ** (float(P.get('lift') or 0) / 20)
     return (out * (PEAK * lift / m)).astype(np.float32) if m > 1e-9 else out.astype(np.float32)
+
 
 INSTRUMENTS = {'drum': drum}

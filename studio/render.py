@@ -52,6 +52,7 @@ def events_for(track, sections, bpm, swing):
                         continue
                     if kind == 'drum':
                         vel = {'X': 1.0, 'x': 0.8, 'o': 0.45, 'g': 0.25, 'D': 1.0, 'd': 0.8}.get(tok)
+                        if vel is not None and tok in 'og': vel *= 10 ** (-float(track.get('ghost_db', 0)) / 20)
                         if vel is None: raise ValueError(f"{track['id']}: bad drum token {tok!r}")
                         last = [dict(t=t, note=track.get('params', {}).get('note'), vel=vel, dur=step, accent=tok == 'X', slide=False, bar=bar0 + i, step=k, throw=tok in 'Dd')]
                     else:

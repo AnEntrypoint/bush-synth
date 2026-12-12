@@ -15,7 +15,7 @@
  },
  "song12": {
   "bass": {
-   "slot": "uni2_b",
+   "slot": "uni1_a",
    "patch": {
     "osc1_wave": 1.0,
     "osc2_wave": 5.0,
@@ -108,7 +108,7 @@
    }
   },
   "acid": {
-   "slot": "uni1_a",
+   "slot": "uni1_b",
    "patch": {
     "xlfo2_rate": 0.0344,
     "xlfo2_shape": 1.0,
@@ -126,7 +126,7 @@
    }
   },
   "screech": {
-   "slot": "uni1_b",
+   "slot": "uni1_c",
    "patch": {
     "xlfo1_rate": 0.0688,
     "xlfo2_rate": 0.0172,
@@ -143,7 +143,7 @@
    }
   },
   "zapfx": {
-   "slot": "uni1_c",
+   "slot": "uni1_d",
    "patch": {
     "chaos_rate": 3.0,
     "xlfo3_rate": 0.55,
@@ -160,7 +160,7 @@
    }
   },
   "sweep": {
-   "slot": "uni1_d",
+   "slot": "sweep_song12",
    "patch": {
     "xlfo2_rate": 0.0172,
     "xlfo1_rate": 0.1375,
@@ -173,7 +173,7 @@
    }
   },
   "midbass": {
-   "slot": "uni1_e",
+   "slot": "uni2_a",
    "patch": {
     "xlfo1_rate": 0.0344,
     "env2_d": 0.22,
@@ -186,7 +186,7 @@
    }
   },
   "bubble": {
-   "slot": "uni2_a",
+   "slot": "uni1_e",
    "patch": {
     "chaos_rate": 6.0,
     "step_rate": 8.0,

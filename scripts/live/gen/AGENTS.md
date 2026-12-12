@@ -28,6 +28,7 @@ Checked against scripts/live/gen/ on 2026-11-27 (world v2743). The code holds no
 
 ## Axes
 - Harmony is pushed to its poles: at least one true drone and one full lush bed (#87630).
+- Harmony per song (plan.js HARMONY_SONG, songHarmony, sectionChords): each track draws one progression family from its scale, axes.harmony and the style row HARMONY_FAMILY (pedal, vamp i-bVII, dorian i-IV, plagal i-iv, phrygian i-bII, step, mediant, cadence, lush 4-chord bed), one harmonic rhythm (2/4/8/16 bars), and one quality per chord (power, sus2, sus4, triad, 7, 9, add9, add11, quartal) weighted toward common tones with the previous chord. Families whose roots leave the scale or would put the bass under sub_floor (41 Hz) are dropped, so the sub stays 41-55 Hz. axes.harmony <= drone_h forces the pedal (the drone pole); >= lush_h forces the lush family and lush qualities (the bed pole). Sections: intro and outro hold home for a share of bars, lock slows the rhythm, break may borrow a chord sharing tones with i or shift the whole progression one scale step, peak ends on the last chord then home. Voicing moves each tone to the nearest octave of the previous chord within low..high. centres() returns the chord root per bar; section output carries chords [{bar, degree, quality, tones, change}], chordChanges and harmony {family, rhythm, prog, qualities, how}. The peak pad voices the chord tones on each change. Every number is a BASE.harmony.song row, guide-overridable via harmony.song and harmony.families weights.
 - Pulse poles land exactly on 0 (free) and 1 (locked); the free end loosens humanize up to 3.4x, the locked end tightens to 0.25x.
 
 ## Drums
@@ -43,6 +44,7 @@ Checked against scripts/live/gen/ on 2026-11-27 (world v2743). The code holds no
 
 ## groove pass (rhythm.js `groove`, RHYTHM.groove)
 Runs last in section(), after shadow/handFollow/answerGap, so later passes cannot erase it. Per section, seeded by song seed + cycle + bar0 + section name: picks up to `sync.max` syncopation devices (anticipate = 16th before the beat, displace = accent shifted, three = 3-against-4 accent cycle over 1-2 bars, push = open hat/ride pulled early or late) weighted by style row and section kind; lays ghost `o`/`g` tokens in the gaps one or two steps around accents, density = kinds[name] x style ghost x energy, hand drums capped at one ghost per bar; then scrubs every ghost on a kick step in every 16-step lane. Section swing is scaled by swing.kinds x style swing with jitter. The rack has no per-hit offset, so micro-timing rides the existing per-section swing. Audit: studio/offline/grooveaudit.mjs [sections] (GEN=path to test a copy).
+The RHYTHM.groove row must stay in defaults.js: rhythm.js returns early without it, so a stale-copy save that drops the row silently turns the whole pass off (happened at seq 3633: kick-stacked ghosts came back, 2673 kick collisions per 300 sections). grooveaudit reports offKickGhostPerBar: count ghosts there, not ghostPerBar, since ghosts on kick steps are masked. Lock kind is 4 because lock lanes are sparse and ghost density saturates near accents (lock 1.6 -> 1.11, 2.8 -> 1.41, 4 -> 1.60, 6 -> 1.76 off-kick ghosts/bar over 300 sections); before the restore lock read 1.29/bar of which only 0.26 sat off the kick.
 
 ## Lead note range (melody.js widen, defaults MELODY.range, plan.js NOTES cells)
 - Hook and answer lines pass through one adaptive range pass after generation (MELODY.range, jobs hook/answer). Per song a register span is dealt (span_low..span_high semitones, +peak_open in peaks, +energy_open by energy, capped span_max), anchored around the line's median so the lead band check still lands it in the mids.
@@ -51,3 +53,16 @@ Runs last in section(), after shadow/handFollow/answerGap, so later passes canno
 - Strong steps (every strong_steps 16ths) snap to the nearest chord tone of the bar: section chords[].tones or chords[].degree when the harmony lane provides them, else chord_degrees above the bar's centre degree.
 - Weak steps only: passing tones between 3-5 semitone moves, neighbour tones on repeats, rare chromatic approach (chroma, mostly from below) into a strong note, octave displacement (displace, thinner at low energy). Onsets, lengths and slides are untouched, so density, talk and the hook rhythm are unchanged.
 - NOTES cell_degrees per style carry one to two more degrees than the old 2-3 note cells so the cell itself has room to develop.
+
+## Chord-change throws (psy.js chordThrows/throwNotes/snapEnd, defaults PSY.chords)
+- index.js passes out.chordChanges into psy(); psy.js phrase-end throws, filters and stutters snap to the change bar within reach_bars (odds snap), drum throws prefer the last drum_pickup steps before the change.
+- zapfx throws: chordThrows() puts one throw on every `every`-th change (odds per section), pitched from the NEW chord's tones (chords[c].tones via chordSemis), played in the last `pickup` 16ths before the change (`steps` notes), optional landing note on the downbeat (`land`).
+- Section kinds come from PSY.chords.sections rows: intro/outro sparse (every 2), lock short single pickups, groove short zap pairs, peak riser (4-step rising pickup resolving on the change), break dub (single throw held `hold` steps into the change).
+- Off-change throws: in sections with changes, `off` odds per grid slot clear of a change by clear_bars, capped at off_ratio x on-change throws (min min_off); in sections without changes, `solo` keeps that share of the old grid. Never zero.
+- Proof: studio/offline/throwaudit.mjs N (GEN=/tmp/gen for a copy): near-change share, throws per 8 bars per section kind, throw pitch in new chord.
+
+## Audibility floors (2026-12-09, "EVERY PART AUDIBLE")
+- mix.js roleMix: each ridden role has a floor against the kick (lead -11, low-mid -13, pad -17, air -21 dB) raised 1.5 dB per other playing part sharing its band (lead/pad mid, low-mid low, air top); the crowd cut can no longer ride a layer under it; ceiling -1 dB so nothing passes the kick. Quiet-by-design pads/air keep the lower floors.
+- gen-band.js AUDIBLE: a kit part that shares a band with a reference never sits more than its floor under it by mean hit gain: shaker and ride at most 8 dB under the hat. Only lifts, never cuts.
+- Snare level is held by the rack's snare rider, so hit-gain floors do not move it; a snare audibility fix belongs in the rider target (rack.py).
+- Proof: offline harness solo/mute stems, 14 sections over 3 songs, /tmp-only tables in the 12-09 report; full-mix LUFS within 0.2 dB, kick crest unchanged.

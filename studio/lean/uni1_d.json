@@ -1,0 +1,15 @@
+{
+ "slot": "uni1_d",
+ "rider": "sweep/zapfx (captures 2694-3240); plays in sections 2701 and 2708 of the gate five",
+ "cuts": "69 knobs zapfx never moves folded to constants (118 -> 49 sliders, zones 127 -> 60): sub osc, unison side oscillators, osc2 FM operator, lfo1/lfo2 routes, 4-slot mod matrix, crush, decimate, low shelf, hiss, shepard, smear, key-tracking, pluck/key layer, fixed filter-envelope shape",
+ "build": {"base": "/workspace/ld/base (uni1_d cbced007acf4, wasm 130185 B)", "lean": "/workspace/ld/lean (uni1_d 82d42c279863, wasm 71013 B)", "builder": "studio/lean/build_uni1_c.py OUT lean uni1_d", "capture": "studio/offline/_capld.mjs (SLJ/KTJ/ONLY)"},
+ "null_dd_lean_vs_dd_base_dB": {"2701": {"windows": 8, "worst": -90.1, "median": -98.0, "whole": -94.4}, "2708": {"windows": 8, "worst": -78.2, "median": -81.2, "whole": -81.6}},
+ "null_rack_lean_vs_rack_base_dB": {"2701": {"windows": 8, "worst": -97.1, "median": -101.1, "whole": -99.5}, "2708": {"windows": 8, "worst": -78.5, "median": -79.5, "whole": -80.6}},
+ "ddnull_vs_rack_capture_dB": {"base_src": {"2701": {"worst": -30.2, "median": -34.6, "whole": -33.2}, "2708": {"worst": -35.2, "median": -39.7, "whole": -39.7}}, "lean_src": {"2701": {"worst": -30.2, "median": -34.6, "whole": -33.2}, "2708": {"worst": -35.2, "median": -39.7, "whole": -39.7}}, "note": "DawDreamer replay of the unchanged source already sits at -30/-35 dB against the rack; identical for lean, so a replay floor, not the cut"},
+ "ddtiming_pct_realtime_3runs": {"before": {"2701": [0.83, 0.76, 0.78], "2708": [0.67, 0.67, 0.68], "median_2701": 0.78, "median_2708": 0.67}, "after": {"2701": [0.66, 0.65, 0.64], "2708": [0.56, 0.56, 0.57], "median_2701": 0.65, "median_2708": 0.56}},
+ "slotprof_pct_3runs_alternating_under_lock": {
+  "2708": {"before": [2.84, 2.76, 2.76], "after": [2.5, 2.33, 2.36], "median_before": 2.76, "median_after": 2.36, "total_before": [30.29, 29.9, 29.9], "total_after": [35.15, 28.97, 29.27]},
+  "2701": {"before": [1.36, 1.24, 1.31], "after": [1.2, 1.2, 1.24], "median_before": 1.31, "median_after": 1.2, "total_before": [27.31, 25.23, 30.6], "total_after": [31.09, 30.61, 31.28]}
+ },
+ "unmeasured": "five-section x5 whole-rack gate with this cut; listening; slot cost on 2710/2738/2732 (zapfx not captured there); whole-rack totals here swing 25-35% bimodally in main(kit+voices), so they do not resolve a ~0.1-0.4 point slot saving"
+}

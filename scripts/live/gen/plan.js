@@ -1,3 +1,4 @@
+import { signature } from './signature.js';
 import { hashOf as hash, seeded as rng, isObj, merge, r2, r3, c01 } from "./seed.js";
 export { hash, rng, isObj, merge };
 import { RHYTHM, BASS, MELODY, PSY } from "./defaults.js";
@@ -24,6 +25,129 @@ export const BASE = {
   rhythm: RHYTHM, bass: BASS, melody: MELODY, psy: PSY,
 };
 BASE.track = {};
+
+export const HARMONY_SONG = {
+  on: 1, drone_h: 0.012, lush_h: 0.8, jitter: 0.7, common: 0.6, snap: 1, low: -5, high: 17, sub_floor: 41,
+  rhythms: [2, 4, 8, 16], rhythm_w: [[0, 0.1, 0.45], [0.25, 0.7, 1], [0.9, 1, 0.6], [1.3, 0.6, 0.15]],
+  qualities: { power: [0, 7], sus2: [0, 2, 7], sus4: [0, 5, 7], triad: [0, 3.5, 7], seventh: [0, 3.5, 7, 10.5], ninth: [0, 3.5, 7, 10.5, 14], add9: [0, 3.5, 7, 14], add11: [0, 3.5, 7, 17], quartal: [0, 5, 10] },
+  quality_w: { power: [1, 0.35, 0], sus2: [0.8, 0.7, 0.4], sus4: [0.7, 0.7, 0.35], triad: [0.4, 1, 0.5], seventh: [0.1, 0.8, 1.2], ninth: [0, 0.3, 1.1], add9: [0, 0.4, 0.9], add11: [0, 0.25, 0.8], quartal: [0.5, 0.6, 0.6] },
+  families: {
+    pedal: { w: [1.1, 0, 0], alts: [[0]], q: ["power", "sus2", "sus4", "quartal", "triad"] },
+    vamp: { w: [1, 1, 0.5], alts: [[0, 10], [0, 10, 0, 8]] },
+    dorian: { w: [0.6, 1.1, 0.8], need: [9], alts: [[0, 5], [0, 5, 0, 10]] },
+    plagal: { w: [0.5, 1, 0.7], need: [8], alts: [[0, 5], [0, 5, 8, 5]] },
+    phrygian: { w: [1.3, 0.8, 0.3], alts: [[0, 1], [0, 1, 0, 10]] },
+    step: { w: [0.6, 0.9, 0.6], alts: [[0, 2], [0, 2, 0, 10]] },
+    mediant: { w: [0.3, 0.9, 1], alts: [[0, 8], [0, 3], [0, 8, 0, 3]] },
+    cadence: { w: [0.2, 0.8, 0.9], alts: [[0, 5, 7], [0, 8, 7], [0, 5, 8, 7]] },
+    lush: { w: [0, 0.4, 2], alts: [[0, 8, 3, 10], [0, 5, 10, 3], [0, 3, 8, 10], [0, 10, 8, 5], [0, 3, 5, 2], [0, 5, 2, 3]], q: ["seventh", "ninth", "add9", "add11", "sus2", "triad"] },
+  },
+  sections: { intro: { home: 0.75 }, lock: { slow: 2 }, groove: {}, break: { borrow: 0.45, modulate: 0.3 }, peak: { resolve: 1 }, outro: { home: 0.6 } },
+  arc: { on: 1, hold: ["intro", "lock"], drop: ["peak", "groove"], shift_bars: 16, shift_p: 0.55, shift_q: ["sus2", "sus4", "add9", "quartal"],
+    slow_min: 8, peak_bars: [4, 8, 8], drop_at: [4, 8], rise_bars: [4, 8, 8], wide: 7,
+    q_lo: ["power", "sus2", "quartal"], q_mid: ["triad", "sus2", "power"], q_hi: ["seventh", "add9", "triad"],
+    approach: { sus4: { q: "sus4", w: 1 }, sus2: { q: "sus2", w: 0.5 }, b6: { q: "pedal_b6", w: 0.9 }, b7: { q: "pedal_b7", w: 1 }, b7root: { semi: 10, q: "sus2", w: 0.6 }, b6root: { semi: 8, q: "power", w: 0.5 } },
+    shapes: { pedal_b6: [0, 8, 15], pedal_b7: [0, 10, 14, 17], pedal_b2: [0, 13, 17, 20] }, pedal_of: { 1: "pedal_b2", 8: "pedal_b6", 10: "pedal_b7" }, pedal_w: 0.8,
+    colour: { phrygian: [1], dorian: [5], aeolian: [8], mixo: [10], plagal: [5] }, colour_need: { phrygian: [1], dorian: [9], plagal: [8] }, colour_w: { phrygian: 1.3, dorian: 1.1, aeolian: 1, mixo: 0.9, plagal: 0.6 },
+    mood_w: { zenonesque: { phrygian: 2 }, "swamp-dub": { aeolian: 1.4, mixo: 1.3 }, "bush-prog": { dorian: 1.5 }, "tech-funk": { dorian: 1.4, mixo: 1.4 } } },
+};
+BASE.harmony.song = HARMONY_SONG;
+
+const subOk = (g, S, semi) => { const s = ((semi % 12) + 12) % 12, w = s > 6 ? s - 12 : s; return !(S.sub_floor > 0) || (g.root_hz ?? 49) * Math.pow(2, w / 12) >= S.sub_floor - 0.3; };
+const curve3 = (w, h) => { const a = w?.[0] ?? 1, b = w?.[1] ?? a, c = w?.[2] ?? b; return h <= 0.5 ? a + (b - a) * h * 2 : b + (c - b) * (h - 0.5) * 2; };
+const pickWeighted = (r, rows) => { const tot = rows.reduce((s, x) => s + Math.max(0, x.w), 0); if (!(tot > 0)) return rows[0]; let u = r() * tot; for (const x of rows) if ((u -= Math.max(0, x.w)) < 0) return x; return rows[rows.length - 1]; };
+function chordTones(SC, deg, shape, snap) {
+  const L = SC.length, at = (i) => SC[((i % L) + L) % L] + 12 * Math.floor(i / L), base = at(deg), out = [];
+  for (const t of shape) { const want = base + t; let best = null, bd = 99;
+    for (let i = deg - 1; i <= deg + 2 * L + 1; i++) { const d = Math.abs(at(i) - want); if (d < bd - 1e-9) { bd = d; best = i; } }
+    if (best != null && bd <= snap && !out.includes(best)) out.push(best); }
+  return out;
+}
+export function songHarmony(g, sec) {
+  const H = g.harmony ?? {}, S = merge(HARMONY_SONG, H.song ?? {}), SC = Array.isArray(g.scale) && g.scale.length ? g.scale : SCALES[g.scale] ?? [0, 2, 3, 5, 7, 8, 10];
+  const L = SC.length, at = (i) => SC[((i % L) + L) % L] + 12 * Math.floor(i / L), h = c01(g.axes?.harmony ?? 0.5), r = rng(g.seed, "harmony-song", g.mood ?? "", sec.cycle ?? 0);
+  const has = (s) => SC.includes(((s % 12) + 12) % 12), FW = H.families ?? {};
+  const fams = Object.entries(S.families ?? {}).map(([name, f]) => ({ name, f, alts: (f.alts ?? [[0]]).filter((a) => a.every(has) && a.every((x) => subOk(g, S, x)) && (f.need ?? []).every(has)) })).filter((x) => x.alts.length);
+  const jit = () => 1 + (S.jitter ?? 0) * (r() * 2 - 1);
+  let rows = fams.map((x) => ({ ...x, w: curve3(x.f.w, h) * (FW[x.name] ?? 1) * jit() }));
+  if (h <= (S.drone_h ?? 0) && rows.some((x) => x.name === "pedal")) rows = rows.filter((x) => x.name === "pedal");
+  else if (h >= (S.lush_h ?? 1)) { const lush = rows.filter((x) => x.name === "lush"); rows = lush.length ? lush : !rows.length ? rows : [rows.reduce((a, b) => (Math.max(...b.alts.map((q) => q.length)) > Math.max(...a.alts.map((q) => q.length)) ? b : a), rows[0])]; }
+  else if (rows.length > 1) rows = rows.filter((x) => x.name !== "pedal" || x.w > 0);
+  const fam = rows.length ? pickWeighted(r, rows) : { name: "pedal", f: {}, alts: [[0]] };
+  const alt = fam.alts[Math.floor(r() * fam.alts.length)], roots = alt.map((s) => SC.indexOf(((s % 12) + 12) % 12));
+  const RH = S.rhythms ?? [8], rhythm = roots.length < 2 ? RH[RH.length - 1] : pickWeighted(r, RH.map((b, i) => ({ b, w: curve3(S.rhythm_w?.[i], h) * jit() }))).b;
+  const Q = S.qualities ?? {}, lushQ = h >= (S.lush_h ?? 1) ? S.families?.lush?.q : null, pool = (lushQ ?? fam.f.q ?? Object.keys(Q)).filter((q) => Q[q]), qOf = {};
+  let prevPc = null;
+  for (const d of roots) { if (qOf[d]) { prevPc = chordTones(SC, d, Q[qOf[d]], S.snap ?? 1).map((i) => ((i % L) + L) % L); continue; }
+    const cand = pool.map((q) => { const t = chordTones(SC, d, Q[q], S.snap ?? 1), pc = t.map((i) => ((i % L) + L) % L), ct = prevPc ? pc.filter((p) => prevPc.includes(p)).length / Math.max(1, pc.length) : 0;
+      return { q, pc, w: curve3(S.quality_w?.[q], h) * (1 + (S.common ?? 0) * ct) * jit() }; }).filter((x) => x.pc.length >= 2);
+    const c = cand.length ? pickWeighted(r, cand) : { q: "power", pc: [d] }; qOf[d] = c.q; prevPc = c.pc; }
+  return { family: fam.name, alt, roots, rhythm, qOf, S, SC, h };
+}
+export function sectionChords(g, sec, song = songHarmony(g, sec)) {
+  const { roots, rhythm, S, SC, h } = song, L = SC.length, at = (i) => SC[((i % L) + L) % L] + 12 * Math.floor(i / L), bars = Math.max(1, Math.round(sec.bars)), row = S.sections?.[sec.name] ?? {};
+  const r = rng(g.seed, "harmony-sec", g.mood ?? "", sec.cycle ?? 0, sec.idx ?? 0), Q = S.qualities ?? {}, AR = S.arc ?? {}, ra = rng(g.seed, "harmony-arc", g.mood ?? "", sec.cycle ?? 0, sec.idx ?? 0);
+  const A = g.arc ?? [], nm = (i) => { const a = A.length ? A[((i % A.length) + A.length) % A.length] : null; return a?.name ?? a ?? null; }, ix = sec.idx ?? 0;
+  const prevName = ix % Math.max(1, A.length) ? nm(ix - 1) : null, nextName = (ix + 1) % Math.max(1, A.length) ? nm(ix + 1) : null;
+  const on = AR.on && A.length, hold = on && (AR.hold ?? []).includes(sec.name), drop = on && (AR.drop ?? []).includes(sec.name) && prevName === "break";
+  const rise = on && sec.name !== "outro" && (nextName === "peak" || (sec.name === "break" && (AR.drop ?? []).includes(nextName)));
+  const drone = h <= (S.drone_h ?? 0), mood = g.track_info?.style ?? g.mood ?? "";
+  const has = (s) => SC.includes(((s % 12) + 12) % 12), dOf = (s) => SC.indexOf(((s % 12) + 12) % 12);
+  const shp = (q) => Q[q] ?? AR.shapes?.[q], qOk = (d, q) => shp(q) && chordTones(SC, d, shp(q), S.snap ?? 1).length >= 2;
+  const qFor = (d) => { const q = song.qOf[d]; if (q && qOk(d, q)) return q; for (const c of (h > 0.6 ? AR.q_hi : h > 0.3 ? AR.q_mid : AR.q_lo) ?? ["power"]) if (qOk(d, c)) return c; return "power"; };
+  const colour = () => { const opts = []; for (const [k, semis] of Object.entries(AR.colour ?? {})) { const need = AR.colour_need?.[k] ?? []; if (!need.every(has)) continue;
+      for (const s of semis) if (has(s) && s % 12) { const w = (AR.colour_w?.[k] ?? 1) * (AR.mood_w?.[mood]?.[k] ?? 1);
+        if (subOk(g, S, s)) opts.push({ d: dOf(s), w: w * (roots.includes(dOf(s)) ? 1.4 : 1) }); else { const q = AR.pedal_of?.[s]; if (q && qOk(roots[0] ?? 0, q)) opts.push({ d: roots[0] ?? 0, q, w: w * (AR.pedal_w ?? 0.8) }); } } }
+    return opts.length ? pickWeighted(ra, opts) : null; };
+  let prog = roots.map((d) => ({ d, q: song.qOf[d] })), how = "home";
+  if (roots.length > 1 && (row.borrow || row.modulate)) { const u = r();
+    if (u < (row.borrow ?? 0)) { const homePc = chordTones(SC, roots[0], Q.triad ?? [0, 3.5, 7], 1).map((i) => ((i % L) + L) % L);
+      const opts = []; for (let d = 1; d < L; d++) if (!roots.includes(d) && subOk(g, S, SC[d])) { const pc = chordTones(SC, d, Q.triad ?? [0, 3.5, 7], 1).map((i) => ((i % L) + L) % L); opts.push({ d, w: 0.3 + pc.filter((p) => homePc.includes(p)).length }); }
+      if (opts.length) { const b = pickWeighted(r, opts); prog = [prog[0], { d: b.d, q: prog[1]?.q ?? prog[0].q }]; how = "borrow"; } }
+    else if (u < (row.borrow ?? 0) + (row.modulate ?? 0)) { const st = r() < 0.5 ? 1 : -1; if (prog.every((x) => subOk(g, S, at(x.d + st)))) { prog = prog.map((x) => ({ d: x.d + st, q: x.q })); how = "modulate"; } } }
+  let R = Math.max(1, Math.min(32, Math.round(rhythm * (row.slow ?? 1)))), plan = [];
+  const home = { d: roots[0] ?? 0, q: song.qOf[roots[0]] ?? qFor(roots[0] ?? 0) };
+  if (hold) {
+    how = "hold"; const alt = (AR.shift_q ?? []).filter((q) => q !== home.q && qOk(home.d, q)), sb = Math.max(4, AR.shift_bars ?? 16), shift = alt.length && ra() < (AR.shift_p ?? 0) * (drone ? 0.5 : 1) ? { d: home.d, q: alt[Math.floor(ra() * alt.length)] } : null;
+    for (let b = 0; b < bars; b++) plan.push(shift && Math.floor(b / sb) % 2 === 1 && b < bars - sb / 2 ? shift : home);
+  } else if (drop || sec.name === "peak") {
+    const c = drone ? null : colour(), P = (AR.peak_bars ?? [4, 8]), pb = h < 0.35 ? P[P.length - 1] : P[Math.floor(ra() * P.length)];
+    let seq = prog.length > 1 ? prog.slice() : [home];
+    if (c && c.q) seq.splice(1, 0, { d: c.d, q: c.q }); else if (c && !seq.some((x) => x.d === c.d)) seq.splice(1, 0, { d: c.d, q: qFor(c.d) }); else if (c && drop) { const k = seq.findIndex((x, i) => i > 0 && x.d === c.d); if (k > 1) seq.splice(1, 0, ...seq.splice(k, 1)); }
+    if (seq.length < 2 && !drone) { const alt = (AR.shift_q ?? []).find((q) => q !== home.q && qOk(home.d, q)); if (alt) seq.push({ d: home.d, q: alt }); }
+    seq = seq.map((x) => ({ d: x.d, q: x.q && qOk(x.d, x.q) ? x.q : qFor(x.d) })); R = pb; how = drop ? "drop" : "peak";
+    const da = drop ? (AR.drop_at ?? [4, 8])[Math.floor(ra() * (AR.drop_at ?? [4, 8]).length)] : 0;
+    for (let b = 0; b < bars; b++) plan.push(seq.length < 2 ? seq[0] : drop ? (b < da ? seq[0] : seq[(1 + Math.floor((b - da) / R)) % seq.length]) : seq[Math.floor(b / R) % seq.length]);
+    if (seq.length > 1 && bars >= 3 * R && (row.resolve ?? 1)) { for (let b = bars - R; b < bars; b++) plan[b] = seq[0]; if (plan[bars - R - 1] === seq[0]) for (let b = bars - 2 * R; b < bars - R; b++) plan[b] = seq[seq.length - 1]; }
+  } else {
+    const n = prog.length, idx = Array(bars).fill(0); if (sec.name === "groove" || sec.name === "break") R = Math.max(R, AR.slow_min ?? 8);
+    if (n > 1) { const hb = Math.round((bars * (row.home ?? 0)) / R) * R;
+      for (let b = 0; b < bars; b++) {
+        if (sec.name === "outro" && row.home != null) idx[b] = b >= bars - hb ? 0 : Math.floor(b / R) % n;
+        else if (row.home != null) idx[b] = b < hb ? 0 : (1 + Math.floor((b - hb) / R)) % n;
+        else idx[b] = Math.floor(b / R) % n; } }
+    plan = idx.map((k) => prog[k]);
+  }
+  let approach = null;
+  if (rise && !drone && bars >= 8) {
+    const RB = AR.rise_bars ?? [4, 8], rb = Math.min(Math.floor(bars / 2), RB[Math.floor(ra() * RB.length)]), opts = [];
+    for (const [k, a] of Object.entries(AR.approach ?? {})) { if (hold && a.semi) continue; const d = a.semi ? dOf(a.semi) : home.d; if (d < 0 || (a.semi && !subOk(g, S, a.semi)) || !qOk(d, a.q) || (d === plan[bars - 1].d && a.q === plan[bars - 1].q)) continue; opts.push({ k, d, q: a.q, w: a.w ?? 1 }); }
+    if (opts.length) { const a = pickWeighted(ra, opts); approach = a.k; for (let b = bars - rb; b < bars; b++) plan[b] = { d: a.d, q: a.q }; if (!hold && how !== "drop") how = "rise"; }
+  }
+  const lo = S.low ?? -5, hi = S.high ?? 17, wide = sec.name === "break" ? (AR.wide ?? 0) : 0, keyOf = (x) => x.d + ":" + x.q, voicedOf = {};
+  let prev = null;
+  for (const c of plan) { const key = keyOf(c); if (voicedOf[key]) { prev = voicedOf[key]; continue; }
+    const tones = chordTones(SC, c.d, shp(c.q) ?? [0, 7], S.snap ?? 1);
+    let v = !prev ? tones.slice() : tones.map((t) => { let best = t, bd = 1e9; for (let k = -2; k <= 2; k++) { const i = t + k * L, s = at(i); if (s < lo || s > hi) continue; const d = Math.min(...prev.map((p) => Math.abs(at(p) - s))); if (d < bd) { bd = d; best = i; } } return best; });
+    v = [...new Set(v)].sort((a, b) => a - b);
+    if (wide && v.length >= 2) { v = v.map((t, i) => (i % 2 === 1 && at(t + L) <= hi + wide ? t + L : t)); if (at(v[0] - L) >= lo - wide) v = [v[0] - L, ...v.slice(1)]; v = [...new Set(v)].sort((a, b) => a - b); }
+    voicedOf[key] = v; prev = v; }
+  const chords = [], changes = [];
+  for (let b = 0; b < bars; b++) { const c = plan[b], change = b === 0 || keyOf(plan[b - 1]) !== keyOf(c); if (change) changes.push(b);
+    chords.push({ bar: b, degree: ((c.d % L) + L) % L, quality: c.q, tones: voicedOf[keyOf(c)], change }); }
+  const used = [...new Set(plan.map(keyOf))].map((k) => plan.find((x) => keyOf(x) === k));
+  return { chords, changes, centres: chords.map((c) => c.degree), info: { family: song.family, rhythm: R, prog: used.map((x) => ((x.d % L) + L) % L), qualities: used.map((x) => x.q), how, approach } };
+}
 
 BASE.motion = { on: 1, parts: ["acid", "screech", "bed", "midbass", "bubble", "zapfx"], level_cap: { bed: 0.1 }, recipes: {
   talk: { weight: 3, slots: [{ src: "drift", beats: 0.5, cut: 0.6 }, { src: "sine", bars: 8, to: "0.depth", depth: 0.8 }] },
@@ -152,7 +276,8 @@ export const BASS_NOTES = { "swamp-dub": { octave_jump: 0.04, colour_degrees: [6
   psybreaks: { octave_jump: 0.06, colour_degrees: [6, 2, 4], colour: 0.1, riff_weights: { dub: 2, skip: 2, dotted: 1.5 } } };
 
 export const HARMONY_MOVE = { "swamp-dub": 0.1, "bush-prog": 0.06, zenonesque: 0, halftime: 0.08, goa: 0.15, "tech-funk": 0.12, psybreaks: 0.1, "glitch-hop": 0.08 };
-for (const k in NOTES) { const st = STYLES[k]; st.set = { harmony: { move: HARMONY_MOVE[k] }, ...(st.set ?? {}), melody: { ...(st.set?.melody ?? {}), parts: NOTES[k] }, bass: { ...BASS_NOTES[k], ...(st.set?.bass ?? {}) } }; }
+export const HARMONY_FAMILY = { "swamp-dub": { vamp: 1.5, plagal: 1.4, mediant: 1.2 }, "bush-prog": { dorian: 1.6, step: 1.3, vamp: 1.2 }, zenonesque: { phrygian: 2, pedal: 1.4, lush: 0.4 }, halftime: { lush: 1.5, mediant: 1.4, plagal: 1.2 }, goa: { phrygian: 2, cadence: 1.4 }, "tech-funk": { dorian: 1.8, step: 1.5, vamp: 1.2 }, psybreaks: { cadence: 1.3, mediant: 1.2, vamp: 1.2 }, "glitch-hop": { step: 1.3, mediant: 1.3, phrygian: 1.2 } };
+for (const k in NOTES) { const st = STYLES[k]; st.set = { harmony: { move: HARMONY_MOVE[k], families: HARMONY_FAMILY[k] ?? {} }, ...(st.set ?? {}), melody: { ...(st.set?.melody ?? {}), parts: NOTES[k] }, bass: { ...BASS_NOTES[k], ...(st.set?.bass ?? {}) } }; }
 export const TRACK = {
   on: 1, spread: 1, styles: STYLES, style_weights: {}, style_spread: 0.5,
   bpm: [-5, 4], bpm_max: 138,
@@ -210,8 +335,11 @@ export function withTrack(g, cycle) {
   } else out.bpm = Math.min(T.bpm_max ?? 999, Math.round((g.bpm ?? 132) + (T.bpm[0] + (T.bpm[1] - T.bpm[0]) * r()) * sp));
   info.bpm = out.bpm;
   const semis = (T.root_semitones ?? [0]).filter((st) => { const hz = (g.root_hz ?? 43.65) * Math.pow(2, st / 12); return hz >= T.sub_hz[0] && hz <= T.sub_hz[1]; });
-  const st = sp > 0 && semis.length ? semis[Math.floor(r() * semis.length)] : 0, ratio = Math.pow(2, st / 12);
-  out.root_hz = r2((g.root_hz ?? 43.65) * ratio); info.key = st;
+  const hzPc = (pc) => 55 * Math.pow(2, (pc - 9) / 12), pcOf = (hz) => ((Math.round(12 * Math.log2(hz / 55)) + 9) % 12 + 12) % 12;
+  const rawPick = r(), walkPc = () => { const KW = T.key_walk ?? {}, good = KW.intervals ?? [0, 3, 4, 5, 7, 8, 9], pool = [...Array(12).keys()].filter((pc) => hzPc(pc) >= T.sub_hz[0] - 0.01 && hzPc(pc) <= T.sub_hz[1] + 0.01); let k = pcOf(43.65), k0 = null; for (let c = 1; c <= cycle; c++) { const w = rng(g.seed, "key-walk", c)(), ok = pool.filter((x) => good.includes(((x - k) % 12 + 12) % 12) && (x !== k || w < (KW.stay ?? 0.2))), fresh = ok.filter((x) => x !== k0), from = fresh.length ? fresh : ok.length ? ok : pool; k0 = k; k = from[Math.floor(rng(g.seed, "key-walk-pick", c)() * from.length)]; } return k; };
+  const walk = sp > 0 && semis.length && (T.key_walk?.on ?? 1), pc = walk ? walkPc() : null;
+  const st = walk ? 12 * Math.log2(hzPc(pc) / (g.root_hz ?? 43.65)) : sp > 0 && semis.length ? semis[Math.floor(rawPick * semis.length)] : 0, ratio = Math.pow(2, st / 12);
+  out.root_hz = r2((g.root_hz ?? 43.65) * ratio); info.key = walk ? pc : st;
   const kp = g.rhythm?.patch?.kick;
   if (kp && st) out.rhythm = { ...g.rhythm, patch: { ...g.rhythm.patch, kick: { ...kp, ...(kp.tune != null ? { tune: r2(kp.tune * ratio) } : {}), ...(kp.root_hz != null ? { root_hz: r2(kp.root_hz * ratio) } : {}) } } };
   const sc = style?.scales?.length ? { name: style.scales[Math.floor(r() * style.scales.length)] } : pickW(r, T.scales ?? [{ name: "own" }]); const steps = sc.steps ?? SCALES[sc.name]; if (steps && sp > 0) out.scale = steps; info.scale = sc.name;
@@ -298,6 +426,7 @@ export function withTrack(g, cycle) {
     info.habit = { energy: r2(en), register: r2(reg), voicing: vo, inv: Math.floor(rh() * 3), oct: reg > 0.66 ? -12 : reg < 0.33 ? 12 : 0, comp: [Math.floor(rh() * 7), Math.floor(rh() * 7)],
       hat_answer: one(en > 0.5 ? [7, 11, 13, 15] : [3, 5, 9, 13]), hat_pick: one([13, 15, 14, 10]), ghost: one([14, 15, 11, 13, 7]), lift: one([10, 6, 14, 2]), every: en > 0.6 ? 4 : rh() < 0.5 ? 8 : 4,
       fill_len: r2((0.5 + en)), fill_end: one(en > 0.5 ? [15, 14, 15, 11] : [11, 14, 7, 15]), fill_odds: r2((0.35 + 0.6 * en)), dset: Math.floor(rh() * 8) }; }
+  signature(out,info,style,cycle,T);
   out.track_info = info;
   return out;
 }

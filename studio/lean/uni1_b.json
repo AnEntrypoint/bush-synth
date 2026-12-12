@@ -1,0 +1,203 @@
+{
+ "slot": "uni1_b",
+ "default_applied": "none: LEAN_UNI1_B unset leaves the source untouched; no cut paid for itself",
+ "cost_tool": "studio/offline/slotprof.mjs with RACKFILE, 5 runs per variant per section, order rotated; % of realtime",
+ "cost": {
+  "2708": {
+   "baseline (live build-room uni1_b 9b0203ccfada)": {
+    "total": [
+     40.04,
+     38.67,
+     36.81,
+     46.98,
+     38.13
+    ],
+    "uni1_b": [
+     4.63,
+     4.27,
+     4.27,
+     5.28,
+     4.38
+    ],
+    "total_med": 38.67,
+    "uni1_b_med": 4.38
+   },
+   "unison_2+side_1stage+formant_2 (231584f9165c)": {
+    "total": [
+     47.68,
+     40.63,
+     38.79,
+     36.53,
+     43.78
+    ],
+    "uni1_b": [
+     5.29,
+     4.44,
+     4.18,
+     4.32,
+     5.19
+    ],
+    "total_med": 40.63,
+    "uni1_b_med": 4.44
+   },
+   "formant_2 only (1b44efc1e840)": {
+    "total": [
+     50.64,
+     46.45,
+     39.4,
+     45.58,
+     41.87
+    ],
+    "uni1_b": [
+     5.24,
+     5.1,
+     4.46,
+     5.03,
+     4.5
+    ],
+    "total_med": 45.58,
+    "uni1_b_med": 5.03
+   }
+  },
+  "2701": {
+   "baseline (live build-room uni1_b 9b0203ccfada)": {
+    "total": [
+     36.32,
+     28.95,
+     34.19,
+     30.1,
+     32.2
+    ],
+    "uni1_b": [
+     7.7,
+     6.39,
+     7.38,
+     6.62,
+     6.98
+    ],
+    "total_med": 32.2,
+    "uni1_b_med": 6.98
+   },
+   "unison_2+side_1stage+formant_2 (231584f9165c)": {
+    "total": [
+     32.81,
+     41.49,
+     35.86,
+     32.93,
+     33.49
+    ],
+    "uni1_b": [
+     6.86,
+     8.02,
+     7.29,
+     6.71,
+     6.96
+    ],
+    "total_med": 33.49,
+    "uni1_b_med": 6.96
+   },
+   "formant_2 only (1b44efc1e840)": {
+    "total": [
+     36,
+     43.23,
+     34,
+     31.02,
+     37.9
+    ],
+    "uni1_b": [
+     7.75,
+     8.51,
+     7.02,
+     6.63,
+     8.11
+    ],
+    "total_med": 36,
+    "uni1_b_med": 7.75
+   }
+  }
+ },
+ "ddnull": {
+  "tool": "studio/offline/ddnull.py, captures c2701 (i3) and c2708 (i5), --runs 3, vs the rack capture of the baseline slot",
+  "baseline": {
+   "c2701": {
+    "worst": -39.2,
+    "median": -41.0,
+    "whole": -41.6,
+    "timing_med": 2.46,
+    "timing_worst": 3.15
+   },
+   "c2708": {
+    "worst": -40.1,
+    "median": -42.2,
+    "whole": -41.6,
+    "timing_med": 1.78,
+    "timing_worst": 2.11
+   }
+  },
+  "unison_2": {
+   "c2701": {
+    "worst": 1.2,
+    "median": -2.7,
+    "whole": -3.0,
+    "level": 0.7,
+    "timing_med": 2.14
+   },
+   "c2708": {
+    "worst": -6.0,
+    "median": -8.9,
+    "whole": -8.9,
+    "level": 0.2,
+    "timing_med": 1.56
+   }
+  },
+  "side_1stage": {
+   "c2701": {
+    "worst": -1.8,
+    "median": -6.0,
+    "whole": -6.1,
+    "level": -0.3,
+    "timing_med": 2.46
+   },
+   "c2708": {
+    "worst": -6.0,
+    "median": -11.6,
+    "whole": -11.2,
+    "level": -0.1,
+    "timing_med": 1.78
+   }
+  },
+  "formant_2": {
+   "c2701": {
+    "worst": -37.6,
+    "median": -39.3,
+    "whole": -39.6,
+    "level": 0.0,
+    "timing_med": 2.42
+   },
+   "c2708": {
+    "worst": -28.2,
+    "median": -33.2,
+    "whole": -32.0,
+    "level": 0.0,
+    "timing_med": 1.57
+   }
+  },
+  "all_three": {
+   "c2701": {
+    "worst": 4.5,
+    "median": -0.8,
+    "whole": -1.1,
+    "level": 0.3,
+    "timing_med": 3.21
+   },
+   "c2708": {
+    "worst": -5.7,
+    "median": -6.5,
+    "whole": -7.5,
+    "level": 0.0,
+    "timing_med": 2.87
+   }
+  }
+ },
+ "note": "DawDreamer timing is % of realtime, runs on a shared box; baseline and variants were not interleaved in one process, so timing differences under ~0.7 pt are noise. Unmeasured: five-worst-section whole-rack gate, 2701/2708 only."
+}

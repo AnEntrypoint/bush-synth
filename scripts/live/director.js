@@ -25,9 +25,10 @@ const plane = (c, a, mid) => { const v = [a.weather, a.pulse, a.lowend, a.densit
 const hatDb = (axes, sec) => { const c = ADAPT.hat[sec]; return c ? Math.max(ADAPT.hat_db[0], Math.min(ADAPT.hat_db[1], plane(c, axes ?? {}, 0.5))) : 0; };
 const snareDb = (axes, trim) => Math.max(ADAPT.snare_db[0], Math.min(ADAPT.snare_db[1], plane(ADAPT.snare, axes ?? {}, 0))) - (+trim || 0);
 const WARP = { styles: ["bush-prog", "swamp-dub", "zenonesque", "tech-funk"], base: 0.15, energy: 0.35, brk: 0.3 };
-const UNI_LIFT = { bass: 5.2, midbass: 0.4, midbass_ans: 0.5, bubble: 1.3 }, SUB = { voice: "sub_song13", mono_trim: 0.63, gain: 0.537, cutoff: 400, body_hpf: 95, floor_hz: 41, top_hz: 55, cut_lo: 320, cut_hi: 560, weight_db: 3, rests_in: ["break"] };
+const UNI_LIFT = { bass: 5.2, midbass: 0.4, midbass_ans: 2.5, bubble: 1.3 }, SUB = { voice: "sub_song13", mono_trim: 0.63, gain: 0.537, cutoff: 400, body_hpf: 95, floor_hz: 41, top_hz: 55, cut_lo: 320, cut_hi: 560, weight_db: 3, rests_in: ["break"] };
 const TOP = { sections: ["groove", "peak"], d_min: 0.06, db: 6, hp_max: 5000 };
 const dbg = (db) => Math.pow(10, db / 20);
+const AUDIBLE = { shaker: { ref: "hat", db: -8 }, ride: { ref: "hat", db: -8 } };
 const octUp = (pattern) => pattern.replace(/(^|\s)([a-g]b?)(-?\d)/g, (m, sp, n, o) => sp + n + (+o + 1));
 const subLine = (pattern, en) => {
   return pattern.replace(/(^|\s)([a-g]b?)(-?\d)(\S*)/g, (m, sp, n, o, rest) => {
@@ -41,6 +42,8 @@ const subLine = (pattern, en) => {
 const SLOT = { bass: "uni1_a", acid: "uni1_b", screech: "uni1_c", zapfx: "uni1_d", bubble: "uni1_e", midbass: "uni2_a", midbass_ans: "uni2_b" };
 const mapHits = (hits, ids, fn) => { for (const id of ids) if (hits[id]) { const o = {}; for (const tok in hits[id]) { const h = hits[id][tok]; o[tok] = tok === "fx" || !Array.isArray(h) ? h : h.map((e) => e && typeof e.g === "number" ? fn(e) : e); } hits[id] = o; } };
 const gainBy = (f) => (e) => ({ ...e, g: e.g * f });
+export const GHOST = { lo_db: 10, hi_db: 14, ids: ["hat", "ohat", "shaker", "snare", "rim", "congahi", "congalo", "bongo", "wood", "wood_b", "skank", "clap"], glue_db: { hat: 12, ohat: 3, snare: 5, congahi: 10, congalo: 13 } };
+export const ghostDb = (energy) => Math.round((GHOST.lo_db + (GHOST.hi_db - GHOST.lo_db) * (1 - c01(energy ?? 0.55))) * 10) / 10;
 const mg = (h) => { let a = 0, n = 0; for (const tok in h ?? {}) if (tok !== "fx" && Array.isArray(h[tok])) for (const e of h[tok]) if (e && typeof e.g === "number") { a += e.g; n++; } return n ? a / n : 0; };
 const deadSwell = (p) => { if (p.id !== "zapfx") return false; const a = +(p.patch?.a ?? p.a ?? 0), t = String(p.pattern ?? "").split(/\s+/).filter(Boolean), n = t.filter((x) => x !== ".").length; return n > 0 && a >= 4 * (t.length / n) * 15 / (p.bpm || 137); };
 const secOf = (A) => A.x.name ?? A.out.name, dry = (q) => !((+q?.delay_wet || 0) > 0) && !((+q?.reverb_wet || 0) > 0);
@@ -91,9 +94,11 @@ function buildKit(A, B, G, m) {
   { const ST = r2(snareDb(A.g.axes, GEN.STYLES[A.g.track_info?.style]?.set?.balance?.trim_db?.snare)); kit.adapt = { ...kit.adapt, snare_db: ST }; if (ST) mapHits(kit.hits, ["snare"], gainBy(dbg(ST))); }
   if (SNT !== 1) mapHits(kit.hits, ["snare"], (e) => e.m === "snare" ? gainBy(SNT)(e) : e);
   for (const id in A.out.feel ?? {}) if (kit.hits[id]) kit.hits[id] = { ...kit.hits[id], fx: { ...(kit.hits[id].fx ?? {}), ...A.out.feel[id] } };
+  { const k = dbg(-ghostDb(G.cur.energy)); kit.adapt = { ...kit.adapt, ghost_db: -ghostDb(G.cur.energy) }; for (const id of GHOST.ids) if (Array.isArray(kit.hits[id]?.o)) { const M = [].concat(kit.hits[id].X ?? kit.hits[id].x ?? [])[0], mg0 = typeof M?.g === "number" ? M.g : null; const kl = k * dbg(-(GHOST.glue_db[id] ?? 0)); kit.hits[id] = { ...kit.hits[id], o: kit.hits[id].o.map((e) => e && typeof e.g === "number" ? { ...e, g: mg0 != null ? mg0 * kl : e.g * kl } : e) }; } }
   const H = hatGain(kit, sec, kg, hg);
   mapHits(kit.hits, ["hat", "ohat"], (e) => { const o = { ...e, g: H.f.reduce((v, x) => v * x, e.g) }; if (H.lock) { o.v = Math.max(e.v ?? 0, H.lock.v); o.ghost = 0; } if (H.top) o.p = topP(e); return o; });
   if (H.top) mapHits(kit.hits, ["shaker", "ride"], (e) => ({ ...e, g: e.g * dbg(TOP.db ?? 0), p: topP(e) }));
+  { const kh = mg(kit.hits.kick); for (const [id, F] of Object.entries(AUDIBLE)) { const ref = F.ref === "kick" ? kh : mg(kit.hits[F.ref]), g = mg(kit.hits[id]); if (ref > 0 && g > 0 && g < ref * dbg(F.db)) mapHits(kit.hits, [id], gainBy(ref * dbg(F.db) / g)); } }
   return kit;
 }
 function buildBass(A, G, kit) {
@@ -115,6 +120,27 @@ function buildParts(r, A, G, el, me) {
   { const own = new Set([bp?.playing ? bp.voice : null]), cheap = (v) => [v, String(v).replace("_song13", "_song12"), String(v).replace("_song12", "_song13")], ord = [...parts].sort((x, y) => (y.id === "sub") - (x.id === "sub"));
     for (const q of ord) { if (!q.playing) continue; const alt = [...cheap(q.voice), ...cheap(q.fallback), ...(/^midbass/.test(q.id) ? [...cheap("midbass_song12"), ...cheap("bass_song12")] : []), SLOT[q.id]].find((v) => v && v !== "undefined" && !own.has(v)); if (alt && alt !== q.voice) q.voice = alt; own.add(q.voice); } }
   roleMix(parts, { energy: G.cur.energy, bass: !!bp?.playing }); parts.forEach(quiet); if (bp) quiet(bp);
+  const acid=parts.find(p=>p.id==='acid'&&p.playing);
+  if(acid?.cutoff>0){
+    const bar=prog*A.x.bars, phase=bar%8;
+    const bloom=phase<5?phase/5:(8-phase)/3;
+    const depth=Math.floor(bar/8)%2?0.48:0.72;
+    acid.cutoff=r3(Math.min(15000,acid.cutoff*2**(depth*(0.5-0.5*Math.cos(Math.PI*bloom)))));
+  }
+  if(A.x.name==='groove'){
+    const ease=x=>0.5-0.5*Math.cos(Math.PI*c01(x));
+    const push=-0.55+1.55*ease(prog/0.72)-2*ease((prog-0.76)/0.18);
+    for(const p of parts){
+      const hook=p.id==='acid', reply=p.id==='midbass'||p.id==='midbass_ans';
+      if(!hook&&!reply&&p.id!=='bed'&&p.id!=='screech')continue;
+      if(hook){
+        if(p.d>0)p.d=r3(p.d*2**(0.82*push));
+        if(p.fd>0)p.fd=r3(p.fd*2**(0.95*push));
+        if(p.envmod>0)p.envmod=r3(p.envmod*(1+0.32*push));
+      }
+      p.gain=r3(p.gain*10**(push*(reply?1.35:hook?1.6:2.1)/20));
+    }
+  }
   return parts;
 }
 
@@ -143,11 +169,10 @@ export class Director {
     live = { kit: kit.surface, song: "endless", section: G.cur.name, next: G.next.name, idx: G.cur.idx, bpm: A.x.bpm, energy: G.cur.energy, drums: Object.keys(kit.A.tracks).length, bass: bass.playing, parts: (A.out.parts ?? []).filter((p) => !deadSwell(p)).map((p) => p.id) };
   }
   const A = me.A;
-  if (A) { const parts = buildParts({ audio: { params: this.params } }, A, G, el, me); this.params = { ...this.params, parts }; }
+  if (A) { const rr = { audio: { params: this.params } }; const parts = buildParts(rr, A, G, el, me); this.params = { ...rr.audio.params, parts }; }
   const left = G.next.start - el;
   const moving = (A?.out?.parts ?? []).some((p) => Object.values(p.sweeps ?? {}).some((e) => e.length > 2));
   const pb = A?.out?.bass?.pal_bars, ph = A?.out?.bass?.pal_steps?.length ? phraseS(A, pb) - ((el - A.x.start) % phraseS(A, pb) + phraseS(A, pb)) % phraseS(A, pb) + 0.03 : 99;
-  return { sleep: Math.min(moving ? 0.4 : 2, Math.max(0.03, ph), Math.max(0.25, left + 0.05)), live, params: this.params };
+  return { sleep: Math.min(A?.out?.parts?.some(p=>p.id==="acid") ? 0.2 : moving ? 0.4 : 2, Math.max(0.03, ph), Math.max(0.25, left + 0.05)), live, params: this.params };
   }
 }
-

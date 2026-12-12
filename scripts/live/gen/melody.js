@@ -50,13 +50,15 @@ const widen = (notes0, RG, X) => {
   const key = (m) => near(Math.round(m), inKey), stepBy = (m, k) => { let x = m, n = Math.abs(Math.round(k)); const d = k < 0 ? -1 : 1; while (n > 0) { x += d; if (inKey.has(pcOf(x - root))) n--; } return x; };
   const CD = numbers(RG.chord_degrees).length ? numbers(RG.chord_degrees) : [0, 2, 4];
   const chordAt = (bar) => { if (chords) { let c = null; for (const x of chords) if ((x?.bar ?? 0) <= bar) c = x; const tn = numbers(c?.tones);
-      if (tn.length) return new Set(tn.map((v) => pcOf(v > 24 ? v - root : v)));
+      if (tn.length) return new Set(tn.map((v) => pcOf(v > 24 ? v - root : degree(v))));
       if (Number.isFinite(c?.degree)) return new Set(CD.map((d) => pcOf(degree(c.degree + d)))); }
     return new Set(CD.map((d) => pcOf(pitch(bar, d)))); };
   const vary = (v) => v * lerp(1 - (RG.vary ?? 0), 1 + (RG.vary ?? 0), rs());
   const sorted = notes.map((n) => n.midi).sort((a, b) => a - b), med = sorted[sorted.length >> 1];
-  const span = Math.max(12, Math.min(RG.span_max ?? 24, Math.round(lerp(RG.span_low, RG.span_high, rs()) + (peak ? RG.peak_open ?? 0 : 0) + (RG.energy_open ?? 0) * e)));
-  const lo = med - Math.round(span * (RG.anchor ?? 0.35)), hi = lo + span;
+  const span = Math.max(12, Math.min(RG.span_max ?? 24, TWO_OCTAVES, Math.round(lerp(RG.span_low, RG.span_high, rs()) + (peak ? RG.peak_open ?? 0 : 0) + (RG.energy_open ?? 0) * e)));
+  let RL = numbers(RG.register).length > 1 ? numbers(RG.register) : [-7, 2], lo = Number.isFinite(X.home) ? X.home + Math.round(lerp(RL[0], RL[1], X.register ?? 0.5)) : med - Math.round(span * (RG.anchor ?? 0.35)), hi = lo + span;
+  { const top = RG.top_midi ?? 95; if (hi > top) { lo -= hi - top; hi = top; } }
+  notes.mid = lo + span / 2;
   const DV = RG.develop ?? {}, ops = Object.keys(DV).filter((k) => DV[k] > 0), wsum = ops.reduce((a, k) => a + DV[k], 0), TR = numbers(RG.transpose);
   const pb = Math.max(1, X.phraseBars), every = Math.max(1, Math.round(RG.state_every ?? 2)), groups = new Map();
   for (const n of notes) { const p = Math.floor(n.t / (steps * pb)); if (!groups.has(p)) groups.set(p, []); groups.get(p).push(n); }
@@ -70,20 +72,26 @@ const widen = (notes0, RG, X) => {
   const CB = numbers(RG.contour_bars), G = Math.max(1, CB.length ? CB[Math.floor(rs() * CB.length)] : 8), CP = numbers(RG.contour_peak), pk = clamp(lerp(CP[0] ?? 0.6, CP[1] ?? CP[0] ?? 0.6, rs()), 0.1, 0.9);
   const reach = lerp(RG.reach_low ?? 0, RG.reach_high ?? 0, e) + (peak ? RG.peak_reach ?? 0 : 0), settle = RG.settle ?? 1;
   for (const n of notes) { const x = ((n.t / steps) % G) / G, h = x < pk ? smooth(x / pk) : 1 - settle * smooth((x - pk) / (1 - pk)); n.midi = stepBy(key(n.midi), Math.round(h * reach)); }
+  { const CR = numbers(RG.call_lift).length > 1 ? numbers(RG.call_lift) : [2, 4], k = Math.round(lerp(CR[0], CR[1], rs())), pb2 = Math.max(2, X.phraseBars);
+    if (k > 0) for (const n of notes) { const resp = (Math.floor(n.t / steps) % pb2) % 2 === 1; n.midi = stepBy(n.midi, resp ? Math.ceil(k / 2) : -Math.floor(k / 2)); } }
   const SS = Math.max(1, Math.round(RG.strong_steps ?? 8)), strong = (n) => (n.t % steps) % SS === 0;
-  for (const n of notes) if (strong(n)) n.midi = near(n.midi, chordAt(Math.floor(n.t / steps)));
+  const at = new Set(notes.map((n) => n.t)), lands = (n) => !strong(n) && ((n.t + 1) % steps) % SS === 0 && !at.has(n.t + 1);
+  for (const n of notes) if (strong(n) || lands(n)) n.midi = near(n.midi, chordAt(Math.floor((n.t + (lands(n) ? 1 : 0)) / steps)));
   const pass = vary(RG.passing ?? 0), nb = vary(RG.neighbour ?? 0), chro = vary(RG.chroma ?? 0), disp = vary(RG.displace ?? 0) * lerp(RG.displace_low ?? 1, 1, e);
   for (let i = 1; i < notes.length; i++) { const n = notes[i], p = notes[i - 1], q = notes[i + 1], u = rr(), v = rr();
-    if (strong(n) || n.t % 4 === 0 || n.slide) continue;
+    if (strong(n) || lands(n) || n.t % 4 === 0 || n.slide) continue;
     if (q && strong(q) && q.t - n.t <= 2 && u < chro) n.midi = q.midi + (v < (RG.chroma_below ?? 0.7) ? -1 : 1);
+    else if (q && Math.abs(q.midi - p.midi) === 2 && u < (RG.chroma_pass ?? 2 * chro)) n.midi = (p.midi + q.midi) / 2;
     else if (q && Math.abs(q.midi - p.midi) >= 3 && Math.abs(q.midi - p.midi) <= 5 && u < pass) { const m = key((p.midi + q.midi) / 2); if (m !== p.midi && m !== q.midi) n.midi = m; }
     else if (n.midi === p.midi && u < nb) n.midi = stepBy(p.midi, v < 0.5 ? -1 : 1);
     else if (u < disp) n.midi += v < 0.5 ? 12 : -12; }
   for (const n of notes) { while (n.midi > hi) n.midi -= 12; while (n.midi < lo) n.midi += 12; }
+  { const ms = notes.map((n) => n.midi), a = Math.min(...ms), b = Math.max(...ms), have = b - a, want = Math.min(span, RG.fill ?? span) - 1;
+    if (have >= 7 && have < want) { const f = Math.min(RG.fill_max ?? 1.6, want / have), c = (a + b) / 2, tl = lo + span / 2 - c; for (const n of notes) n.midi = clamp(key(c + tl + (n.midi - c) * f), lo, hi); } }
   return notes;
 };
 
-const LEAD_BAND = [500, 2000];
+const LEAD_BAND = [500, 2000], TWO_OCTAVES = 36;
 export const BED_PATCH = { osc1_index: 0.5, envmod: 0.8, post_lpf: 3000, delay_wet: 0.04, reverb_wet: 0.18, lfo1_amp: 0.15, width: 1, a: 0.6, hpf: 220 };
 const soundOf = (M, P, row, sec) => {
   const e = sec.energy, patch = { ...P.patch }, sweeps = {}, limits = M.limits ?? {};
@@ -236,11 +244,11 @@ export const melody = (g, sec, R) => {
         line.forEach((d, i) => { const t = end - (line.length - i) * stride; if (t >= start) notes.push({ t, midi: base + pitch(bar, d), accent: i === line.length - 1 && turn() < P.phrase_accent * M.accent, slide: false, length: 1 }); });
       } else if (dropRoll < P.drop * row.drop) notes = notes.filter((n) => n.t < end - dropSteps || n.t >= end);
     }
-    { const RG = M.range ?? DEFAULTS.range; if (RG?.on && (RG.jobs ?? []).includes(JOB) && notes.length > 1) notes = widen(notes, RG, { scale, root, steps, e: clamp(e, 0, 1), peak: sec.name === "peak", pitch, degree, phraseBars, chords: Array.isArray(sec.chords) ? sec.chords : null, rs: seeded(g.seed, "melody-range", g.mood ?? "", sec.cycle, id), rr: seeded(g.seed, "melody-range", g.mood ?? "", sec.cycle, id, sec.name, sec.at ?? 0) }); }
+    { const RG = M.range ?? DEFAULTS.range; if (RG?.on && (RG.jobs ?? []).includes(JOB) && notes.length > 1) notes = widen(notes, RG, { scale, root, steps, e: clamp(e, 0, 1), peak: sec.name === "peak", pitch, degree, phraseBars, home: base, register: seeded(g.seed, "melody-register", g.mood ?? "", sec.cycle, id)(), chords: Array.isArray(sec.chords) ? sec.chords : null, rs: seeded(g.seed, "melody-range", g.mood ?? "", sec.cycle, id), rr: seeded(g.seed, "melody-range", g.mood ?? "", sec.cycle, id, sec.name, sec.at ?? 0) }); }
     if (P.lead <= 0 && (M.conversation ?? 0) > 0 && spoken.size) notes = notes.filter((n) => { const b = Math.floor(n.t / steps), sp = spoken.get(b); return !sp || n.t < sp[0] - 1 || n.t > sp[1] || home(id, "talk", b)() >= M.conversation; });
     if (!notes.length) continue;
     notes.sort((a, b) => a.t - b.t);
-    if (id === M.lead_id) { const LB = Array.isArray(M.lead_band) ? M.lead_band : LEAD_BAND, hz = (m) => 440 * Math.pow(2, (m - 69) / 12), ms = notes.map((n) => n.midi).sort((a, b) => a - b), med = ms[ms.length >> 1];
+    if (id === M.lead_id) { const LB = Array.isArray(M.lead_band) ? M.lead_band : LEAD_BAND, hz = (m) => 440 * Math.pow(2, (m - 69) / 12), ms = notes.map((n) => n.midi).sort((a, b) => a - b), med = notes.mid ?? ms[ms.length >> 1];
       let up = 0; while (up < 36 && hz(med + up) < LB[0] && hz(med + up + 12) <= LB[1]) up += 12; if (up) for (const n of notes) n.midi += up; }
     if (P.hold_steps <= 4) {
       const gd = R("melody", id, "gesture"), busyAt = new Set(); for (const n of notes) for (let j = 0; j < n.length; j++) busyAt.add(n.t + j);
@@ -250,7 +258,7 @@ export const melody = (g, sec, R) => {
         if (n.slide) continue;
         if (r < GEST.pluck / Math.max(0.3, CH.hold ?? 1)) { n.length = 1; n.accent = false; }
         else if (r < GEST.pluck + GEST.ghost) { n.length = 1; n.accent = false; n.soft = true; }
-        else if (r < GEST.pluck + GEST.ghost + GEST.scoop && n.t > 0 && !busyAt.has(n.t - 1)) { graces.push({ t: n.t - 1, midi: n.midi - 1, accent: false, slide: true, length: 1, soft: true }); busyAt.add(n.t - 1); }
+        else if (r < GEST.pluck + GEST.ghost + GEST.scoop && n.t > 0 && !busyAt.has(n.t - 1) && (n.t - 1) % 8 !== 0) { graces.push({ t: n.t - 1, midi: n.midi - 1, accent: false, slide: true, length: 1, soft: true }); busyAt.add(n.t - 1); }
       }
       if (graces.length) { notes.push(...graces); notes.sort((a, b) => a.t - b.t); }
     }
@@ -266,6 +274,10 @@ export const melody = (g, sec, R) => {
     out.push({ id, voice: P.voice, fallback: P.fallback, pattern: tokens.join(" "), gain: r3(P.gain * M.level * row.level), patch: sound.patch, sweeps: sound.sweeps, ...(viaHook.has(id) ? { via_hook: 1 } : {}) });
   }
 
+  { const LD = out.find((o) => o.id === M.lead_id), lt = LD && LD.pattern.split(" ");
+    if (lt) for (const o of out) { if (o === LD || !(M.parts?.[o.id]?.lead > 0)) continue; const t = o.pattern.split(" ");
+      for (let i = 0; i < t.length; i++) if (/^[a-g]/.test(t[i]) && lt[i] !== ".") { t[i] = "."; for (let j = i + 1; j < t.length && t[j] === "-"; j++) t[j] = "."; }
+      o.pattern = t.join(" "); } }
   if (talking) { const L = out.filter((o) => M.parts?.[o.id]?.lead > 0).map((o) => ({ o, t: o.pattern.split(" ") })), gaps = [];
     let g0 = 0, seen = false; for (let i = 0; i < total; i++) { if (L.some((x) => x.t[i] !== ".")) { if (seen && g0 >= talkGap) gaps.push(g0); g0 = 0; seen = true; } else g0++; }
     if (gaps.length) { gaps.sort((x, y) => x - y); const gap = gaps[gaps.length >> 1], stepSeconds = 60 / Math.max(1, sec.bpm) / 4, lim = M.limits ?? {};

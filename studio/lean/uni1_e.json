@@ -1,0 +1,197 @@
+{
+ "slot": "uni1_e",
+ "part": "bubble",
+ "date": "2026-12-11",
+ "cuts": "68 never-moved knobs folded to constants (sub osc, noise, unison, fm, drive, post_drive, low shelf, vowel_env, phaser, body, ratchet, shepard, smear, fshift, unused lfo1/lfo2 routes); dop unfolded after it read 0 in 2787; mod bank live; zones 127 -> 61; round 2 (math): mod-bank shape now enable-gated to the one live wave instead of computing all six; dirt and eq right channel run only when chorus/tape can split L/R (bubble is mono into the post chain), else copy the left",
+ "hash": {
+  "base": "cbced007acf4",
+  "lean_prev": "cc457588dc41",
+  "lean": "0d558aa5d04c"
+ },
+ "null_lean_vs_base_rack": {
+  "2733": {
+   "worst": -90.0,
+   "median": -92.3,
+   "whole": -92.1,
+   "windows": 18
+  },
+  "2787": {
+   "worst": -90.0,
+   "median": -91.3,
+   "whole": -91.6,
+   "windows": 18
+  }
+ },
+ "dawdreamer_vs_rack": {
+  "2787": {
+   "base": {
+    "worst": -31.4,
+    "median": -40.4,
+    "whole": -36.3
+   },
+   "lean": {
+    "worst": -31.4,
+    "median": -40.4,
+    "whole": -36.4
+   }
+  }
+ },
+ "dawdreamer_timing_pct_realtime": {
+  "2733": {
+   "base": [
+    1.45,
+    1.28,
+    1.29
+   ],
+   "lean": [
+    1.32,
+    1.04,
+    1.03
+   ],
+   "medBase": 1.29,
+   "medLean": 1.04
+  },
+  "2787": {
+   "base": [
+    1.32,
+    1.32,
+    1.34
+   ],
+   "lean": [
+    1.15,
+    1.18,
+    1.14
+   ],
+   "medBase": 1.32,
+   "medLean": 1.15
+  }
+ },
+ "slot_wasm_bench_pct": {
+  "2733": {
+   "base": 5.56,
+   "lean": 4.38,
+   "runs": 5
+  },
+  "2787": {
+   "base": 4.0,
+   "lean": 3.2,
+   "runs": 5
+  }
+ },
+ "whole_rack_cost_2733": {
+  "base": [
+   8.65,
+   8.92,
+   8.71,
+   8.68,
+   8.66
+  ],
+  "lean": [
+   7.27,
+   7.23,
+   7.23,
+   7.59,
+   7.69
+  ],
+  "medBase": 8.68,
+  "medLean": 7.27,
+  "note": "lean rack also carries uni2 lean; both racks carry the uni1_a/uni1_c leans"
+ },
+ "unmeasured": "five-section gate; live page; halving vs the previous lean not reached (about -15 to -25% slot cost; about -30 to -40% vs unleaned)",
+ "round2": {
+  "stage_ablation_pct_slot_2787mod": {
+   "lean": 4.29,
+   "no_eq": 3.72,
+   "no_filter": 3.62,
+   "no_glue": 3.86,
+   "no_modbank": 3.96,
+   "no_delay": 4.3,
+   "no_drift": 4.31,
+   "note": "one ablation pass, 5 runs median each, box noisy; delay already costs ~0 (gated), reverb is folded out; the rest is spread over oscillators, filter, eq, glue - no single stage dominates"
+  },
+  "null_vs_base_slot_captures": {
+   "2733": {
+    "worst": -90.0,
+    "median": -92.1,
+    "whole": -92.0
+   },
+   "2787": {
+    "worst": -90.0,
+    "median": -91.3,
+    "whole": -91.7
+   },
+   "2787_with_2738_mod_settings": {
+    "worst": -89.9,
+    "median": -91.3,
+    "whole": -91.7
+   },
+   "note": "identical to the previous lean: -90 dB is the float floor of the harness; nulled with the wasm the rack build itself produced (0d558aa5d04c)"
+  },
+  "null_2738_2708": "not measurable: in the captured rack runs the bubble slot computes only 12 of 15000 blocks (2738) and 14 of 15000 (2708), and those blocks are silent tail, so there is no signal to null; it rests the rest of the time",
+  "slot_wasm_bench_pct_median": {
+   "2787_mod_5runs": {
+    "base": 4.66,
+    "lean_prev": 3.73,
+    "lean": 3.26
+   },
+   "2733_5runs": {
+    "base": 5.85,
+    "lean_prev": 5.08,
+    "lean": 4.43
+   },
+   "2787_5runs": {
+    "base": 5.6,
+    "lean_prev": 4.61,
+    "lean": 3.47
+   },
+   "rack_built_slot_3runs": {
+    "2787_mod": {
+     "base": 5.11,
+     "lean_prev": 4.5,
+     "lean": 3.93
+    },
+    "2787": {
+     "base": 5.87,
+     "lean_prev": 4.44,
+     "lean": 3.74
+    },
+    "2733": {
+     "base": 6.48,
+     "lean_prev": 4.86,
+     "lean": 4.84
+    }
+   }
+  },
+  "whole_rack_costMed": {
+   "2738": {
+    "lean_prev": [
+     57.48,
+     44.57,
+     47.69
+    ],
+    "lean": [
+     47.24,
+     46.52,
+     50.61
+    ],
+    "medPrev": 47.69,
+    "medLean": 47.24
+   },
+   "2708": {
+    "lean_prev": [
+     43.43,
+     46.02,
+     57.85
+    ],
+    "lean": [
+     52.4,
+     59.12,
+     64.0
+    ],
+    "medPrev": 46.02,
+    "medLean": 59.12
+   },
+   "note": "flock + taskset -c 3, interleaved; spread 43-64 within one rack: noise from the shared box, not the bubble, which computes ~0.03 s of each section"
+  }
+ }
+}

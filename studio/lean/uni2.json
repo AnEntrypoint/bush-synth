@@ -1,0 +1,13 @@
+{
+ "slot": "uni2_a,uni2_b",
+ "part": "midbass, midbass_ans (one module over MIDBASS_FIXED)",
+ "date": "2026-12-11",
+ "cuts": "25 never-moved knobs folded on top of MIDBASS_FIXED; mod bank live; zones 79 -> 54",
+ "hash": {"base": "8e885b49fe8e", "lean": "492540b9b543"},
+ "null_lean_vs_base_rack": {"2705": {"inst1": {"worst": -63.6, "median": -65.1, "whole": -67.3}}, "2711": {"inst0": {"worst": -67.6, "median": -69.9, "whole": -68.5}, "inst1": {"worst": -61.2, "median": -65.0, "whole": -62.8}}},
+ "dawdreamer_vs_rack": {"base": {"2705": -56.8, "2711a": -69.2, "2711b": -48.8}, "lean": {"2705": -60.1, "2711a": -69.0, "2711b": -49.7}, "unit": "worst 2 s window dB"},
+ "dawdreamer_timing_pct_realtime": {"2705": {"base": [0.35, 0.33, 0.33], "lean": [0.27, 0.28, 0.28], "medBase": 0.33, "medLean": 0.28}, "2711": {"base": [0.61, 0.61, 0.61], "lean": [0.52, 0.52, 0.52], "medBase": 0.61, "medLean": 0.52}},
+ "slot_wasm_bench_pct": {"2711": {"base": 9.54, "lean": 8.85, "runs": 5}, "2705": {"base": 9.04, "lean": 8.51, "runs": 5}},
+ "whole_rack_cost_2711": {"base": [8.02, 7.76, 7.58, 7.9, 8.08, 9.15, 7.63, 8.11], "lean": [9.95, 9.2, 9.11, 7.84, 7.82, 9.16, 9.22, 9.38], "note": "bimodal ~7.8 vs ~9.2; no clear whole-rack win measured"},
+ "unmeasured": "five-section gate (uni2 does not play in the five gate sections); live page"
+}

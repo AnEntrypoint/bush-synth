@@ -51,7 +51,7 @@ function drumBars(id, g, sec, R, P, row) {
   const eSet = euclidSet(eHits, eLen), ePhase = Math.floor(cyc(id, "phase")() * eLen), re = cyc(id, "euclid-keep"), eKeep = Array.from({ length: eLen }, () => re());
   const mask = list(d.phrase_mask).length ? d.phrase_mask : [1], phrase = Math.max(1, Math.round(P.phrase_bars)), turn = Math.max(1, Math.round(P.turn_bars));
   const enterBar = Math.round((row.enter?.[id] ?? 0) * bars), span = list(row.drop_span), dropFrom = Math.floor((span[0] ?? 0) * bars), dropTo = Math.ceil((span[1] ?? 0) * bars); const leaveBar = row.leave?.[id] != null ? bars - Math.round(row.leave[id] * bars) : bars;
-  const restsInDrop = cyc(id, "drop")() < d.drop_rest, ghostGain = d.ghost * P.ghost * Math.max(0, 1 + P.ghost_energy_gain * (energy - P.energy_pivot));
+  const restsInDrop = cyc(id, "drop")() < d.drop_rest, ghostGain = d.ghost * P.ghost * (row.ghost ?? 1) * Math.max(0, 1 + P.ghost_energy_gain * (energy - P.energy_pivot));
   const throwEvery = Math.round(d.throw_every), out = [], held = Array(steps).fill("_").join(" ");
   let lastKeep = 1;
   let heard = 0, any = false;
@@ -85,6 +85,11 @@ function drumBars(id, g, sec, R, P, row) {
       }
     }
     for (let s = 0; s < steps; s++) if (lv[s] === 2 && accents.has(s)) lv[s] = 3;
+    const bb = Math.max(2, Math.round(P.breath_bars ?? 0)), bq = abs % bb;
+    if (P.breath_bars && !CH.__fixed && !["kick", "snare", "clap"].includes(id)) {
+      if (bq === 0) { const h = lv.findIndex((v) => v === 2); if (h >= 0) lv[h] = 3; }
+      else if (bq !== bb - 1 && bq % 2 === 1 && R("breath", id, abs)() < (P.breath_dip ?? 0)) lv = lv.map((v) => (v === 3 ? 2 : v));
+    }
     const shift = wrap(d.shift, steps);
     if (shift) lv = lv.map((_, s) => lv[wrap(s - shift, steps)]);
     if (d.mirror) lv = lv.slice().reverse();
@@ -131,24 +136,35 @@ const groovePass = (g, sec, P, tracks, rings, poly) => {
         for (const s of hs) { const t = s + dir; if (t >= 0 && t < n && o[t] === "." && c[t] === "." && !kickAt(b, t)) { c[t] = c[s]; c[s] = "."; } } }); }
     info.devices.push(dev + ":" + id);
   }
-  const GH = GV.ghost ?? {}, amt = kind * (ST.ghost ?? 1) * Math.max(0, 1 + (GH.energy ?? 0) * (en - 0.5)), reach = Math.max(1, Math.round(list(GH.reach)[0] + rs() * (list(GH.reach)[1] - list(GH.reach)[0])));
+  const GH = GV.ghost ?? {}, dens = list(GH.density).length === 2 ? GH.density[0] + rs() * (GH.density[1] - GH.density[0]) : 1, amt = kind * dens * (ST.ghost ?? 1) * Math.max(0, 1 + (GH.energy ?? 0) * (en - 0.5)), reach = Math.max(1, Math.round(list(GH.reach)[0] + rs() * (list(GH.reach)[1] - list(GH.reach)[0])));
+  const nb = Math.max(1, (tracks.kick ?? Object.values(tracks)[0] ?? []).length), rise = (b) => Math.max(0, 1 + (GH.rise?.[name] ?? 0) * (nb > 1 ? b / (nb - 1) - 0.5 : 0)), pos = list(GH.pos).length === 4 ? GH.pos : [1, 1, 1, 1];
   const before = c01((GH.before ?? 0.5) + (rs() - 0.5) * (GH.lean ?? 0.4)), phrase = Math.max(1, Math.round(GH.vary_phrase ?? 4)), hands = new Set(list(GH.hands));
   for (const id of lanes) {
     const lw = GH.lanes?.[id] ?? 0; if (lw <= 0 || !lit(id)) continue;
     const M = list(GH.motif_bars)[Math.floor(rs() * list(GH.motif_bars).length)] ?? 1, W = Array.from({ length: M + 1 }, () => Array.from({ length: n }, () => rs())), want = lw * amt * (GH.per_bar ?? 1);
     rows[id].forEach((c, b) => {
       if (!okRow(c) || !c.some(acc)) return;
-      const slot = b % phrase === phrase - 1 && W[M][0] < (GH.vary ?? 0) ? M : b % M, w = W[slot], k = Math.min(hands.has(id) ? (GH.hands_max ?? 1) : n, Math.floor(want + w[1]));
+      const slot = b % phrase === phrase - 1 && W[M][0] < (GH.vary ?? 0) ? M : b % M, w = W[slot], k = Math.min(hands.has(id) ? (GH.hands_max ?? 1) : n, Math.floor(want * rise(b) + w[1]));
       if (k <= 0) return;
-      const near = []; for (let s = 0; s < n; s++) { if (c[s] !== "." || kickAt(b, s)) continue; let bf = 0, af = 0; for (let d = 1; d <= reach; d++) { if (acc(c[s + d])) bf = 1; if (acc(c[s - d])) af = 1; } if (bf || af) near.push([s, w[s] * (bf ? before : 0) + w[s] * (af ? 1 - before : 0) + (bf && af ? 0.2 : 0)]); }
+      const near = []; for (let s = 0; s < n; s++) { if (c[s] !== "." || kickAt(b, s)) continue; let bf = 0, af = 0; for (let d = 1; d <= reach; d++) { if (acc(c[s + d])) bf = 1; if (acc(c[s - d])) af = 1; } if (bf || af) near.push([s, (w[s] * (bf ? before : 0) + w[s] * (af ? 1 - before : 0) + (bf && af ? 0.2 : 0)) * pos[s % 4]]); }
       near.sort((x, y) => y[1] - x[1]);
       let put = 0; for (const [s] of near) { if (put >= k || count(c) >= cap) break; c[s] = w[(s + 7) % n] < (GH.flicker ?? 0) ? "g" : "o"; put++; info.ghosts++; }
     });
   }
+  const SP = GH.snare_pocket, spOdds = c01((SP?.odds?.[name] ?? 0) * dens * (ST.ghost ?? 1));
+  if (SP && spOdds > 0 && rows.snare && lit("snare") && list(SP.cells).length) {
+    const cell = SP.cells[Math.floor(rs() * SP.cells.length)], turn = list(SP.turn)[Math.floor(rs() * list(SP.turn).length)] ?? cell, M = list(SP.motif_bars)[Math.floor(rs() * list(SP.motif_bars).length)] ?? 2;
+    const gate = Array.from({ length: M }, () => rs()), fl = Array.from({ length: n }, () => rs()); info.snare = 0;
+    rows.snare.forEach((c, b) => {
+      if (!okRow(c) || !c.some(acc) || gate[b % M] >= Math.min(1, spOdds * rise(b))) return;
+      for (const s of b % phrase === phrase - 1 ? turn : cell) if (s < n && c[s] === "." && !kickAt(b, s) && count(c) < cap) { c[s] = fl[s] < (SP.flicker ?? 0) ? "g" : "o"; info.ghosts++; info.snare++; }
+    });
+  }
   for (const id of lanes) rows[id].forEach((c, b) => { if (c) tracks[id][b] = c.join(" "); });
   for (const id of Object.keys(tracks)) { if (id === "kick" || !Array.isArray(tracks[id])) continue; tracks[id].forEach((r, b) => { if (!r) return; const c = r.split(" "); if (!okRow(c)) return; let hit = 0; for (let s = 0; s < n; s++) if ((c[s] === "o" || c[s] === "g") && kickAt(b, s)) { c[s] = "."; hit = 1; } if (hit) tracks[id][b] = c.join(" "); }); }
-  const SW = GV.swing ?? {}, swing = Math.round((SW.kinds?.[name] ?? 1) * (ST.swing ?? 1) * (1 + (rs() - 0.5) * 2 * (SW.jitter ?? 0)) * 1e3) / 1e3;
-  info.swing = swing; return { swing, info };
+  const SW = GV.swing ?? {}, PC = list(SW.pct).length === 2 ? SW.pct : [52, 58], rp = seeded(g.seed, "rhythm-pocket", sec.cycle);
+  const pct = Math.max(PC[0], Math.min(PC[1], PC[0] + rp() * (PC[1] - PC[0]) + (SW.style?.[style] ?? 0) + (SW.kinds?.[name] ?? 0) + (rs() - 0.5) * 2 * (SW.jitter ?? 0)));
+  const sw = (pct - 50) / 25; info.swing_pct = Math.round(pct * 10) / 10; return { sw, lanes: SW.lanes ?? {}, info };
 };
 
 export const rhythm = (g, sec, R) => {
@@ -183,7 +199,7 @@ export const rhythm = (g, sec, R) => {
     const rf = seeded(g.seed, "rhythm-feel", sec.cycle, id), [lo, hi] = f.nu, lean = c01((1 - (sec.energy ?? 0.5)) * (P.feel_energy ?? 0.6) + rf() * (1 - (P.feel_energy ?? 0.6)));
     feel[id] = { nu: Math.round((lo + (hi - lo) * lean) * 10) / 10, ...(f.hm != null ? { hm: Math.round(f.hm * (P.hm_scale ?? 1) * 10) / 10 } : {}), ...(f.dw != null ? { dw: f.dw } : {}), ...(f.ga != null ? { ga: f.ga } : {}) };
   }
-  if (P.snare_lag != null) feel.snare = { ...(feel.snare ?? {}), nu: Number(P.snare_lag) };
+  if (P.snare_lag != null) feel.snare = { ...(feel.snare ?? {}), nu: Math.round((Number(P.snare_lag) + Math.max(-4, Math.min(4, feel.kick?.nu ?? 0))) * 10) / 10 };
   let patch = { ...(P.patch ?? {}) };
   const KC = P.kick_contours ?? {}, names = Object.keys(KC), cm = c01(+P.kick_contour_mix || 0);
   if (names.length && cm > 0) {
@@ -245,10 +261,11 @@ export const shadow = (g, sec, R, out) => {
   let prev = -2;
   for (let p0 = 0; p0 < nBars; p0 += phrase) {
     const rl = R("rhythm", "shadow", "roll", Math.floor((sec.bar0 + p0) / phrase)), u = rl(), barPick = rl(), gapPick = rl(), idPick = rl(), startPick = rl();
-    if (u >= odds) continue;
+    const endAbs = sec.bar0 + p0 + phrase, lvl = endAbs % 16 === 0 ? (L.w16 ?? 1.6) : endAbs % 8 === 0 ? (L.w8 ?? 1.1) : (L.w4 ?? 0.45);
+    if (u >= Math.min(1, odds * lvl)) continue;
     const bars = []; for (let b = p0; b < Math.min(nBars, p0 + phrase); b++) if (b - prev > 1 && open[b] && onsets[b].length && rests[b].some((r) => r[1] >= minGap)) bars.push(b);
     if (!bars.length) continue;
-    const b = bars[Math.floor(barPick * bars.length)], gaps = rests[b].filter((r) => r[1] >= minGap), gap = gaps[Math.floor(gapPick * gaps.length)];
+    const b = lvl > 1 && bars.includes(Math.min(nBars, p0 + phrase) - 1) && barPick < (L.end_pull ?? 0.7) ? Math.min(nBars, p0 + phrase) - 1 : bars[Math.floor(barPick * bars.length)], gaps = rests[b].filter((r) => r[1] >= minGap), gap = gaps[Math.floor(gapPick * gaps.length)];
     const plain = ids.filter((id) => !out.poly?.[id]), order = plain.map((_, i) => plain[(i + Math.floor(idPick * plain.length)) % plain.length]);
     for (const id of order) {
       const c = cell(id, b); if (!ok(c)) continue;
@@ -297,5 +314,7 @@ export const handFollow = (g, sec, out) => {
 export const groove = (g, sec, out) => {
   const P = g.rhythm; if (!P?.groove?.on || !out?.tracks) return out;
   const r = groovePass(g, sec, P, out.tracks, out.rings, out.poly); if (!r) return out;
-  out.swing = Math.round(Math.max(0, Math.min(P.swing_max, (out.swing ?? 0) * r.swing)) * 1e3) / 1e3; out.groove = r.info; return out;
+  const q = (m) => Math.round(Math.max(0, Math.min(P.swing_max, r.sw * m)) * 1e3) / 1e3; out.swing = q(r.lanes.hat ?? 1); out.feel ??= {};
+  for (const id of Object.keys(out.tracks)) if (id !== "kick" && r.lanes[id] != null) out.feel[id] = { ...(out.feel[id] ?? {}), sw: q(r.lanes[id]) };
+  out.groove = r.info; return out;
 };

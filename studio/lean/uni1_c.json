@@ -1,0 +1,19 @@
+{
+ "slot": "uni1_c",
+ "rider": "screech (captures 2694-3240; patchbay.json song12 lists screech on uni1_b and zapfx on uni1_c, captures disagree)",
+ "build": {"base": "/workspace/lc/base (uni1_c cbced007acf4, wasm 130185 B)", "lean": "/workspace/lc/lean (uni1_c 914f2dc4bf17, wasm 71313 B)", "builder": "studio/lean/build_uni1_c.py", "private_cache": true},
+ "zones": {"base": 127, "lean": 67},
+ "null_rack_lean_vs_rack_base_dB": {
+  "2708": {"windows": 6, "worst": -96.7, "median": -97.6, "whole": -98.1},
+  "2701": {"windows": 1, "worst": -101.7, "median": -101.7, "whole": -101.7},
+  "2696": {"windows": 2, "worst": -103.3, "median": -103.4, "whole": -103.4}
+ },
+ "ddnull_vs_base_rack_capture_dB": {
+  "before_base_src": {"2708": {"worst": -39.5, "median": -40.4, "whole": -40.7}, "2701": {"worst": -101.9, "median": -101.9, "whole": -101.9}, "2696": {"worst": -103.7, "median": -103.9, "whole": -103.8}},
+  "after_lean_src": {"2708": {"worst": -39.5, "median": -40.4, "whole": -40.7}, "2701": {"worst": -102.0, "median": -102.0, "whole": -102.0}, "2696": {"worst": -103.7, "median": -103.9, "whole": -103.8}},
+  "note": "2708 DawDreamer replay sits at -40 dB against the rack for the unchanged base source too; the lean source reproduces it exactly, so it is a replay mismatch already present, not from the cut"
+ },
+ "ddtiming_pct_realtime_median_of_3": {"before": {"2708": 1.23, "2701": 0.11, "2696": 0.31}, "after": {"2708": 0.69, "2701": 0.06, "2696": 0.13}},
+ "slotprof_2708_pct": {"uni1_c_before": [2.54, 3.26, 2.83], "uni1_c_after": [1.86, 1.97, 2.11], "median_before": 2.83, "median_after": 1.97, "total_before": [32.83, 41.95, 37.1], "total_after": [33.03, 33.37, 37.08]},
+ "unmeasured": "five-worst-section x5 whole-rack gate; listening; slot cost on sections other than 2708"
+}

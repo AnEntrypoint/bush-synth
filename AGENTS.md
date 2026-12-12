@@ -2809,3 +2809,7 @@ Comment prose from the generator files this sync brought in, verbatim. Check a n
 ### scripts/live/gen/rhythm.js
 - savi 12-07 (mrmustard: one shared rounding/clamp path)
 - savi 12-07 (mrmustard: hand drums double the bass groove, still sparse): off-bass hand hits slide onto nearby bass onsets, a few more join only to reach the share
+
+## Rebuilding the rack after the 12-12 sync
+- studio/rack.py anchors on comment text in scripts/live/kit.program.js (e.g. '// the bed: wind in the trees'). The committed kit.program.js is comment-free, so rebuilding needs the upstream form of that file (git show 4c9e04eb... or upstream HEAD), then the generated rack-next.program.js is comment-stripped with the same JS-safe rule (remove whole-line and trailing // comments, then check with node --check).
+- Verified 12-12: local rebuild, rack-next.program.js comment-free, npm test and the browser test pass.

@@ -39,8 +39,10 @@ def render(r, z, x):
         n = (s1 - s0) * B; pb.set_data(np.ascontiguousarray(x[:, s0 * B:s1 * B]))
         for zi, nm in pmap.items():
             col = z[s0:s1, zi]
+            if hasattr(fp, 'set_parameter'): fp.set_parameter(nm, float(col[0]))
             if np.all(col == col[0]): fp.set_automation(nm, np.full(1, col[0], np.float32))
-            else: fp.set_automation(nm, np.ascontiguousarray(col, np.float32), ppqn=SR // B)
+            else:
+                k = np.arange(2 * len(col)); fp.set_automation(nm, np.ascontiguousarray(col[np.minimum((k + 1) // 2, len(col) - 1)], np.float32), ppqn=2 * SR // B)
         fp.reset() if hasattr(fp, 'reset') else None
         t = time.perf_counter(); e.render(n / SR); wall += time.perf_counter() - t
         o = e.get_audio(); o = np.array(o[:NO, :n] if NOWRAP else o[NI:NI + NO, :n])

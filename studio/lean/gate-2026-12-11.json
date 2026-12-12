@@ -1,0 +1,149 @@
+{
+ "date": "2026-12-11",
+ "lean_rack": "RACK_LEAN=1 rack.py: uni1_a 075882fe9300, uni1_c 914f2dc4bf17, uni1_d 82d42c279863, uni1_e cc457588dc41, uni2_a/b 492540b9b543; kit unchanged (drum cut dropped)",
+ "base": "scripts/live/rack-next.program.js as of seq 3707",
+ "gate_pct": {
+  "2708": {
+   "base": [
+    41.22,
+    42.54,
+    49.27,
+    34.88,
+    40.83
+   ],
+   "lean": [
+    45.8,
+    34.74,
+    40.49,
+    33.04,
+    32.74
+   ],
+   "medBase": 41.22,
+   "worstBase": 49.27,
+   "medLean": 34.74,
+   "worstLean": 45.8
+  },
+  "2701": {
+   "base": [
+    38.36,
+    43.79,
+    38.97,
+    30.48,
+    30.28
+   ],
+   "lean": [
+    34.23,
+    42.1,
+    37.6,
+    35.07,
+    35.13
+   ],
+   "medBase": 38.36,
+   "worstBase": 43.79,
+   "medLean": 35.13,
+   "worstLean": 42.1
+  },
+  "2710": {
+   "base": [
+    31.43,
+    44.75,
+    41.09,
+    31.7,
+    38.26
+   ],
+   "lean": [
+    38.86,
+    41.35,
+    38.19,
+    36.7,
+    36.36
+   ],
+   "medBase": 38.26,
+   "worstBase": 44.75,
+   "medLean": 38.19,
+   "worstLean": 41.35
+  },
+  "2738": {
+   "base": [
+    43.83,
+    47.65,
+    47.45,
+    36.18,
+    41.14
+   ],
+   "lean": [
+    32.76,
+    33.38,
+    40.85,
+    39.95,
+    39.6
+   ],
+   "medBase": 43.83,
+   "worstBase": 47.65,
+   "medLean": 39.6,
+   "worstLean": 40.85
+  },
+  "2732": {
+   "base": [
+    35.51,
+    27.48,
+    28.14,
+    28.71,
+    35.52
+   ],
+   "lean": [
+    26.72,
+    32.1,
+    32.47,
+    32.39,
+    32.08
+   ],
+   "medBase": 28.71,
+   "worstBase": 35.52,
+   "medLean": 32.1,
+   "worstLean": 32.47
+  }
+ },
+ "installed": false,
+ "slotprof_lean": {
+  "2738": [
+   {
+    "total": 41.47,
+    "main": 25.94,
+    "uni1_a": 4.94,
+    "uni1_b": 3.68,
+    "uni1_d": 2.86,
+    "bus": 1.35
+   },
+   {
+    "total": 39.92,
+    "main": 24.85,
+    "uni1_a": 4.84,
+    "uni1_b": 3.62,
+    "uni1_d": 2.91,
+    "bus": 1.31
+   }
+  ],
+  "2708": [
+   {
+    "total": 37.55,
+    "main": 19.82,
+    "uni1_a": 4.25,
+    "uni1_b": 4.47,
+    "uni1_d": 2.85,
+    "uni1_c": 2.19,
+    "bus": 1.36
+   },
+   {
+    "total": 29.98,
+    "main": 14.58,
+    "uni1_a": 3.82,
+    "uni1_b": 4.04,
+    "uni1_d": 2.48,
+    "uni1_c": 1.82,
+    "bus": 1.22
+   }
+  ]
+ },
+ "note": "box carried the room host (~30-40% of one core) during the gate; base medians ran higher than the earlier gate (29.1/27.5/28.0/38.0/25.7)"
+}

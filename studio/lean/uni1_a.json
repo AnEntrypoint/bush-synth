@@ -1,0 +1,143 @@
+{
+ "slot": "uni1_a",
+ "part": "bass",
+ "date": "2026-12-11",
+ "cuts": "pass 2 on top of the existing lean: (1) adsre/are envelopes pick among three poles computed per block (attack/decay/release) instead of a per-sample exp per envelope; (2) post chain runs truly mono (dirt, smear, eq, level, dc once) when unison, chorus, phaser, tape, hiss, delay, pan lfos and mods are all off; the old (l,l):post path still ran both channels; else the stereo chain runs as before",
+ "hash": {
+  "base": "ced4f414bbe5",
+  "lean_prev": "075882fe9300",
+  "lean": "4d9059423244"
+ },
+ "null_rack_render_30s_whole_mix_dB": {
+  "2738": {
+   "new_vs_prev_lean": {
+    "worst": -55.5,
+    "median": -57.9,
+    "whole": -58.0,
+    "windows": 15
+   },
+   "new_vs_base_rack": {
+    "worst": -55.4,
+    "median": -57.7,
+    "whole": -57.7
+   },
+   "prev_lean_vs_base_rack": {
+    "worst": -55.6,
+    "median": -58.5,
+    "whole": -58.5
+   }
+  },
+  "2708": {
+   "new_vs_prev_lean": "bit-identical",
+   "new_vs_base_rack": {
+    "worst": -53.3,
+    "median": -55.3,
+    "whole": -55.1
+   },
+   "prev_lean_vs_base_rack": {
+    "worst": -53.3,
+    "median": -55.3,
+    "whole": -55.1
+   }
+  },
+  "notes": "renders deterministic (prev lean vs itself -300 dB). The whole 2738 difference comes from the envelope change alone (env-only build also -58.0 vs prev lean; mono post change is bit-identical): the per-block poles are folded/computed with exact exp where the old per-sample pole went through the fast-math exp. base_rack = /workspace/gate/all/base.mjs, which also has every other slot unleaned, so new/prev vs base mix in other slots' lean differences and are not a uni1_a-only null. Misses the -60 dB aim by 2 dB on 2738."
+ },
+ "slot_bench_slotprof_pct_realtime": {
+  "2738": {
+   "prev": [
+    6.64,
+    7.1,
+    8.33
+   ],
+   "new": [
+    11.5,
+    7.13,
+    6.49
+   ],
+   "medPrev": 7.1,
+   "medNew": 7.13,
+   "shareOfTotalPrev": [
+    12.5,
+    10.7,
+    11.1
+   ],
+   "shareOfTotalNew": [
+    9.7,
+    7.6,
+    8.7
+   ]
+  },
+  "2708": {
+   "prev": [
+    5.79,
+    9.51,
+    9.19
+   ],
+   "new": [
+    5.4,
+    8.54,
+    5.7
+   ],
+   "medPrev": 9.19,
+   "medNew": 5.7,
+   "shareOfTotalPrev": [
+    10.5,
+    10.8,
+    10.4
+   ],
+   "shareOfTotalNew": [
+    7.7,
+    8.8,
+    7.7
+   ]
+  },
+  "note": "box very noisy (slotprof totals 53 to 119 across runs); share of total is the steadier read: about 20-25% off the slot, not the 50% target"
+ },
+ "native_cpp_bench_pct": {
+  "2738": {
+   "base": 7.53,
+   "prev": 5.39,
+   "new": 3.76
+  },
+  "2708": {
+   "base": 7.24,
+   "prev": 5.76,
+   "new": 5.26
+  },
+  "note": "best-of runs on a native harness, not WASM"
+ },
+ "whole_rack_costMed": {
+  "2738": {
+   "prev": [
+    47.05,
+    42.38,
+    43.41
+   ],
+   "new": [
+    37.45,
+    41.61,
+    42.72
+   ],
+   "medPrev": 43.41,
+   "medNew": 41.61
+  },
+  "2708": {
+   "prev": [
+    44.83,
+    42.4,
+    35.92
+   ],
+   "new": [
+    37.15,
+    33.56,
+    33.87
+   ],
+   "medPrev": 42.4,
+   "medNew": 33.87
+  },
+  "note": "flock + taskset -c 3, alternating, WARM=25 SECS=30; noisy box"
+ },
+ "rejected": "mg2 4-pole filter rewrite (cheaper ladder): null only -25.7/-33.8/-32.2 dB (2738), -22.9/-25.9/-25.4 dB (2708); not kept",
+ "unmeasured": "per-stage WASM breakdown (no faust CLI for stage builds here; the native source profile gave no usable attribution); five-section gate; live page",
+ "rack": "/tmp/u1a/rk2/rack.mjs (build-room bench only, not installed in scripts/live)"
+}

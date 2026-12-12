@@ -6,6 +6,7 @@ DATA = os.path.join(ROOT, 'scripts', 'lib', 'data')
 INDEX = os.path.join(ROOT, 'scripts', 'live', 'gen', 'index.js')
 OUT = os.environ.get('GEN_PROOF_OUT', '/workspace/scratch/proof')
 CONF = json.load(open(os.path.join(HERE, 'gen_proof.json')))
+GHOST_IDS = {'hat', 'ohat', 'shaker', 'snare', 'rim', 'congahi', 'congalo', 'bongo', 'wood', 'wood_b', 'skank', 'clap'}
 CAL_MIX = {'kit': 0.42, 'bass': 0.85, 'parts': 3.5}
 BANDS = ['band_20_60', 'band_60_130', 'band_130_400', 'band_400_2500', 'band_2500_8000', 'band_8000_20000']
 NODE = """
@@ -135,6 +136,7 @@ def to_score(row, base, seconds=45.0, where='middle'):
         if t is None: missing.append(tid); continue
         if isinstance((out.get('patch') or {}).get(tid), dict): t['params'] = dict(t.get('params') or {}, **out['patch'][tid])
         t['gain'] = float(t.get('gain', 0.5)) * mix['kit'] / mix0['kit'] * float((out.get('trim') or {}).get(tid, 1)); t['clips'] = {name: cut}
+        if tid in GHOST_IDS and not os.environ.get('GEN_PROOF_NOGHOST'): t['ghost_db'] = round(1.5 + 2.5 * (1 - min(1, max(0, float(sec.get('energy', 0.55))))), 1)
         tracks.append(t)
     b = out.get('bass')
     if b and b.get('pattern'):
@@ -199,6 +201,10 @@ def render_one(job):
     if os.environ.get('GEN_PROOF_STEMS'):
         lv = {t['id']: db(np.sqrt(((rendered[t['id']] * float(t.get('gain', 0.5))) ** 2).mean()) + 1e-12) for t in tracks}
         k = lv.get('kick'); res['stems'] = {i: round(v - k, 1) if k is not None else round(v, 1) for i, v in sorted(lv.items(), key=lambda x: -x[1])}
+    if os.environ.get('GEN_PROOF_STEMDIR'):
+        sd = os.path.join(os.environ['GEN_PROOF_STEMDIR'], os.path.basename(job['wav'])[:-4]); os.makedirs(sd, exist_ok=True)
+        for t in tracks: np.save(os.path.join(sd, t['id'] + '.npy'), (rendered[t['id']][:, :total] * float(t.get('gain', 0.5))).astype(np.float32))
+        json.dump(dict(bpm=song['bpm'], swing=song.get('swing', 0), sections=sections, tracks=[{k: v for k, v in t.items() if k != 'params'} | {'params': t.get('params')} for t in tracks], sr=SR), open(os.path.join(sd, 'score.json'), 'w'), default=str)
     if failed: res['failed'] = failed
     if not rendered or float(np.abs(raw).max()) < 1e-7: return dict(res, silent=True)
     res['raw_peak_db'] = round(db(np.abs(raw).max()), 1); res['raw_rms_db'] = round(db(np.sqrt((raw ** 2).mean())), 1)
