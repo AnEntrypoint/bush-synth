@@ -2812,4 +2812,8 @@ Comment prose from the generator files this sync brought in, verbatim. Check a n
 
 ## Rebuilding the rack after the 12-12 sync
 - studio/rack.py anchors on comment text in scripts/live/kit.program.js (e.g. '// the bed: wind in the trees'). The committed kit.program.js is comment-free, so rebuilding needs the upstream form of that file (git show 4c9e04eb... or upstream HEAD), then the generated rack-next.program.js is comment-stripped with the same JS-safe rule (remove whole-line and trailing // comments, then check with node --check).
+- Kaggle (heclgang, CPU kernel heclgang/bush-synth-dawdreamer version 6, COMPLETE): raw rack-next.program.js sha256 10c46474 equals the local raw build byte for byte; voices.json 3f72b9be equals local. Kaggle is CPU-only (user direction 12-12); the run uses the upstream-form kit.program.js in its snapshot.
 - Verified 12-12: local rebuild, rack-next.program.js comment-free, npm test and the browser test pass.
+
+## Comment prose moved out of code (sync 51d29304 -> 0ac?)
+See the git history of this commit for the verbatim comment text removed from the sync's files; the sweep kept code and removed only comments and docstrings. Checked by syntax-tree comparison: all 12 generator files match upstream exactly.
