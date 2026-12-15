@@ -1,3 +1,4 @@
+let walkKey,walkKeys;
 import { signature } from './signature.js';
 import { hashOf as hash, seeded as rng, isObj, merge, r2, r3, c01 } from "./seed.js";
 export { hash, rng, isObj, merge };
@@ -201,6 +202,7 @@ export function moodAt(g, cycle) {
   for (let i = 1; i <= Math.min(c, 20000); i++) k = (k + 1 + (n > 1 ? Math.floor(rng(g.seed, "mood", i)() * (n - 1)) : 0)) % n;
   return names[k];
 }
+
 export const spaceAt = (base, cycle) => {
   const S = base.space ?? {}, poles = (S.poles ?? []).filter((k) => base.moods?.[k]);
   if (poles.length < 2) return null;
@@ -316,6 +318,7 @@ export const TRACK = {
 };
 export const pickW = (r, rows) => { const tot = rows.reduce((t, x) => t + Math.max(0, x.weight ?? 1), 0); let x = r() * tot; for (const row of rows) if ((x -= Math.max(0, row.weight ?? 1)) < 0) return row; return rows[rows.length - 1]; };
 export const drawN = (r, pool, lo, hi) => { const n = Math.max(0, Math.min(pool.length, Math.round(lo + (hi - lo) * r()))), p = [...pool], out = []; while (out.length < n && p.length) out.push(p.splice(Math.floor(r() * p.length), 1)[0]); return out; };
+
 export const SHAPE_LEAN = { "slow-burn": { hold: 1.6 }, deep: { hold: 1.2, offbeat: -1 }, "late-peak": { mutate: 1.5 }, "no-break": { mutate: 1, hits: 1 }, ascetic: { hits: -1.8 }, classic: {} };
 export const shapeLean = (name, ch) => { const L = SHAPE_LEAN[name]; if (!L) return 1; const v = { hold: ch?.melody?.hold ?? 1, offbeat: (ch?.melody?.offbeat ?? 0.5) * 2, hits: ch?.melody?.hits ?? 1, mutate: ch?.rhythm?.mutate ?? 1 }; let w = 1; for (const k in L) w *= Math.pow(Math.max(0.2, v[k]), L[k]); return Math.max(0.15, Math.min(4, w)); };
 export function withTrack(g, cycle) {
@@ -335,8 +338,9 @@ export function withTrack(g, cycle) {
   } else out.bpm = Math.min(T.bpm_max ?? 999, Math.round((g.bpm ?? 132) + (T.bpm[0] + (T.bpm[1] - T.bpm[0]) * r()) * sp));
   info.bpm = out.bpm;
   const semis = (T.root_semitones ?? [0]).filter((st) => { const hz = (g.root_hz ?? 43.65) * Math.pow(2, st / 12); return hz >= T.sub_hz[0] && hz <= T.sub_hz[1]; });
+
   const hzPc = (pc) => 55 * Math.pow(2, (pc - 9) / 12), pcOf = (hz) => ((Math.round(12 * Math.log2(hz / 55)) + 9) % 12 + 12) % 12;
-  const rawPick = r(), walkPc = () => { const KW = T.key_walk ?? {}, good = KW.intervals ?? [0, 3, 4, 5, 7, 8, 9], pool = [...Array(12).keys()].filter((pc) => hzPc(pc) >= T.sub_hz[0] - 0.01 && hzPc(pc) <= T.sub_hz[1] + 0.01); let k = pcOf(43.65), k0 = null; for (let c = 1; c <= cycle; c++) { const w = rng(g.seed, "key-walk", c)(), ok = pool.filter((x) => good.includes(((x - k) % 12 + 12) % 12) && (x !== k || w < (KW.stay ?? 0.2))), fresh = ok.filter((x) => x !== k0), from = fresh.length ? fresh : ok.length ? ok : pool; k0 = k; k = from[Math.floor(rng(g.seed, "key-walk-pick", c)() * from.length)]; } return k; };
+  const rawPick = r(), walkPc = () => { const KW = T.key_walk ?? {}, good = KW.intervals ?? [0, 3, 4, 5, 7, 8, 9], pool = [...Array(12).keys()].filter((pc) => hzPc(pc) >= T.sub_hz[0] - 0.01 && hzPc(pc) <= T.sub_hz[1] + 0.01); const key=JSON.stringify([g.seed,good,pool,KW.stay]); if(key!==walkKey){walkKey=key;walkKeys=[pcOf(43.65)]} if(cycle<walkKeys.length)return walkKeys[cycle]; let k=walkKeys[walkKeys.length-1], k0=walkKeys[walkKeys.length-2]??null; for (let c = walkKeys.length; c <= cycle; c++) { const w = rng(g.seed, "key-walk", c)(), ok = pool.filter((x) => good.includes(((x - k) % 12 + 12) % 12) && (x !== k || w < (KW.stay ?? 0.2))), fresh = ok.filter((x) => x !== k0), from = fresh.length ? fresh : ok.length ? ok : pool; k0 = k; k = from[Math.floor(rng(g.seed, "key-walk-pick", c)() * from.length)]; walkKeys.push(k); } return k; };
   const walk = sp > 0 && semis.length && (T.key_walk?.on ?? 1), pc = walk ? walkPc() : null;
   const st = walk ? 12 * Math.log2(hzPc(pc) / (g.root_hz ?? 43.65)) : sp > 0 && semis.length ? semis[Math.floor(rawPick * semis.length)] : 0, ratio = Math.pow(2, st / 12);
   out.root_hz = r2((g.root_hz ?? 43.65) * ratio); info.key = walk ? pc : st;
@@ -358,6 +362,7 @@ export function withTrack(g, cycle) {
   for (const id of [...(T.body_pool ?? []), ...(T.edge_pool ?? [])]) { const o = own.has(id) ? Math.max(T.own_odds ?? 0, id === "bed" ? M.bed?.odds ?? 0.7 : P[id]?.odds ?? 0) : 0; if (id === "bed") M.bed = { ...(M.bed ?? {}), odds: o }; else if (P[id]) P[id] = { ...P[id], odds: o }; }
 
   const PAL = T.palette === 0 ? null : PALETTE, wander = T.palette_wander ?? 1, mat = c01(ax.material_pal ?? ax.material ?? 0.5), sounds = {};
+
   const BJ = T.breed_jitter ?? 0.18, br = rng(g.seed, "breed", g.mood ?? "", cycle);
   const breed = (a, b) => { if (!b || a === b) b = a; const t = br(), lead = t < 0.5 ? a : b, o = {};
     const blend = (x, y) => { if (typeof x === "number" && typeof y === "number") { const v = x + (y - x) * br(), j = 1 + (br() * 2 - 1) * BJ; return Math.round(v * (Number.isInteger(x) && Number.isInteger(y) && Math.abs(x) <= 12 && x === y ? 1 : j) * 1e4) / 1e4; }
@@ -369,13 +374,16 @@ export function withTrack(g, cycle) {
   const near = (rowsP) => { const a = pick1(rowsP); if (T.breed === 0 || rowsP.length < 2) return a; return breed(a, rowsP[Math.floor(br() * rowsP.length)]); };
   if (PAL) {
     for (const id of own) { const rowsP = PAL.parts?.[id]; if (!rowsP?.length || !P[id]) continue; const v = near(rowsP); P[id] = { ...P[id], gain: r3((P[id].gain ?? 0.3) * (v.gain ?? 1)), patch: { ...(P[id].patch ?? {}), ...v.patch } }; sounds[id] = v.name; }
+
     if (!own.has("bubble") && P.bubble && PAL.parts?.bubble?.length) { const rowsP = PAL.parts.bubble, v = rowsP[Math.round(mat * (rowsP.length - 1))]; P.bubble = { ...P.bubble, gain: r3((P.bubble.gain ?? 0.29) * (v.gain ?? 1)), patch: { ...(P.bubble.patch ?? {}), ...v.patch } }; sounds.bubble = v.name; }
     if (PAL.bass?.length) { const v = near(PAL.bass); out.bass = { ...(out.bass ?? {}), gain: r3((out.bass?.gain ?? 0.33) * Math.min(1.6, v.gain ?? 1)), patch_extra: { ...(out.bass?.patch_extra ?? {}), ...v.patch } }; sounds.bass = v.name; }
   }
+
   { const LB = M.lead_band ?? [500, 2000], L = M.lead_id && P[M.lead_id];
     if (Array.isArray(LB) && L) { const [lo, hi] = LB, pt = { ...(L.patch ?? {}) }, cl = Math.max(L.cutoff_low ?? 0, lo * 3.6);
       pt.hpf = Math.round(Math.min(pt.hpf ?? lo, lo * 0.6)); pt.post_lpf = Math.round(Math.max(hi * 1.5, Math.min(pt.post_lpf ?? hi * 2, hi * 2.5)));
       P[M.lead_id] = { ...L, patch: pt, cutoff_low: Math.round(cl), cutoff_high: Math.round(Math.max(L.cutoff_high ?? 0, cl * 1.6)) }; } }
+
   if (T.motif !== 0) { const ch = g.character?.melody ?? {}, lean = [...new Set((ch.lean ?? [0, 4, 6]).filter((d) => typeof d === "number").map((d) => Math.max(0, Math.min(7, Math.round(d)))))], len = Math.max(3, Math.min(6, Math.round(3 + 2 * (ch.hits ?? 1) * r()))), mot = [0];
     for (let i = 1; i < len; i++) { const leap = r() < (ch.leap ?? 0.5) / ((ch.leap ?? 0.5) + (ch.step ?? 0.5)), prev = mot[i - 1];
       let d = leap ? lean[Math.floor(r() * lean.length)] ?? 4 : Math.max(0, Math.min(7, prev + (r() < 0.5 ? -1 : 1))); if (d === prev && i > 1 && mot[i - 2] === prev) d = (prev + 2) % 7; mot.push(d); }
@@ -384,12 +392,14 @@ export function withTrack(g, cycle) {
       const job = jobs[id]?.job, cd = id === M.lead_id ? mot : job === "answer" ? mot.map((d) => (d + shift) % 7) : mot.map((_, i) => mot[(i + rot++) % mot.length]);
       P[id] = { ...P[id], cell_degrees: cd, cell_size: Math.min(P[id].cell_size ?? 2, cd.length), ...(id === M.lead_id || job === "answer" ? { motif: cd } : {}) }; }
     info.motif = mot; }
+
   if (T.groove_draw !== 0) { const GR = { straight: [1, 0.3, 0.7, 0.3], offbeat: [0.3, 0.4, 1, 0.4], tresillo: [1, 0.2, 0.2, 1, 0.2, 0.2, 1, 0.2], push: [0.6, 0.2, 0.5, 1], dub: [1, 0.1, 0.1, 0.1, 0.2, 0.1, 0.9, 0.1] }, keys = Object.keys(GR), out2 = {};
     for (const id of Object.keys(P)) { if (!own.has(id) || !P[id] || P[id].cycle_steps > 32) continue; const rg = rng(g.seed, "song-groove", g.mood ?? "", cycle, id), k = keys[Math.floor(rg() * keys.length)];
       P[id] = { ...P[id], hits: r2(Math.max(1, (P[id].hits ?? 4) * (0.75 + 0.55 * rg()))), euclid: r2(Math.max(0, Math.min(1, (P[id].euclid ?? 0.5) + (rg() - 0.5) * 0.5))), step_weight: GR[k] }; out2[id] = k; }
     info.grooves = out2; }
   out.melody = { ...M, parts: P }; info.voices = [...own];
   const R0 = out.rhythm ?? {}, D = { ...(R0.drums ?? {}) }, rest = [];
+
   const hl = Math.max(0.25, Math.min(4, g.character?.rhythm?.hands ?? 1)), hp = pickW(r, (T.hand_pick ?? [{ name: "none" }]).map((x) => ({ ...x, weight: (x.weight ?? 1) * (x.name === "none" ? 1 / hl : hl) }))), fam = hp.family ?? hp.name, famIds = T.hands?.[fam] ?? [], keepIds = hp.keep ? drawN(r, famIds, hp.keep, hp.keep) : famIds;
   for (const ids of Object.values(T.hands ?? {})) for (const id of ids) if (!keepIds.includes(id)) rest.push(id);
   for (const id of keepIds) D[id] = { ...(D[id] ?? R0.drums?.[id] ?? {}), ...(hp.talk ? {} : T.hand_solo ?? {}) };
@@ -456,6 +466,7 @@ export function applyAxes(g) {
 
   if (typeof ax.pulse === "number") {
     const p = k(ax.pulse), R = out.rhythm ?? {}, kick = R.drums?.kick ?? {};
+
     { const SWG = out.swing_draw ?? { odds: 0.05, straight: 0.03, swung: [0.12, 0.2] }, rs = rng(out.seed, "swing-draw", out.mood ?? "", out.track_info?.cycle ?? ax.seed ?? 0)(), u = (rs * 997) % 1;
       out.swing = rs < SWG.odds ? r3((SWG.swung[0] + (SWG.swung[1] - SWG.swung[0]) * u * (1.3 - 0.6 * p))) : r3(SWG.straight * (1.4 - 0.8 * p));
       out.swung = rs < SWG.odds; }
@@ -491,16 +502,62 @@ export const FORMS = {
   "dub-out": { mid: ["lock", "groove", "peak", "break"], w: (d, p, wx) => 0.25 + 0.8 * wx * (1 - d) },
   "early-break": { mid: ["lock", "break", "groove", "peak"], w: (d, p) => 0.35 + 0.45 * (1 - p) },
 };
+const setForms = { C:'classic', R:'return', T:'twin-peak', D:'dub-out', E:'early-break' };
+const setOrder = "CTRERERCTCDRCRCRCEDRDRDECDECTCRCERCTERECRTDRCECERECTDECTDCER";
 function formOf(g, cycle, raw) {
   const F = g.forms ?? FORMS, ok = raw.length === 6 && raw[0].name === "intro" && raw[5].name === "outro";
   if (!ok || g.form === "off") return raw;
   const A = g.axes ?? {}, d = c01(A.density ?? 0.5), p = c01(A.pulse ?? 0.5), wx = c01(A.weather ?? 0.5), by = Object.fromEntries(raw.map((a) => [a.name, a]));
   const keys = Object.keys(F).filter((k) => F[k].mid.every((n) => by[n])), ws = keys.map((k) => Math.max(0, typeof F[k].w === "function" ? F[k].w(d, p, wx) : +F[k].w || 0)), tot = ws.reduce((a, b) => a + b, 0);
   let x = rng(g.seed, "form", cycle)() * tot, key = g.form && F[g.form] ? g.form : keys[keys.length - 1]; if (!(g.form && F[g.form])) for (let i = 0; i < keys.length; i++) { x -= ws[i]; if (x <= 0) { key = keys[i]; break; } }
+  if (!g.forms && !g.form && keys.length===5) key=setForms[setOrder[((cycle%60)+60)%60]];
   const f = F[key], mid = f.mid.map((n, i) => ({ ...by[n], bars: Math.max(8, Math.round((by[n].bars * (f.scale?.[i] ?? 1)) / 8) * 8), energy: c01(by[n].energy + (f.lift?.[i] ?? 0)), form: key }));
   return [{ ...by.intro, form: key }, ...mid, { ...by.outro, form: key }];
 }
-export function arcOf(g, cycle) {
+const doors = [58, 52, 34, 50, 40, 34, 56, 50, 60, 36, 48, 54, 32, 56, 36, 52, 32, 48, 38, 52, 40, 32, 46, 34, 48, 56, 34, 44, 50, 48, 54, 40, 52, 40, 46, 58, 40, 34, 42, 48, 56, 44, 50, 58, 44, 58, 36, 60, 32, 42, 36, 48, 60, 52, 46, 60, 38, 52, 60, 36];
+const verses = [73, 48, 34, 35, 22, 58, 43, 47, 52, 37, 61, 20, 33, 62, 46, 41, 74, 23, 75, 59, 70, 49, 24, 57, 39, 66, 32, 51, 69, 55, 36, 64, 63, 67, 68, 40, 44, 29, 27, 31, 21, 50, 38, 17, 72, 25, 65, 16, 54, 30, 53, 19, 42, 56, 71, 18, 26, 28, 45, 60];
+export function arcOf(g,cycle){
+  const arc=fitArc(g,cycle);
+  if(arc[0]?.name!=='intro'||arc.length!==6)return arc;
+  const bars=doors[((cycle%doors.length)+doors.length)%doors.length];
+  let delta=bars-arc[0].bars;
+  const body=arc.filter(a=>['lock','groove','peak','outro'].includes(a.name));
+  while(delta>0){
+    const take=body.filter(a=>a.bars>=(a.name==='outro'?40:48)).sort((a,b)=>b.bars-a.bars)[0];
+    if(!take)break;
+    const cut=Math.min(8,delta);take.bars-=cut;delta-=cut;
+  }
+  if(delta<0&&body.length)body[body.length-1].bars-=delta;
+  arc[0]={...arc[0],bars};
+  const pause=arc.find(a=>a.name==='break');
+  if(pause && body.length){
+    const count=5+((cycle*23+25)%60+60)%60;
+    let borrow=count-pause.bars;
+    while(borrow>0){
+      const room=a=>a.bars-(a.name==='outro'?32:a.name==='lock'?16:24);
+      const from=body.slice().sort((a,b)=>room(b)-room(a))[0];
+      const cut=Math.min(8,borrow,room(from));
+      if(cut<=0)break;
+      from.bars-=cut;borrow-=cut;
+    }
+    if(borrow<0) (body.find(a=>a.name==='groove')??body[0]).bars-=borrow;
+    pause.bars=count;
+  }
+  const verse=arc[1], chorus=arc[2]?.name==='break'?arc[3]:arc[2];
+  if(['lock','groove'].includes(verse.name)&&['groove','peak'].includes(chorus.name)){
+    const goal=verses[((cycle%60)+60)%60], shift=goal-verse.bars;
+    verse.bars=goal;
+    let left=shift;
+    for(const part of [chorus,...body.filter(a=>a!==verse&&a!==chorus)]){
+      const move=Math.min(left,Math.max(0,part.bars-(part.name==='outro'?32:20)));
+      part.bars-=move;left-=move;
+      if(!left)break;
+    }
+    verse.bars-=left;
+  }
+  return arc;
+}
+function fitArc(g, cycle) {
   const m = Array.isArray(g.arc_minutes) ? g.arc_minutes : null, nb = Array.isArray(g.arc_bars) ? g.arc_bars : null, raw = formOf(g, cycle, g.arc ?? BASE.arc);
   if (!nb && (!m || !(m[1] > 0))) { const TL = g.track_bars ?? [210, 290];
     return fitTotal(raw.map((a) => (a.name === "break" && g.track_info?.style === "zenonesque" ? { ...a, bars: g.dub_break_bars ?? 32 } : { ...a, bars: Math.max(a.bars, IO_FLOOR(g)[a.name] ?? 0) })), Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, IO_FLOOR(g)); }
@@ -513,6 +570,7 @@ export function arcOf(g, cycle) {
   const TL = g.track_bars ?? [210, 290];
   return nb ? fitTotal(out, Math.ceil(Math.max(lo, TL[0]) / 8) * 8, Math.floor(Math.min(Math.max(hi, TL[0]), TL[1]) / 8) * 8, floor) : fitTotal(out, Math.ceil(TL[0] / 8) * 8, Math.floor(TL[1] / 8) * 8, floor);
 }
+
 const IO_FLOOR = (g) => { const f = Math.max(8, Math.round((g.io_bars ?? 32) / 8) * 8); return { intro: f, outro: f }; };
 const fitTotal = (arc, lo, hi, floor) => {
   const sum = () => arc.reduce((t, a) => t + a.bars, 0), body = arc.filter((a) => a.name !== "break");
@@ -520,6 +578,7 @@ const fitTotal = (arc, lo, hi, floor) => {
   for (let n = 0; sum() > hi && n < 64; n++) { const c = body.filter((a) => a.bars - 8 >= (floor[a.name] ?? 8)); if (!c.length) break; c.reduce((x, y) => (y.bars > x.bars ? y : x)).bars -= 8; }
   return arc;
 };
+
 export const TAKES = { on: 1, skip: ["peak", "intro"], step: 1 };
 function takeOf(g, name, cycle, k) {
   const T = { ...TAKES, ...(g.takes ?? {}) }, info = g.track_info ?? {}, P = g.melody?.parts ?? {};

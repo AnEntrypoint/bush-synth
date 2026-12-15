@@ -117,6 +117,7 @@ export const bass = (g, sec, R) => {
   }
   const riffW = Object.entries(P.riff_weights ?? {}).filter(([, w]) => w > 0), rr = seeded(g.seed, "bass-riff", g.mood ?? "", sec.cycle);
   const style = g.track_info?.style ?? null, layer = P.layers?.[style] ?? null;
+
   if (layer?.riffs?.includes("kickon")) { const kr = seeded(g.seed, "kickon", style ?? "", g.mood ?? ""), beat = Math.max(1, Math.round(steps / 4)), en = clamp(+sec.energy || 0, 0, 1), want = Math.min(steps, 4 + Math.round(3 * en));
     const on = [0, 1, 2, 3].map((b) => b * beat), pairs = on.map((s0, b) => ({ s: b % 2 ? s0 + (kr() < 0.5 ? 1 : beat - 1) : s0 + Math.max(1, Math.round(beat / 2)), shifted: b % 2 === 1 })).filter((x) => x.s < steps);
     for (let i = pairs.length - 1; i > 0; i--) { const j = Math.floor(kr() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
@@ -224,6 +225,7 @@ export const bass = (g, sec, R) => {
     "fm-growl": { osc1_wave: 6, osc1_ratio: 1, osc1_index: 0.7, fm_env: 0.7, fm_decay: 0.12, fm_fb: 0, sub: 0.6, envmod: 0.8, formant: 0, vowel_env: 0, d: 0.18, s: 0.4 },
     "talk-bass": { osc1_wave: 1, osc1_index: 0, fm_env: 0, sub: 0.55, formant: 0.15, vowel: 1, vowel_env: 0.5, envmod: 0.8, d: 0.16, s: 0.35 },
   };
+
   const PAL = P.palette, PF = { sine: [5, "sub"], tri: [4, "round"], saw: [1, "bite"], pulse: [3, "hollow"], fm: [6, "fm"], reese: [1, "thick"], talk: [1, "talk"] };
   const paletteOf = () => {
     const q = (k, d) => clamp(+(PAL[k] ?? d), 0, 1), w = { sine: q("sub", 0.5), tri: (q("sub", 0.5) + 1 - q("bite", 0.5)) / 2, saw: q("bite", 0.5), pulse: q("bite", 0.5) * (1 - q("talk", 0.3)), fm: q("fm", 0.3), reese: q("thick", 0.3), talk: q("talk", 0.3) };
@@ -247,15 +249,18 @@ export const bass = (g, sec, R) => {
   const PALS = PAL ? paletteOf() : null, PM_ = PALS && (() => { const r = seeded(g.seed ?? 0, "bass-seat", g.mood ?? "", sec.cycle ?? 0), order = PALS.map((_, i) => i); for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [order[i], order[k]] = [order[k], order[i]]; }
     if (sec.name === "break") { const s = PALS.findIndex((x) => x.fam === "sine" || x.fam === "tri"); if (s >= 0) return PALS[s]; } return PALS[order[(SEAT[sec.name] ?? 0) % order.length]]; })();
   const tnames = Object.keys(TIMBRES), tk = sec?.cycle, deal = (n) => { const r = seeded(g.seed ?? 0, "timbre-deck", Math.floor(n / tnames.length)), d = [...tnames]; for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d[n % tnames.length]; };
-  const timbre = PM_ ? PM_.name : typeof tk === "number" ? deal(tk) : tnames[Math.floor(seeded(g.seed ?? 0, "timbre", style ?? "", g.root_hz ?? 0, g.bpm ?? 0)() * tnames.length)];
+  const timbre = PM_ ? PM_.name : typeof tk === "number" ? deal(tk) : tnames[Math.floor(seeded(g.seed ?? 0, "timbre", style ?? "", g.root_hz ?? 0, g.paceSeed ?? g.bpm ?? 0)() * tnames.length)];
   const patch = { ...P.patch_extra, ...(layer?.patch ?? {}), ...(PM_ ? PM_.t : TIMBRES[timbre] ?? {}) };
   const TLV = P.timbre_db ?? { "sine-sub": -2.2, "fm-thump": 1.1, "reese": -2, "acid-bass": 3, "wobble": -1.5, "fm-growl": -2, "dub-sub": -1 }, tlv = Math.pow(10, (PM_ ? PM_.db : TLV[timbre] ?? 0) / 20);
   const BB = (P.harm ?? DEFAULTS.harm)?.beatbox; if (BB) { patch.envmod = Math.min(patch.envmod ?? 0, BB.envmod_max ?? 1); patch.reso = Math.min(patch.reso ?? 0, BB.reso_max ?? 0.25); patch.accent = 0; }
   if (P.cutoff_param) patch[P.cutoff_param] = Math.round(lerp(P.cutoff_low, P.cutoff_high, sec.energy));
   if (P.body_d) patch.d = Math.max(patch.d ?? 0, P.body_d);
   if (P.body_s) patch.s = Math.max(patch.s ?? 0, P.body_s);
+
   if (g.root_hz) { patch.smear_hz = Math.round(clamp(g.root_hz * 2.8, 90, 220)); patch.smear = r2((0.15 + 0.15 * (1 - clamp(+sec.energy || 0, 0, 1)))); }
+
   const palSteps = PALS && PM_ && sec.name !== "break" && PALS.length > 1 ? (() => { const i0 = PALS.indexOf(PM_); return PALS.map((_, k) => PALS[(i0 + k) % PALS.length]).map((x) => { const t = { ...x.t }; if (BB) { t.envmod = Math.min(t.envmod ?? 0, BB.envmod_max ?? 1); t.reso = Math.min(t.reso ?? 0, BB.reso_max ?? 0.25); } return { name: x.name, t, db: Math.round((x.db - PM_.db) * 10) / 10 }; }); })() : undefined;
+
   const SPACES = [
     { space: "dry", t: { delay_wet: 0, phaser: 0 } },
     { space: "throw", t: (bpm) => ({ delay_wet: 0.24, delay_fb: 0.42, delay_time: r3(45 / bpm), delay_lpf: 1400, phaser: 0 }) },
@@ -269,6 +274,7 @@ export const bass = (g, sec, R) => {
     const hook = [0, 1, 0, 2, 0, 1, 0, 3], seq = [];
     for (let k = 0; k < 16; k++) seq.push(k % 2 === 0 ? { ...palSteps[0], space: "home" } : ans[hook[(k >> 1) % 8] % ans.length]);
     return { seq, bars: tk >= 0.4 ? 1 : 2 }; })() : null;
+
   if (TALK) { const rc = seeded(g.seed ?? 0, "bass-cast", sec.cycle ?? 0), NICK = ["mudlark", "bullfrog", "gecko", "heron", "catfish", "bogman", "cricket", "toad", "mangrove", "otter", "possum", "moth"], SHIFT = [0, 2, 3, 6, 10, 14];
     const nick = [...NICK], sh = [...SHIFT]; for (const d of [nick, sh]) for (let i = d.length - 1; i > 0; i--) { const k = Math.floor(rc() * (i + 1)); [d[i], d[k]] = [d[k], d[i]]; }
     const cast = new Map(); TALK.seq.forEach((x) => { const key = x.name.split("~")[0]; if (!cast.has(key)) cast.set(key, { nick: nick[cast.size % nick.length], shift: x.space === "home" ? 0 : sh[cast.size % sh.length] }); x.cast = cast.get(key).nick; });
@@ -277,6 +283,7 @@ export const bass = (g, sec, R) => {
       const seg = out.slice(i0, i0 + turn), L = seg.length; for (let j = 0; j < L; j++) out[i0 + j] = seg[(j - c.shift % L + L) % L];
       for (let j = i0; j < i0 + L; j++) if (out[j] === "-" && (j === i0 || out[j - 1] === ".")) out[j] = "."; }
     TALK.cast = [...cast.values()].map((c) => c.nick); }
+
   if ((sec.how === "drop" || sec.how === "peak") && sec.chords?.length) { const ch = sec.chords.filter((c) => c.change !== false || c.bar === 0); for (const c of ch) { const b = c.bar | 0, base = rootAt(centreOf(b)); for (let i = b * steps; i < Math.min((b + 1) * steps, out.length); i++) { const m = HTOK.exec(out[i]); if (!m) continue; const midi = midiOf(m), oct = 12 * Math.floor((midi - base) / 12); if (midi - base - oct === 7) out[i] = tokenOf(base + oct) + m[3]; break; } } }
   return { riff, timbre, pal_steps: TALK ? TALK.seq : palSteps, pal_bars: TALK ? TALK.bars : 8, cast: TALK?.cast, palette: PALS?.map((x) => x.name), layers: layer?.plan ?? ["free"], style, voice: P.voice, fallback: P.fallback, pattern: out.join(" "), gain: r3(P.gain * row.level * tlv), nu: P.nu ?? undefined, patch: sec.name === "break" ? { ...(patch ?? {}), sub: 0, hpf: Math.max(patch?.hpf ?? 0, 140) } : patch };
 };
@@ -284,14 +291,15 @@ export const bass = (g, sec, R) => {
 export const harmonics = (g, sec, line) => {
   const P = { ...DEFAULTS, ...(g.bass ?? {}) }, H = { ...DEFAULTS.harm, ...(P.harm ?? {}) }, style = g.track_info?.style ?? null, layer = P.layers?.[style];
   if (!H.on || !line?.pattern || !(H.sections ?? []).includes(sec.name)) return [];
-  const pool = (H.pools?.[style] ?? []).filter((pr) => pr.every((k) => H.kinds?.[k])), pr = pool.length ? pool[Math.floor(seeded(g.seed ?? 0, "harmpool", style, g.root_hz ?? 0, g.bpm ?? 0)() * pool.length)] : null;
+  const pool = (H.pools?.[style] ?? []).filter((pr) => pr.every((k) => H.kinds?.[k])), pr = pool.length ? pool[Math.floor(seeded(g.seed ?? 0, "harmpool", style, g.root_hz ?? 0, g.paceSeed ?? g.bpm ?? 0)() * pool.length)] : null;
   const kinds = pr ?? (layer?.plan ?? []).filter((k) => k.startsWith("harm:")).map((k) => k.slice(5)).filter((k) => H.kinds?.[k]);
   if (kinds.length < 2) return [];
   const steps = whole(g.steps, 1, 64), ph = whole(H.phrase_bars, 1, 64), src = line.pattern.trim().split(/\s+/), out = [];
   const { rel } = scaleOf(g.scale), cen = centresOf(sec), en = clamp(+sec.energy || 0, 0, 1), CO = H.call_off ?? [0.25, 0.65];
-  const SPLITS = H.splits ?? [[H.call_bars, H.answer_bars], [[0], [2]], [[0, 1, 2], [3]], [[0], [1, 3]], [[1], [3]], [[0, 2], [3]]], split = SPLITS[Math.floor(seeded(g.seed ?? 0, "callsplit", g.root_hz ?? 0, g.bpm ?? 0)() * SPLITS.length)];
+  const SPLITS = H.splits ?? [[H.call_bars, H.answer_bars], [[0], [2]], [[0, 1, 2], [3]], [[0], [1, 3]], [[1], [3]], [[0, 2], [3]]], split = SPLITS[Math.floor(seeded(g.seed ?? 0, "callsplit", g.root_hz ?? 0, g.paceSeed ?? g.bpm ?? 0)() * SPLITS.length)];
   const BX = H.beatbox, beat = BX && (BX.sections ?? []).includes(sec.name);
   if (beat) {
+
     const cells = BX.cells ?? [["B", "C", "B", "A"]], lanes = { C: src.map(() => "."), A: src.map(() => ".") }, main = [...src], beatLen = Math.max(1, Math.round(steps / 4));
     const base = cells[Math.floor(seeded(g.seed ?? 0, "beatbox", sec.cycle ?? 0, sec.name)() * cells.length)], turn = BX.turn_every ?? 4;
     let n = 0, pq = -1, cell = base;
@@ -303,6 +311,7 @@ export const harmonics = (g, sec, line) => {
       for (let i = 0; i < t.length; i++) if (HTOK.test(t[i])) t[i] = transpose(t[i], K.octave);
       if (!t.some((x) => HTOK.test(x))) return;
       const kp = { ...H.base, ...K.patch, lfo2_pan: side * H.pan }; kp.envmod = Math.min(kp.envmod ?? 0, BX.envmod_max ?? 1); kp.reso = Math.min(kp.reso ?? 0, BX.reso_max ?? 0.25); kp.accent = 0;
+
       const cap = (x) => { x.envmod = Math.min(x.envmod ?? 0, BX.envmod_max ?? 1); x.reso = Math.min(x.reso ?? 0, BX.reso_max ?? 0.25); x.accent = 0; return x; };
       const seen = new Set([kinds[k]]), pal = [kinds[k], ...(H.pools?.[style] ?? []).map((pr) => pr[k]).filter((x) => H.kinds?.[x] && x !== "squelch" && !seen.has(x) && seen.add(x))].slice(0, BX.palette_max ?? 4);
       const pal_steps = pal.length > 1 ? pal.map((x) => ({ name: x, t: cap({ ...H.base, ...H.kinds[x].patch, lfo2_pan: side * H.pan, transpose: (H.kinds[x].octave ?? 12) - (K.octave ?? 12) }), db: Math.round(20 * Math.log10(H.kinds[x].gain / K.gain) * 10) / 10 })) : undefined;

@@ -11,3 +11,4 @@ export const r3 = (v) => Math.round(v * 1000) / 1000;
 export const r4 = (v) => Math.round(v * 1e4) / 1e4;
 export const c01 = (v) => clamp(v, 0, 1);
 export const tok = (s) => String(s ?? "").trim().split(/\s+/);
+

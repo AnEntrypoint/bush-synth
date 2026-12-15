@@ -25,7 +25,7 @@ export function createClock({ plan, resolve }) {
         G = { ...G, n: G.n + 1, rev, towardKey: tk, morphFrom: from, guide: g, next: slim(plan(g, G.cur.idx + 1, G.cur.bar0 + G.cur.bars), endOf(G.cur)) };
         dirty = true;
       }
-      while (el >= G.next.start) {
+      for (let step = 0; step < 4 && el >= G.next.start; step++) {
         const cur = G.next;
         G = { ...G, cur, next: slim(plan(G.guide, cur.idx + 1, cur.bar0 + cur.bars), endOf(cur)) };
         dirty = true;

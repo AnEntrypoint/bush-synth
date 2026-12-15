@@ -18,6 +18,7 @@ export const PALETTE = {
       v("glass-chirp", 0.8, { fshift_hz: 35, osc1_wave: 6, osc1_ratio: 2, osc1_index: 1.2, fm_decay: 0.05, filter_mode: 3, envmod: 0, a: 0.001, d: 0.08, r: 0.05, fa: 0.001, fd: 0.06, post_lpf: 9000, hpf: 1200, lfo2_cutoff: 0, phaser: 0, post_drive: 0, delay_wet: 0.1 }, 1.09),
       v("wire-ring", 0.5, { fshift_hz: 3, osc1_wave: 6, osc1_ratio: 3.5, osc1_index: 2.8, fm_decay: 0.6, fm_fb: 0.2, filter_mode: 4, keytrack: 0.8, envmod: 1.8, a: 0.004, d: 0.6, s: 0.2, r: 0.3, fd: 0.5, fs: 0.3, post_lpf: 8000, hpf: 500, lfo2_cutoff: 0.4, post_drive: 0, delay_wet: 0.16 }, 0.94),
     ],
+
     bubble: [
       v("swamp-gloop", 1.2, { osc1_index: 0, fm_fb: 0, fshift_hz: 0, osc2_mix: 0, lfo2_shape: 0, lfo2_depth: 1, lfo2_cutoff: 0, lfo2_amp: 0, lfo2_pan: 0, lfo1_pitch: 0, a: 0.002, s: 0, fs: 0, osc1_wave: 5, pitch_env: -12, pitch_time: 0.09, d: 0.12, r: 0.05, filter_mode: 1, keytrack: 1, envmod: 0.6, fd: 0.1, post_lpf: 1700, hpf: 250, lfo2_rate: 11, lfo2_pitch: 35, phaser: 0, delay_wet: 0.1, reverb_wet: 0 }, 0.5),
       v("fizz-rise", 1.1, { osc1_index: 0, fm_fb: 0, fshift_hz: 0, osc2_mix: 0, lfo2_shape: 0, lfo2_depth: 1, lfo2_cutoff: 0, lfo2_amp: 0, lfo2_pan: 0, lfo1_pitch: 0, a: 0.002, s: 0, fs: 0, osc1_wave: 4, pitch_env: -7, pitch_time: 0.045, d: 0.06, r: 0.03, filter_mode: 2, keytrack: 1, envmod: 0.5, fd: 0.05, post_lpf: 3800, hpf: 600, lfo2_rate: 17, lfo2_pitch: 25, phaser: 0, delay_wet: 0.14, reverb_wet: 0 }, 0.47),

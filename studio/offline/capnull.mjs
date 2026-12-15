@@ -1,3 +1,4 @@
+globalThis.__coralFMProbe = { on: process.env.FM !== "0" };
 import fs from "fs"; import crypto from "crypto";
 const OUT = process.env.OUT; fs.mkdirSync(OUT, { recursive: true });
 const SL = JSON.parse(fs.readFileSync(new URL("../.rackwasm-next-slots.json", import.meta.url))), KT = JSON.parse(fs.readFileSync(new URL("../.rackwasm-next.json", import.meta.url)));

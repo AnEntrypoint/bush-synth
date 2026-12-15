@@ -1,6 +1,14 @@
 import { hashOf, NAMES, r2, tok } from './seed.js';
 
 const mod = (x,n) => (x%n+n)%n;
+const pace10 = [
+  1307,1331,1347,1352,1336,1320,1299,1283,1300,1285,
+  1308,1287,1280,1293,1317,1337,1353,1348,1321,1295,
+  1309,1332,1311,1288,1301,1323,1339,1355,1340,1324,
+  1312,1333,1349,1356,1341,1325,1303,1284,1304,1289,
+  1313,1291,1281,1296,1319,1343,1357,1351,1327,1297,
+  1315,1335,1316,1292,1305,1328,1344,1360,1345,1329
+];
 const routes = [[4,9,6,8,5,7],[4,7,5,9,6,8],[4,8,5,7,9,6],[4,7,9,5,8,6]];
 const shades = [
   ['open ninth', [14,3,7,12]], ['quartal', [5,10,15,12]], ['seventh', [10,3,7,12]],
@@ -17,11 +25,13 @@ export function signature(out,info,style,cycle,T) {
     for (const k of ['tune','root_hz']) if (typeof kick[k]==='number') tuned[k]=r2(kick[k]*ratio);
     out.rhythm={...out.rhythm,patch:{...out.rhythm.patch,kick:tuned}};
   }
-  out.root_hz=root; info.key=key;
+  out.root_hz=root; info.key=mod(7*cycle+7,12);
+  info.transpose=mod(info.key-key+6,12)-6;
   const [lo,hi]=style?.bpm ?? [124,138], cap=Math.min(T.bpm_max ?? 138,138);
   const lane=mod(cycle+hashOf(seed,'stride'),4), center=lo+(hi-lo)*(hashOf(seed,'pace',cycle)%1000)/999;
   const pulse=4*Math.round((center-lane)/4)+lane;
-  info.bpm=out.bpm=pulse>cap ? cap-mod(cap-lane,4) : pulse;
+  out.paceSeed=pulse>cap ? cap-mod(cap-lane,4) : pulse;
+  info.bpm=out.bpm=(pace10[mod(cycle,pace10.length)]-Math.max(0,1360-Math.floor(cap*10)))/10;
   const col=mod(cycle+(Number.isFinite(+seed)?+seed-1:hashOf(seed)),5);
   info.hue=col; info.colour=shades[col][0];
 }

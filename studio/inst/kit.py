@@ -445,8 +445,8 @@ body = (osc(tune*drop)*dec((d*0.55)) + 0.6*osc(tune*b2*drop)*dec((d*0.35)) + 0.3
 nd = d*(0.3 + 0.4*sn);
 wk = 0.7 + 0.6*tone;
 wires(n) = n : fi.bandpass(2, xsl*wk, min(ma.SR*0.45, xsh*wk)) : fi.lowpass(4, min(ma.SR*0.45, xsh*wk)) : *(4.2*1.4*xsg);
-stick(n) = enable(n : fi.highpass(2, 2200) : fi.lowpass(3, 6000), dec(0.0012) > 0.000001) : *(4.0*0.8*xst*dec(0.0012));
-ch(n) = ((1-0.55*sn)*body + sn*1.1*enable(wires(n), dec(nd)*dec(nd) > 0.00001)*dec(nd)*dec(nd)*(0.5+0.8*dec(0.008)))*(1-0.85*dec(0.0018))*gate_t + stick(n);
+stick(n) = n : fi.highpass(2, 2200) : fi.lowpass(3, 6000) : *(4.0*0.8*xst*dec(0.0012));
+ch(n) = ((1-0.55*sn)*body + sn*1.1*wires(n)*dec(nd)*dec(nd)*(0.5+0.8*dec(0.008)))*(1-0.85*dec(0.0018))*gate_t + stick(n);
 process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));
 """,
 'hat': """import("stdfaust.lib");
@@ -481,8 +481,7 @@ f = tune + knockHz*dec(pt*1.7) + snapHz*dec(pt*0.55)*dec(pt*0.55);
 ph = (+(f/ma.SR) : ma.frac) ~ *(1-tr);
 env = exp(-2.3*pow(t/d, shape)) + sub*0.6*dec((d*0.8))*(1-dec(0.04));
 ft(v) = y*(27.0 + y*y)/(27.0 + 9.0*y*y) with { y = max(-3.0, min(3.0, v)); };
-fsin(p) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = p - 0.5; y = ba.if(x > 0.25, 0.5 - x, ba.if(x < -0.25, -0.5 - x, x)); z = 2*ma.PI*y; z2 = z*z; };
-body = ft(sat*fsin(ph)*env)/ft(sat);
+body = ft(sat*sin(2*ma.PI*ph)*env)/ft(sat);
 nz = no.noise;
 snap = nz : fi.highpass(2, chz) : *(dec(cms*0.001)) : *(1.6);
 k = click*(0.8 + 0.2*acc);
@@ -543,7 +542,7 @@ pos(x) = max(x, 0) * (x >= 0);
 burst(i) = g(i) * (t >= o(i)) * exp(0-pos(t-o(i))/0.0035) * (1-exp(0-pos(t-o(i))/0.0003));
 refl(i) = rg(i) * (t >= last + r(i)) * exp(0-pos(t-last-r(i))/0.0025);
 env = sum(i, 6, burst(i)) + (t >= last)*exp(0-pos(t-last)/tail)*(1-exp(0-pos(t-last)/0.0004)) + sum(i, 16, refl(i));
-ch(n) = n <: (fi.bandpass(2, fc*0.6, fc*1.7)), (fi.bandpass(2, fc*2.1, min(ma.SR*0.45, fc*6.5)) : *(0.55)), (fi.highpass(2, 9500) : *(0.15)) :> *(env) : fi.highpass(2, 300);
+ch(n) = n <: (fi.bandpass(2, fc*0.6, fc*1.7)), (fi.bandpass(2, fc*2.1, min(ma.SR*0.45, fc*6.5)) : *(0.55)), (fi.highpass(2, min(9500, ma.SR*0.42)) : *(0.15)) :> *(env) : fi.highpass(2, 300);
 process = no.multinoise(3) : \\(a,b,c).(ch(0.44*a+0.90*b), ch(0.44*a+0.90*c));
 """
 DD_SYNTH['rim'] = """import("stdfaust.lib");
@@ -559,8 +558,7 @@ dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.0
 mode(i, x) = x : fi.resonbp(mf(i), max(0.5, ma.PI*mf(i)*mt(i)), 1) : *(ma_(i));
 shell(x) = x <: par(i, 5, mode(i)) :> _ : *(8) : ma.tanh : *(dec(md));
 aw = hslider("aw",0.14,0,1,0.0001); at = hslider("at",0.07,0.01,0.3,0.00001);
-cbu = max(chi, clo * 1.01); cbf = sqrt(clo * cbu); cbq = cbf / (cbu - clo); cbp = fi.svf.bp(cbf, cbq) : fi.svf.bp(cbf, cbq) : *(1.505);
-ch(shared, own) = (1-st)*shared + st*own <: (shell((_*dec(te)) + kick*tr) : *(mg)), (cbp : *(dec(ct)) : *(cg*3)), (fi.highpass(2, kf) : *(dec(kt)) : *(kg*3)), (fi.bandpass(1, 700, 6000) : *(dec(at) * (1 - dec(0.012)) * aw)) :> fi.highpass(2, hp);
+ch(shared, own) = (1-st)*shared + st*own <: (shell((_*dec(te)) + kick*tr) : *(mg)), (fi.bandpass(2, clo, chi) : *(dec(ct)) : *(cg*3)), (fi.highpass(2, kf) : *(dec(kt)) : *(kg*3)), (fi.bandpass(1, 700, 6000) : *(dec(at) * (1 - dec(0.012)) * aw)) :> fi.highpass(2, hp);
 process = no.multinoise(3) : \\(a,b,c).(ch(a,b) <: _, select2(st > 0, _, enable(ch(a,c), st > 0)));
 """
 DD_SYNTH['ohat'] = """import("stdfaust.lib");
@@ -633,15 +631,11 @@ jf(i) = hslider("jf%i",6000,100,20000,0.01); jt(i) = hslider("jt%i",0.05,0.0005,
 sso = hslider("so",0,0,0.02,0.00001);
 tr = gate : ba.impulsify; t = ((+(1)) ~ *(1-tr)) : -(1) : /(ma.SR) : +(sso);
 pos(x) = max(x, 0);
-edec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-sso/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
-fsin(p) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = p - 0.5; y = ba.if(x > 0.25, 0.5 - x, ba.if(x < -0.25, -0.5 - x, x)); z = 2*ma.PI*y; z2 = z*z; };
-shape1 = (1-edec(att))*edec(d);
-rise = min(t/a1,1);
-shape2 = rise*rise*select2(t < a1, edec(0.012)*exp(a1/0.012), 1)*0.5 + (t>=t2)*edec(d)*exp(t2/d);
+shape1 = (1-exp(0-t/att))*exp(0-t/d);
+shape2 = (min(t/a1,1))^2*exp(0-pos(t-a1)/0.012)*0.5 + (t>=t2)*exp(0-pos(t-t2)/d);
 shape = select2(env2>0.5, shape1, shape2);
-jph(i) = (+(jf(i)/ma.SR) : ma.frac) ~ *(1-tr);
-zil(i) = edec(jt(i))*(fsin(ma.frac(jph(i) + jf(i)*(sso - 1.0/ma.SR) + jp(i)/(2*ma.PI) + 64)) + 0.6*(t>=jo)*exp(jo/jt(i))*fsin(ma.frac(jph(i) + jf(i)*(sso - jo - 1.0/ma.SR) + jp(i)/(2*ma.PI) + 64)));
-js = sum(i, 5, zil(i)) / 3 * (1-edec(0.0005));
+zil(i) = sin(2*ma.PI*jf(i)*t + jp(i))*exp(0-t/jt(i)) + 0.6*(t>=jo)*sin(2*ma.PI*jf(i)*pos(t-jo) + jp(i))*exp(0-pos(t-jo)/jt(i));
+js = sum(i, 5, zil(i)) / 3 * (1-exp(0-t/0.0005));
 ch(a, b, c) = x * shape + jing*1.1*js with {
   imp = (abs(a) < dens/ma.SR) * (0.3 + 0.7*abs(b)) * ma.signum(c);
   nz = (imp : fi.pole(gk)) * 0.35 + 0.25*c/3;
@@ -660,9 +654,7 @@ dec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-min(sso, 0.3*T)/max(T, 0.0
 A(0) = 1.0; A(1) = 0.38; A(2) = 0.22; A(3) = 0.14; A(4) = 0.08;
 bend = 1 + bnd*dec(0.015);
 ph(i) = (+(mf(i)*bend/ma.SR) : ma.frac) ~ *(1-tr);
-edec(T) = fb ~ _ with { fb(y) = y*kk*(1-tr) + tr*exp(0-sso/max(T, 0.00001)); kk = exp(-1.0/(max(T, 0.00001)*ma.SR)); };
-fsin(p) = 0.0 - z*(1.0 + z2*(-1.0/6 + z2*(1.0/120 + z2*(-1.0/5040 + z2*(1.0/362880 + z2*(-1.0/39916800)))))) with { x = p - 0.5; y = ba.if(x > 0.25, 0.5 - x, ba.if(x < -0.25, -0.5 - x, x)); z = 2*ma.PI*y; z2 = z*z; };
-x = sum(i, 5, A(i)*fsin(ma.frac(ph(i) + mp(i)/(2*ma.PI)))*edec(d/(1+0.9*i))) / 1.5;
+x = sum(i, 5, A(i)*sin(2*ma.PI*ph(i) + mp(i))*exp(0-t/(d/(1+0.9*i)))) / 1.5;
 tauS(0) = d*0.5; tauS(1) = d*0.3; tauS(2) = d*0.2; aS(0) = 1; aS(1) = 0.55; aS(2) = 0.35;
 skin(n) = n*dec(0.004) <: par(i, 3, fi.resonbp(zf(i), max(0.5, ma.PI*zf(i)*tauS(i)), 1) : *(aS(i))) :> *(6);
 slap(n) = n : fi.bandpass(2, sll, slh) : *(dec(slt)) : *(2.4);

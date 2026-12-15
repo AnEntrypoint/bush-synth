@@ -140,6 +140,7 @@ export function psy(g, sec, R, dr, bs, parts, changes) {
       if (wetTo > wet) gesture(p, "delay_wet", at, len, wetTo, S.swell.curve);
       return { kind: "swell", bar: at, bars: len, target: p.id };
     },
+
     gate(k, r, last) {
       if (k >= K - 1) return null;
       const at = k * P + (FG?.gate.at === "mid" ? Math.floor(P / 2) - 1 : P - 1), hit = list.filter((p) => p.pattern && typeof p.patch?.delay_wet === "number" && valueAt(p, "delay_wet", at) > 0.02 && count(p, at, at + 1, sounds) > 0);
@@ -147,6 +148,7 @@ export function psy(g, sec, R, dr, bs, parts, changes) {
       for (const p of hit) { gesture(p, "delay_wet", at, 1, 0, 0); if (typeof p.patch?.delay_fb === "number") gesture(p, "delay_fb", at, 1, 0, 0); }
       return { kind: "gate", bar: at, bars: 1, target: hit.map((p) => p.id).join(",") };
     },
+
     stutter(k, r, last) {
       const ns = FG?.stutter.steps ?? 4, ev = FG?.stutter.every ?? 1, ok = (b) => list.filter((p) => p.pattern && p.id !== last && p.id !== "bed" && !gated.includes(p) && count(p, b, b + 1, onset) > 0);
       let lb = snapEnd(k, k * P + (FG?.stutter.at === "mid" ? Math.floor(P / 2) - 1 : P - 1));
@@ -176,6 +178,7 @@ export function psy(g, sec, R, dr, bs, parts, changes) {
       }
       const c = pick(r, pool);
       if (!c) return null;
+
       const lb = from + P - 1, q = c.rows.ring ? "_" : ".";
       if (typeof c.rows[lb] !== "string") return null;
       const hb = FG?.hole.beats ?? 2, hf = FG?.hole.from === "first" ? 0 : FG?.hole.from === "two" ? n / 4 : n - hb * n / 4;
