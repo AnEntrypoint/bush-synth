@@ -3015,5 +3015,6 @@ Faust comments removed from strings in studio/inst/kit.py, seq.py and uni_next.p
 - a 4 s power follower, held while the voice is silent so a rest never pumps it up, eased over 3 s, clamped to +-12 dB
 
 - Kaggle CPU kernel heclgang/bush-synth-dawdreamer, version 9 (unstripped Faust sources, the same as the local build before the strip): rack-next.program.js sha256 4da58675 equals the local build byte for byte. Stripping the Faust comments changes only the uni1_a slot's embedded metadata (a `code` field and its data length, label 1d99165dd76a becomes 7b03fc67ad6d); the DSP code section before it is identical.
+- studio/.rackwasm-next-slots.json is rack.py's slot cache (about 10 MB, keyed by each Faust source). The 12-15 push timed out with HTTP 408 at about 200 KB, so that sync commit left the cache at its previous version; rack.py rebuilds any missing entry.
 - A Kaggle kernel started right after a source dataset version is created can run the previous version. Wait for the new version before pushing the kernel, and check the output's rack hash against the local build.
 - The comment-only template text of kit.program.js and rack-next.program.js is in upstream bush-doof 191a9335 (`git show 191a9335:scripts/live/kit.program.js`); the committed programs are comment-free after the build.
